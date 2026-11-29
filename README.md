@@ -49,17 +49,9 @@ Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4). Recorde
 
 ## Architecture
 
-```text
-Browser / Android App
-   │
-   ▼
-apps/gateway (:8086 host -> :8080 container, Rust/Axum)
-   ├──► apps/sos-service (:8084, emergency operations backend)
-   └──► apps/console (React public hazard map, safety guidance & API docs)
-   │
-   ▼  HTTPS / SSE (@synapsedx/capabilities)
-SynapseDX (Tier 2) ──► SynapseOne (Tier 1)
-```
+<p align="center">
+  <img src="docs/screenshots/architecture-light.png" width="100%" alt="SynapseCitySOS Tier-3 Emergency Command Architecture">
+</p>
 
 > **Product Boundary:** SynapseCitySOS owns disaster and emergency operations only. Day-to-day municipal assets, IoT sensors, citizen infrastructure reports, and maintenance belong to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity). See [PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md).
 
