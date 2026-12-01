@@ -53,7 +53,7 @@ Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4). Recorde
   <img src="docs/screenshots/architecture-light.png" width="100%" alt="SynapseCitySOS Tier-3 Emergency Command Architecture">
 </p>
 
-> **Product Boundary:** SynapseCitySOS owns disaster and emergency operations only. Day-to-day municipal assets, IoT sensors, citizen infrastructure reports, and maintenance belong to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity). See [PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md).
+> **Isolated VPC & Product Boundary:** SynapseCitySOS runs in an isolated zero-inbound stack published via Tier-1 **SynapseDNS & Synapse Tunnel** (`synapseone tunnel run`), communicating with **SynapseDX (Tier 2)** for `@synapsedx/capabilities` SDK calls and scheduled KTTV/VNDMS `POST /v1/hazards/ingest` webhooks. SynapseCitySOS owns disaster and emergency operations only; municipal infrastructure belongs to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity) ([PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md)).
 
 ## Quickstart
 
