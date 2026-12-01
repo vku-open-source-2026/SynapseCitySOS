@@ -178,12 +178,12 @@ const SCHEMAS = {
     },
     deleteFrom: ['monitoring'],
     fields: {
-      hazard_id: S(160), title: S(200), description: S(4000), event_type: S(40), severity: S(40),
+      hazard_id: S(160), title: S(200), description: S(4000), event_type: S(40), severity: S(40), status: S(40),
       source: S(40), is_active: BOOL(), district: S(120), ward: S(120), detected_at: DATE(),
       issued_at: DATE(), expires_at: DATE(), geometry_json: JSONV(), metadata_json: JSONV(),
     },
     required: ['hazard_id', 'title', 'event_type', 'severity'],
-    defaults: { is_active: true, source: 'manual', severity: 'medium' },
+    defaults: { status: 'active', is_active: true, source: 'manual', severity: 'medium' },
   },
   hazardIngest: {
     dataset: 'sos-hazard-ingest-runs', recordType: 'HazardIngestRun', publish: false,
