@@ -108,7 +108,16 @@ function formatAiText(text: string): string {
         .replace(/\*\*(.+?)\*\*/g, "$1")
         .replace(/`([^`]+)`/g, "$1")
         .replace(/^#{1,6}\s+/gm, "")
-        .replace(/^\s*[-*]\s+/gm, "• ");
+        .replace(/^\s*[-*]\s+/gm, "• ")
+        .replace(/\bcritical\b/gi, "nghiêm trọng")
+        .replace(/\bhigh\b/gi, "cao")
+        .replace(/\bmedium\b/gi, "trung bình")
+        .replace(/\blow\b/gi, "thấp")
+        .replace(/\bstorm\b/gi, "bão")
+        .replace(/\bflood\b/gi, "lũ lụt")
+        .replace(/\blandslide\b/gi, "sạt lở đất")
+        .replace(/\brain\b/gi, "mưa lớn")
+        .replace(/\bwind\b/gi, "gió mạnh");
 }
 
 function haversineKm(
@@ -809,7 +818,7 @@ const PublicHazardMap: React.FC = () => {
                         <p className="text-[11px] text-white/80 hidden sm:block">
                             Cập nhật công khai · Dành cho người dân
                             {!vndmsConfigured
-                                ? " · chưa cấu hình nguồn KTTV"
+                                ? " · nguồn KTTV trực tiếp chưa bật (đang hiển thị cảnh báo lưu trữ)"
                                 : vndmsError || vndmsStatus?.status === "degraded"
                                   ? " · nguồn KTTV gián đoạn (hiển thị bản chụp cuối)"
                                   : " · nguồn KTTV/VNDMS trực tuyến"}
@@ -877,8 +886,8 @@ const PublicHazardMap: React.FC = () => {
                     />
                 )}
 
-                {/* Legend bottom-left */}
-                <div className="absolute bottom-24 left-4 z-[1000]">
+                {/* Legend bottom-left, cleared to the right of Leaflet zoom control */}
+                <div className="absolute bottom-4 left-14 z-[1000]">
                     <VndmsLegend />
                 </div>
 
@@ -1125,10 +1134,13 @@ const PublicHazardMap: React.FC = () => {
                                 ⚠️ Cảnh báo thiên tai hôm nay
                             </h3>
                             <p className="text-[10px] text-slate-500 mb-2">
-                                Nguồn NCHMF/VNDMS ·{" "}
-                                {vndmsStatus?.last_success_at
-                                    ? new Date(vndmsStatus.last_success_at).toLocaleString("vi-VN")
-                                    : "đang cập nhật"}
+                                {!vndmsConfigured
+                                    ? "Cảnh báo lưu trữ · nguồn KTTV trực tiếp chưa bật"
+                                    : `Nguồn NCHMF/VNDMS · ${
+                                          vndmsStatus?.last_success_at
+                                              ? new Date(vndmsStatus.last_success_at).toLocaleString("vi-VN")
+                                              : "đang cập nhật"
+                                      }`}
                             </p>
                             {dataError ? (
                                 <div className="text-center py-6 text-slate-400">
