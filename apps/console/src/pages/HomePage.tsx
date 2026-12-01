@@ -21,7 +21,7 @@ import { hazardsApi } from "../api/hazards";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { LINKS } from "../lib/site";
-import { WORKSPACE_URL } from "../lib/workspace";
+import { SOS_WORKSPACE_URL } from "../lib/workspace";
 
 const capabilities = [
     {
@@ -40,7 +40,7 @@ const capabilities = [
         title: "Sự kiện khẩn cấp",
         description:
             "Tiếp nhận, phân loại và theo dõi sự kiện khẩn cấp theo mức độ và vòng đời xử lý.",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         external: true,
         cta: "Vào không gian làm việc",
     },
@@ -49,7 +49,7 @@ const capabilities = [
         title: "Kế hoạch ứng phó (EOP)",
         description:
             "Tạo bản nháp EOP từ mẫu nghiệp vụ, duyệt, xuất bản và sinh nhiệm vụ điều phối.",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         external: true,
         cta: "Mở không gian làm việc",
     },
@@ -58,7 +58,7 @@ const capabilities = [
         title: "Điều phối & nguồn lực",
         description:
             "Phân công đơn vị ứng cứu, tối ưu lệnh điều phối và theo dõi trạng thái triển khai.",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         external: true,
         cta: "Mở không gian làm việc",
     },
@@ -67,7 +67,7 @@ const capabilities = [
         title: "SITREP trong sự kiện",
         description:
             "Cập nhật tình hình hiện trường, delta báo cáo và tín hiệu vận hành trong suốt sự kiện.",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         external: true,
         cta: "Mở không gian làm việc",
     },
@@ -76,7 +76,7 @@ const capabilities = [
         title: "Báo cáo sau sự kiện (AAR)",
         description:
             "Tổng hợp KPI từ sự kiện/điều phối/SITREP, bài học kinh nghiệm và xuất bản after-action report.",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         external: true,
         cta: "Mở không gian làm việc",
     },
@@ -162,19 +162,19 @@ const HomePage = () => {
                                 lực, SITREP và báo cáo sau sự kiện trong một trung
                                 tâm chỉ huy duy nhất.
                             </p>
-                            <div className="flex flex-col sm:flex-row gap-4 pt-2">
+                            <div className="flex flex-wrap gap-3 pt-2">
                                 <a
-                                    href={WORKSPACE_URL}
-                                    className="inline-flex items-center justify-center px-6 py-3 text-white font-semibold rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-shadow"
+                                    href={SOS_WORKSPACE_URL}
+                                    className="inline-flex items-center justify-center whitespace-nowrap px-6 py-3 text-white font-semibold rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-shadow"
                                 >
-                                    <Siren className="w-4 h-4 mr-2" />
+                                    <Siren className="w-4 h-4 mr-2 shrink-0" />
                                     Vào không gian làm việc
                                 </a>
                                 <Link
                                     to="/map"
-                                    className="inline-flex items-center justify-center px-6 py-3 border border-slate-200 text-slate-700 rounded-full hover:border-red-400 hover:text-red-600 transition-colors"
+                                    className="inline-flex items-center justify-center whitespace-nowrap px-6 py-3 border border-slate-200 text-slate-700 rounded-full hover:border-red-400 hover:text-red-600 transition-colors"
                                 >
-                                    <MapPin className="w-4 h-4 mr-2" />
+                                    <MapPin className="w-4 h-4 mr-2 shrink-0" />
                                     Bản đồ nguy cơ
                                 </Link>
                                 <a
@@ -331,8 +331,8 @@ const HomePage = () => {
                         </p>
                         <div className="flex flex-col sm:flex-row gap-6 justify-center pt-4">
                             <a
-                                href={WORKSPACE_URL}
-                                className="inline-flex items-center justify-center px-8 py-4 text-white font-bold text-lg rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-all"
+                                href={SOS_WORKSPACE_URL}
+                                className="inline-flex items-center justify-center whitespace-nowrap px-8 py-4 text-white font-bold text-lg rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-all"
                             >
                                 Mở không gian làm việc
                             </a>

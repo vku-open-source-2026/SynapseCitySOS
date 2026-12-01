@@ -6,7 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { CircleAlert, LogIn } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
-import { WORKSPACE_URL } from "../lib/workspace";
+import { SOS_WORKSPACE_URL } from "../lib/workspace";
 
 interface NavigationItem {
     label: string;
@@ -23,22 +23,17 @@ interface NavigationItem {
  */
 const navigationItems: NavigationItem[] = [
     {
-        label: "Bản đồ nguy cơ",
-        to: "/map",
-        isCitizen: true,
-    },
-    {
         label: "Tài liệu API",
         to: "/docs",
     },
     {
         // Work surfaces live in the Tier-2 DX workspace; public link only.
         label: "Không gian làm việc",
-        to: WORKSPACE_URL,
+        to: SOS_WORKSPACE_URL,
         isLogin: true,
     },
     {
-        label: "Bắt đầu ngay",
+        label: "Bản đồ nguy cơ",
         to: "/map",
         isButton: true,
     },

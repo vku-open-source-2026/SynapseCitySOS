@@ -45,6 +45,16 @@ const TYPE_LABEL_VI: Record<string, string> = {
     warning_wind: "Cảnh báo gió",
     warning_earthquake: "Động đất",
     warning_flood: "Lũ lụt",
+    rain: "Mưa lớn",
+    wind: "Gió mạnh",
+    flood: "Lũ lụt",
+    storm: "Bão",
+    landslide: "Sạt lở đất",
+    earthquake: "Động đất",
+    fire: "Cháy rừng",
+    outage: "Mất điện",
+    pollution: "Ô nhiễm",
+    other: "Khác",
 };
 
 const TYPE_EMOJI: Record<string, string> = {
@@ -288,7 +298,7 @@ const StoredHazardCard: React.FC<{
                         {SEVERITY_LABEL[hazard.severity] ?? hazard.severity}
                     </span>
                     <span className="text-[10px] text-slate-500">
-                        {hazard.event_type}
+                        {TYPE_LABEL_VI[hazard.event_type] ?? EVENT_TYPE_LABEL[hazard.event_type as EmergencyEventType] ?? hazard.event_type}
                     </span>
                 </div>
                 <h3 className="font-semibold text-slate-900 text-sm leading-snug">
@@ -491,10 +501,16 @@ const PublicHazardMap: React.FC = () => {
         refetch: refetchAiBrief,
     } = useQuery({
         queryKey: ["ai", "brief"],
-        queryFn: () => aiApi.brief({ hours: 24, limit: 8 }),
+        queryFn: () =>
+            Promise.race([
+                aiApi.brief({ hours: 24, limit: 8 }),
+                new Promise<never>((_, reject) =>
+                    setTimeout(() => reject(new Error("AI brief timeout")), 12_000)
+                ),
+            ]),
         staleTime: 5 * 60_000,
         refetchInterval: (query) => (query.state.data?.fallback ? 30_000 : 5 * 60_000),
-        retry: 1,
+        retry: 0,
     });
 
     const {
@@ -538,7 +554,9 @@ const PublicHazardMap: React.FC = () => {
             zoom: 6,
             maxZoom: 19,
             scrollWheelZoom: true,
+            zoomControl: false,
         });
+        L.control.zoom({ position: "bottomleft" }).addTo(map);
         mapRef.current = map;
         setLeafletMap(map);
 
@@ -659,7 +677,10 @@ const PublicHazardMap: React.FC = () => {
     const isFetchingAny = vndmsFetching || nearbyFetching;
     const dataError = vndmsError || storedError || eventsError || nearbyError;
     const dataLoading = vndmsLoading || storedLoading || eventsLoading;
-    const vndmsConfigured = vndmsStatus?.status === "ready" || vndmsStatus?.status === "degraded";
+    const vndmsConfigured =
+        vndmsStatus?.status === "ready" ||
+        vndmsStatus?.status === "degraded" ||
+        vndmsHazards.length > 0;
 
     const handleRefreshAll = useCallback(() => {
         refetchVndms();
@@ -787,7 +808,11 @@ const PublicHazardMap: React.FC = () => {
                         </h2>
                         <p className="text-[11px] text-white/80 hidden sm:block">
                             Cập nhật công khai · Dành cho người dân
-                            {!vndmsConfigured ? " · nguồn KTTV chưa cấu hình" : " · nguồn KTTV đã kết nối"}
+                            {!vndmsConfigured
+                                ? " · chưa cấu hình nguồn KTTV"
+                                : vndmsError || vndmsStatus?.status === "degraded"
+                                  ? " · nguồn KTTV gián đoạn (hiển thị bản chụp cuối)"
+                                  : " · nguồn KTTV/VNDMS trực tuyến"}
                         </p>
                     </div>
                 </div>

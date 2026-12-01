@@ -19,6 +19,7 @@
 export const WORKSPACE_ORIGIN = "https://synapsedx.sbs";
 export const WORKSPACE_PATH = "/workspace";
 export const WORKSPACE_URL = `${WORKSPACE_ORIGIN}${WORKSPACE_PATH}`;
+export const SOS_WORKSPACE_URL = `${WORKSPACE_URL}?product=sos`;
 
 /**
  * Path prefixes whose UI moved to the DX workspace. A prefix matches only the
