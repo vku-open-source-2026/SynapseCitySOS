@@ -288,7 +288,7 @@
         "resource": "afterAction",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-aar-publish-submit"
       },
@@ -935,5 +935,5 @@
     "path": "plugins/sos-phase-boards.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:270895d8e85177b141dd99373a95225172037e4ca8a6e3a7a826db566cab6cc6"
+  "checksum": "sha256:2d13f2ad4a31388016d5621ecfd554d543f2daf360bb2b86b7b2ed1a3cc34079"
 }

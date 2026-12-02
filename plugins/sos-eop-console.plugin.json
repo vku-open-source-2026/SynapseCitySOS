@@ -164,7 +164,7 @@
         "resource": "eop",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-eop-create-submit"
       },
@@ -205,7 +205,7 @@
         "resource": "eop",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-eop-update-submit"
       },
@@ -237,7 +237,7 @@
         "resource": "eop",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-eop-decision-submit"
       },
@@ -258,7 +258,7 @@
         "resource": "eop",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-eop-delete-submit"
       },
@@ -808,5 +808,5 @@
     "path": "plugins/sos-eop-console.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:e6c0ed9040bc52cde39d3f78143d431b5e8cd052f63d3bcd078014880d0d4351"
+  "checksum": "sha256:6f4c203aaf9e4d8a017818652d4f4e5b1b8d9e76dc9324d9cd226ad8b6e89052"
 }

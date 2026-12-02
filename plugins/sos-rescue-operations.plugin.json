@@ -220,7 +220,7 @@
         "resource": "dispatch",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-dispatch-start-submit"
       },
@@ -246,7 +246,7 @@
         "resource": "dispatch",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-dispatch-arrive-submit"
       },
@@ -273,7 +273,7 @@
         "resource": "resources",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-resource-status-submit"
       },
@@ -836,5 +836,5 @@
     "path": "plugins/sos-rescue-operations.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:479650921a2de048b44fe3df35e8c91dcecd766f31fc887fec292e2d1aed4afa"
+  "checksum": "sha256:dc8745f219244122ce0190996e4618e03395ff231e2e45c82915b8dc5b384153"
 }

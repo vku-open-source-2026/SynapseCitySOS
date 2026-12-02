@@ -146,7 +146,7 @@
         "resource": "mutualAid",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-mutual-aid-create-submit"
       },
@@ -177,7 +177,7 @@
         "resource": "mutualAid",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-mutual-aid-update-submit"
       },
@@ -198,7 +198,7 @@
         "resource": "mutualAid",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-mutual-aid-delete-submit"
       },
@@ -744,5 +744,5 @@
     "path": "plugins/sos-mutual-aid.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:0a540030aa5a30eff08cf74613661c6bbb5d32d54ec5b30d0b3755b234e84868"
+  "checksum": "sha256:2b0afdd1b714a16c0191b4de5f282f84995d9c8d27adb7f11986df833b1281a8"
 }

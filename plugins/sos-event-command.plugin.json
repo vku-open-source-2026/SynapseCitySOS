@@ -263,7 +263,7 @@
         "resource": "events",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-event-update-submit"
       },
@@ -295,7 +295,7 @@
         "resource": "events",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-event-phase-submit"
       },
@@ -342,7 +342,7 @@
         "resource": "events",
         "workflowRef": {
           "name": "sos-workspace-actions",
-          "checksum": "30b6d7bd2549bbca569c3d9479b2d7d19fa23c1ecb8a5d629cf9b7722c6695e6"
+          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
         },
         "onSubmit": "act-event-delete-submit"
       },
@@ -937,5 +937,5 @@
     "path": "plugins/sos-event-command.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:740c4d828adeb5d33ccfc5debdafc54d034f40dcbd602d90c9d77dfaebdfd28e"
+  "checksum": "sha256:55d81234f820a21eb6fecdb894849b3d2211c3de812843f102f007a91e789d3c"
 }
