@@ -116,6 +116,19 @@ const Footer = () => {
                     </a>
                     .
                 </p>
+                <p className="mt-2 text-center text-xs text-[#6C7580]">
+                    Font Awesome Free by Fonticons, Inc. and contributors —
+                    CC-BY-4.0 and MIT.{" "}
+                    <a
+                        href="https://github.com/vku-open-source-2026/SynapseCitySOS/blob/main/licenses/THIRD-PARTY-NOTICES.txt"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-500 hover:underline"
+                    >
+                        Third-party notices
+                    </a>
+                    .
+                </p>
             </div>
         </footer>
     );

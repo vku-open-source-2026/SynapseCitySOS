@@ -1,8 +1,23 @@
 SynapseCitySOS — Tier-3 emergency operations product
 Copyright 2026 VKU.VIC Contributors
 
+Source code is licensed under the Apache License, Version 2.0. A complete copy
+of the license is provided in LICENSE. The license grants the rights to use,
+modify, and distribute this software, subject to the terms in that file.
+
+Published emergency-operation datasets that are served as open data are
+intended to be dedicated under the Open Government Licence v3.0 (OGL-3.0):
+https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+
 Team: VKU.VIC
 Members:
 - Ho Sy Bao Nhan
 - Tran Thi Thuy Duong
 - Vo Thanh Nam
+
+Third-party components retain their upstream licenses. The release includes
+THIRD-PARTY.md, licenses/THIRD-PARTY-NOTICES.txt, and full license texts under
+licenses/. Font Awesome Free attribution:
+Font Awesome Free by Fonticons, Inc. and contributors — CC-BY-4.0 and MIT.
+
+This notice does not change the terms of any third-party license.

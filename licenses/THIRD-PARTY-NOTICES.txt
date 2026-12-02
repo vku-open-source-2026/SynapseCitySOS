@@ -1,0 +1,25 @@
+SynapseCitySOS third-party notices
+==================================
+
+SynapseCitySOS source is Apache-2.0. Dependencies remain under their upstream
+licenses. See LICENSE, NOTICE, THIRD-PARTY.md, and SOURCE-OFFER.md in this
+bundle.
+
+Notable components and obligations:
+
+* Font Awesome Free icons — (CC-BY-4.0 AND MIT). Attribution: Font Awesome Free
+  by Fonticons, Inc. and contributors — CC-BY-4.0 and MIT. Canonical license:
+  https://creativecommons.org/licenses/by/4.0/
+* Lightning CSS — MPL-2.0 in the web/mobile build graphs. Full MPL text is in
+  MPL-2.0.txt; source availability is in SOURCE-OFFER.md.
+* node-forge — BSD-3-Clause OR GPL-2.0; SynapseCitySOS uses the BSD-3-Clause
+  choice. Full text is in BSD-3-Clause.txt.
+* Mobile Sharp/libvips — LGPL terms in development-only asset tooling; not
+  bundled in the application runtime or release APK. Re-review before any
+  runtime bundling.
+* Leaflet, MapLibre and Turf — BSD-2-Clause/BSD-3-Clause/MIT map and geospatial
+  libraries. Upstream copyright notices are retained in package metadata.
+
+The repository does not relicense third-party components. Release bundles
+include the full Apache-2.0 LICENSE and this notice directory; dependency
+versions are pinned in the committed npm and Cargo lockfiles.
