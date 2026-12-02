@@ -33,10 +33,10 @@
 
 ### Demo
 
-![SynapseCitySOS hazard map flow](docs/demos/synapsecitysos.gif)
+![SynapseCitySOS closed-loop hazard map and EOP AI flow](docs/demos/synapsecitysos.gif)
 
-Short screen recording with real clicks, read-only (English captions): live hazard map → filter alerts → open a hazard popup on the map → nearby-shelters lookup → Try-it on the public hazards API in docs. No test incident is ever created.
-Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4). Recorded 2026-11-30 against the live demo.
+Live closed-loop screen recording with real clicks and English captions (`27s`): NCHMF/VNDMS hazard map (`sos.synapsecity.sbs/map`) → severity filter & active hazard popup → Da Nang nearby evacuation shelters lookup → Emergency EOP console (`synapsedx.sbs/workspace?product=sos&page=sos-eop-console`) → AI Assistant page summary & live NCHMF/KTTV hydrology RAG query with `[1]–[4]` source citations. No test incident is created.
+Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) · Poster: [synapsecitysos-poster.png](docs/demos/synapsecitysos-poster.png). Recorded 2026-12-02 against the live deployment.
 
 ## Key Features
 
