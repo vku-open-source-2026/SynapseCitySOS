@@ -33,9 +33,15 @@
 
 ### Demo
 
-![SynapseCitySOS closed-loop hazard map and EOP AI flow](docs/demos/synapsecitysos.gif)
+![SynapseCitySOS 4-scene closed-loop emergency command demo](docs/demos/synapsecitysos.gif)
 
-Live closed-loop screen recording with real clicks and English captions (`27s`): NCHMF/VNDMS hazard map (`sos.synapsecity.sbs/map`) → severity filter & active hazard popup → Da Nang nearby evacuation shelters lookup → Emergency EOP console (`synapsedx.sbs/workspace?product=sos&page=sos-eop-console`) → AI Assistant page summary & live NCHMF/KTTV hydrology RAG query with `[1]–[4]` source citations. No test incident is created.
+Live closed-loop screen recording with real clicks and English captions (`37s`, "One Storm Night in Da Nang"):
+1. **Public Hazard Map (`sos.synapsecity.sbs/map`)** — Live NCHMF & VNDMS warnings, severity filter toggle (`Nghiêm trọng` → `Tất cả`), and fly-to Da Nang hazard popup.
+2. **Citizen Safety (`Nơi trú ẩn gần`)** — Nearest Da Nang evacuation shelters (`Nhà văn hóa Lao động TP. Đà Nẵng`, `Trường THPT Phan Châu Trinh`, `Cung Thể thao Tiên Sơn`) with live distances (`2.2–2.9 km`) and capacities (`300–500`).
+3. **Emergency Command (`synapsedx.sbs/workspace?product=sos`)** — Pinned campaign `DEMO-SOS-2026-001` & 4-phase workflow ribbon (`Canh gác → Chỉ huy & EOP → Điều phối 4 mắt → SITREP / AAR`) across **EOP Console**, **Resource Registry** (`Xuồng cứu nạn Sông Hàn`, `Đội cơ động PCCC & CNCH Hải Châu`, shelters & ambulance), **Dispatch Board**, and **Situation Report Desk** (`SITREP #1`).
+4. **AI Commander Assistant** — Grounded EOP page summary and live NCHMF/KTTV hydrology RAG query with clickable `[1]–[4]` source citations.
+
+Strictly read-only against the live deployment (no test records created or modified).
 Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) · Poster: [synapsecitysos-poster.png](docs/demos/synapsecitysos-poster.png). Recorded 2026-12-02 against the live deployment.
 
 ## Key Features
