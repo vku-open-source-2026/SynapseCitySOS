@@ -26,3 +26,5 @@ MPL-2.0 source availability for Lightning CSS is described in
 [`licenses/SOURCE-OFFER.md`](licenses/SOURCE-OFFER.md). Concise notices are in
 [`licenses/THIRD-PARTY-NOTICES.txt`](licenses/THIRD-PARTY-NOTICES.txt), and the
 full CC-BY-4.0, BSD-3-Clause, and MPL-2.0 texts are under `licenses/`.
+Dual-license choices are recorded in
+[`licenses/LICENSE-CHOICES.md`](licenses/LICENSE-CHOICES.md).
