@@ -9,6 +9,7 @@
 | DX dev | `SynapseDX-worktrees/platform-actions` | `audit/platform-actions-20261203` | `74d5130` + task changes | task worktree |
 | DX production | `SynapseDX` | `main` | `74d5130` | clean, untouched |
 | One | `SynapseOne` | `main` | `3ebde6e` + 39 pre-existing entries | untouched |
+| One dev | `SynapseOne-worktrees/base-protected-audit` | `audit/base-protected-audit-20261204` | `b0513b1` | task worktree |
 
 ## Current verification
 
