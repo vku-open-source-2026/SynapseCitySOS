@@ -3,10 +3,10 @@
 1. **Real cross-tier integration** — BLOCKED. No isolated staging organization,
    Tier-2 target or machine credential. The master exercise uses a stateful
    contract double; production was not mutated.
-2. **Atomic mutation + protected audit** — PARTIAL. Base now commits a generic
-   protected-audit outbox row in the same transaction as a document mutation,
-   with stale-version rejection tests. It is not yet exposed through DX or used
-   by the SOS resource consistency boundary.
+2. **Atomic mutation + protected audit** — PARTIAL. Base now commits a validated
+   protected-audit row to a dedicated journal in the same transaction, with real
+   PostgreSQL rollback/unique-operation evidence. HTTP/SDK exposure, durable
+   replay semantics and SOS resource use remain.
 3. **Dynamic resource registration** — PARTIAL. Tier-2 resources are a reviewed
    static allowlist; the bridge is generic in behavior, not self-service.
 4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
