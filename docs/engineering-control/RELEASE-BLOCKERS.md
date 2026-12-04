@@ -43,9 +43,11 @@
    A database superuser can still delete an entire chain; that trust assumption
    is documented.
 9. **Legacy raw-record workflow bundles** — PARTIAL. Resource lifecycle and the
-   generic workspace update workflow now use the protected route with stable
-   operation ids and trusted actor headers. Direct domain handlers still have
-   some legacy paths; dedicated-module migration continues.
+   generic workspace update workflow use the protected route with stable
+   operation ids and trusted actor headers. Dedicated SOS modules now route
+   writes through the protected request context. Some domain-specific bundled
+   workflows (dispatch progression, EOP publish, SITREP, mutual aid) still use
+   raw updates and remain on the migration list.
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
