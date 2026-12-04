@@ -17,3 +17,13 @@
 {"suite":"sos-workflows","command":"npm run workflows:validate + npm run plugins:check","passed":18,"failed":0,"ignored":0,"level":"workflow schema + plugin checksum","at":"2026-12-04","notes":"resource lifecycle workflow uses protected route"}
 {"suite":"live-three-tier-protected-resource","command":"node scripts/live-tier-protected-resource.mjs","passed":1,"failed":0,"ignored":0,"level":"real Base + real DX + real SOS + isolated PostgreSQL; stub IAM front door","at":"2026-12-04","notes":"protected create + reserve/release, audit, identical replay, conflicting fingerprint, authoritative history"}
 {"suite":"sos-mobile","command":"npm run typecheck && npm test --prefix mobile","passed":14,"failed":0,"ignored":0,"level":"typecheck+unit+mobile-i18n","at":"2026-12-04"}
+{"suite":"synapseone-base-final","command":"cargo test","passed":61,"failed":0,"ignored":0,"level":"memory + HTTP contract","at":"2026-12-04"}
+{"suite":"synapseone-sdk-final","command":"npm run build && npm test","passed":66,"failed":0,"ignored":0,"level":"unit+transport","at":"2026-12-04"}
+{"suite":"dx-capabilities-final","command":"npm test --workspace=@synapsedx/capabilities-service","passed":281,"failed":0,"ignored":0,"level":"unit+component+contract-double","at":"2026-12-04"}
+{"suite":"sos-rust-final","command":"cargo test","passed":243,"failed":0,"ignored":1,"level":"unit+wiremock+protected-contract","at":"2026-12-04"}
+{"suite":"sos-console-final","command":"npm test --workspace=@synapsecity/sos-console && npm run build --workspace=@synapsecity/sos-console","passed":46,"failed":0,"ignored":0,"level":"unit+typecheck+build","at":"2026-12-04"}
+{"suite":"sos-mobile-final","command":"npm run typecheck && npm test --prefix mobile","passed":14,"failed":0,"ignored":0,"level":"typecheck+unit+i18n","at":"2026-12-04"}
+{"suite":"sos-gateway-final","command":"cargo test","passed":10,"failed":0,"ignored":0,"level":"unit+component","at":"2026-12-04"}
+{"suite":"sos-workflows-final","command":"npm run workflows:validate && npm run plugins:check","passed":18,"failed":0,"ignored":0,"level":"schema+checksum","at":"2026-12-04"}
+{"suite":"master-exercise-final","command":"node scripts/master-exercise.mjs","passed":49,"failed":0,"ignored":0,"level":"stateful Tier-2 double + real SOS service + restart","at":"2026-12-04"}
+{"suite":"live-three-tier-final","command":"node scripts/live-tier-protected-resource.mjs","passed":1,"failed":0,"ignored":0,"level":"real Base + real DX + real SOS + isolated PostgreSQL","at":"2026-12-04","notes":"protected create, reserve, release, audit, replay, conflict, history"}
