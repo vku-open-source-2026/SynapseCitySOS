@@ -42,12 +42,13 @@
    privileged verify endpoint detects rewritten, reordered or deleted entries.
    A database superuser can still delete an entire chain; that trust assumption
    is documented.
-9. **Legacy raw-record workflow bundles** — PARTIAL. Resource lifecycle and the
-   generic workspace update workflow use the protected route with stable
-   operation ids and trusted actor headers. Dedicated SOS modules now route
-   writes through the protected request context. Some domain-specific bundled
-   workflows (dispatch progression, EOP publish, SITREP, mutual aid) still use
-   raw updates and remain on the migration list.
+9. **Legacy raw-record workflow bundles** — RESOLVED FOR STANDARD RECORD MUTATIONS.
+   SynapseDX now routes ordinary record POST and PATCH through the protected
+   contract by default, deriving a trusted envelope for legacy workflow
+   consumers. Bundled dispatch/EOP/SITREP/mutual-aid workflows therefore gain
+   atomic audit without manifest-specific rewrites. Explicit opt-out remains
+   only for tests.
+
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
