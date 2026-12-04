@@ -586,7 +586,7 @@ pub fn protected_mutation(
     let fingerprint = protected_fingerprint(action, target, expected_version, body);
     let operation_id = explicit
         .map(str::to_string)
-        .unwrap_or_else(|| format!("{action}:{target}:{expected_version}:{fingerprint}"));
+        .unwrap_or_else(|| format!("{action}:{target}:{expected_version}:{}:{fingerprint}", session.sub));
     if operation_id.len() > 200 || operation_id.chars().any(char::is_control) {
         return Err(ApiError::bad_request(
             "operation_id_invalid",
@@ -914,9 +914,23 @@ fn protected_from_opts(
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty() && value.len() <= 200)
+        .or_else(|| {
+            if !default_action.contains("create") {
+                return None;
+            }
+            payload
+                .get("client_request_id")
+                .or_else(|| payload.get("idempotency_key"))
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty() && value.len() <= 200)
+        })
         .map(str::to_string)
         .unwrap_or_else(|| {
-            format!("{action}:{target}:{expected_version}:{fingerprint}")
+            format!(
+                "{action}:{target}:{expected_version}:{actor}:{}:{fingerprint}",
+                uuid::Uuid::new_v4()
+            )
         });
     Some(ProtectedMutation {
         operation_id,
