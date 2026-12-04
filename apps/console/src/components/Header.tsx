@@ -64,7 +64,7 @@ const Header: React.FC = () => {
                         <BrandSymbol className="h-9 w-9 shrink-0" />
                         <div className="ml-0">
                             <h1 className="text-xl font-bold font-montserrat text-[#EA580C]">SynapseCity SOS</h1>
-                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">EMERGENCY COMMAND</span>
+                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">CHỈ HUY KHẨN CẤP</span>
                         </div>
                     </Link>
                 </div>

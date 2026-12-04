@@ -126,7 +126,7 @@ const Sidebar: React.FC<SidebarProps> = () => {
                                 SynapseCity SOS
                             </h1>
                             <p className="text-xs text-slate-400">
-                                Emergency Operations
+                                Điều hành khẩn cấp
                             </p>
                         </div>
                     </Link>

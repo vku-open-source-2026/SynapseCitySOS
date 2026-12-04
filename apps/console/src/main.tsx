@@ -12,7 +12,7 @@ import { queryClient } from './lib/queryClient';
 import { routeTree } from './routeTree.gen';
 
 document.documentElement.dataset.product = 'sos';
-document.title = 'SynapseCity SOS · Emergency Command';
+document.title = 'SynapseCity SOS · Chỉ huy khẩn cấp';
 
 function getRootElement() {
   const existingRoot = document.getElementById('root');
