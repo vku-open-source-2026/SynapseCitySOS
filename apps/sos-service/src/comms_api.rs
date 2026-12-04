@@ -433,7 +433,7 @@ async fn mutate_member(
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let expected = version(headers, body)?;
     let opts = tier2::data_request_options(&state.config);
-    let (mut group, current_version) = get_group(state, &opts, id).await?;
+    let (mut group, _current_version) = get_group(state, &opts, id).await?;
     ensure_group_org(&group, org)?;
     if !manages_communication(claims) && group.created_by != claims.username {
         return Err(ApiError::forbidden("communications_group_manage_required", "Managing members requires emergency dispatch authority or group ownership."));
@@ -457,7 +457,7 @@ async fn mutate_member(
     group.updated_at = now.clone();
     group.history.push(json!({"action":if add {"member_added"} else {"member_removed"},"member":member.id,"at":now,"by":claims.username}));
     let patch = serde_json::to_value(&group).ok().and_then(|v| v.as_object().cloned()).unwrap_or_default();
-    Ok(web::send_record(tier2::update_known(&state.tier2, &opts, tier2::COMMUNICATION_GROUPS, id, patch, if expected == current_version { expected } else { expected }).await?))
+    Ok(web::send_record(tier2::update_known(&state.tier2, &opts, tier2::COMMUNICATION_GROUPS, id, patch, expected).await?))
 }
 
 async fn post_message(

@@ -1,0 +1,1803 @@
+{
+  "format": "synapsedx-plugin",
+  "formatVersion": 1,
+  "plugin": {
+    "product": "sos",
+    "name": "Ticket collaboration",
+    "slug": "sos-ticket-board",
+    "audience": "member",
+    "roles": [
+      "admin",
+      "manager",
+      "operator",
+      "responder",
+      "volunteer"
+    ],
+    "widgets": [
+      {
+        "id": "intro",
+        "type": "heading",
+        "title": "Operational ticket collaboration",
+        "width": "full",
+        "section": "overview",
+        "text": "Create, assign, accept, transfer, delegate, escalate, relate and close event-linked work. Every mutation is validated by the SOS domain service; the workspace bridge cannot write raw product records."
+      },
+      {
+        "id": "nav",
+        "type": "navigation",
+        "title": "Quick access",
+        "width": "full",
+        "section": "overview",
+        "links": [
+          {
+            "label": "Command overview",
+            "target": "page:sos-command-overview",
+            "actionId": "act-nav1"
+          },
+          {
+            "label": "Dispatch",
+            "target": "page:sos-dispatch-board",
+            "actionId": "act-nav2"
+          },
+          {
+            "label": "Resources",
+            "target": "page:sos-resource-registry",
+            "actionId": "act-nav3"
+          },
+          {
+            "label": "SITREP",
+            "target": "page:sos-sitrep-desk",
+            "actionId": "act-nav4"
+          }
+        ]
+      },
+      {
+        "id": "act-nav1",
+        "type": "action",
+        "title": "Navigate overview",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-command-overview",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav2",
+        "type": "action",
+        "title": "Navigate dispatch",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-dispatch-board",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav3",
+        "type": "action",
+        "title": "Navigate resources",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-resource-registry",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav4",
+        "type": "action",
+        "title": "Navigate sitrep",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-sitrep-desk",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "tickets-table",
+        "type": "table",
+        "title": "Operational tickets",
+        "width": "full",
+        "resource": "tickets",
+        "columns": [
+          "id",
+          "ticket_number",
+          "title",
+          "status",
+          "priority",
+          "emergency_event_id",
+          "created_at"
+        ],
+        "onLoad": "act-tickets-table-load",
+        "onRowClick": "act-tickets-table-row",
+        "onExport": "act-tickets-table-export",
+        "section": "tickets"
+      },
+      {
+        "id": "act-tickets-table-load",
+        "type": "action",
+        "title": "Read tickets-table",
+        "operation": {
+          "kind": "query",
+          "target": "tickets-table",
+          "source": "tickets",
+          "mappings": [
+            {
+              "field": "limit",
+              "source": "event",
+              "value": "limit"
+            },
+            {
+              "field": "offset",
+              "source": "event",
+              "value": "offset"
+            },
+            {
+              "field": "search",
+              "source": "event",
+              "value": "search"
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-tickets-table-row",
+        "type": "action",
+        "title": "Inspect tickets-table",
+        "operation": {
+          "kind": "showRecord",
+          "target": "tickets-table",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-tickets-table-export",
+        "type": "action",
+        "title": "Export tickets-table",
+        "operation": {
+          "kind": "export",
+          "target": "tickets-table",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "damage-table",
+        "type": "table",
+        "title": "Damage assessments",
+        "width": "full",
+        "resource": "damage",
+        "columns": [
+          "id",
+          "assessment_code",
+          "category",
+          "status",
+          "quantity",
+          "quantity_state",
+          "emergency_event_id"
+        ],
+        "onLoad": "act-damage-table-load",
+        "onRowClick": "act-damage-table-row",
+        "onExport": "act-damage-table-export",
+        "section": "damage"
+      },
+      {
+        "id": "act-damage-table-load",
+        "type": "action",
+        "title": "Read damage-table",
+        "operation": {
+          "kind": "query",
+          "target": "damage-table",
+          "source": "damage",
+          "mappings": [
+            {
+              "field": "limit",
+              "source": "event",
+              "value": "limit"
+            },
+            {
+              "field": "offset",
+              "source": "event",
+              "value": "offset"
+            },
+            {
+              "field": "search",
+              "source": "event",
+              "value": "search"
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-damage-table-row",
+        "type": "action",
+        "title": "Inspect damage-table",
+        "operation": {
+          "kind": "showRecord",
+          "target": "damage-table",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-damage-table-export",
+        "type": "action",
+        "title": "Export damage-table",
+        "operation": {
+          "kind": "export",
+          "target": "damage-table",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-create",
+        "type": "form",
+        "title": "Create ticket",
+        "width": "half",
+        "action": "create",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Title",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "description",
+            "label": "Description",
+            "type": "textarea"
+          },
+          {
+            "name": "priority",
+            "label": "Priority",
+            "type": "select",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "create"
+        },
+        "onSubmit": "act-ticket-create-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-create-open",
+        "type": "action",
+        "title": "Open Create ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-create",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-create-submit",
+        "type": "action",
+        "title": "Submit Create ticket",
+        "operation": {
+          "kind": "create",
+          "target": "ticket-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": true
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "priority",
+              "source": "event",
+              "value": "values.priority",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-triage",
+        "type": "form",
+        "title": "Triage ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "priority",
+            "label": "Priority",
+            "type": "select",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "triage"
+        },
+        "onSubmit": "act-ticket-triage-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-triage-open",
+        "type": "action",
+        "title": "Open Triage ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-triage",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-triage-submit",
+        "type": "action",
+        "title": "Submit Triage ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-triage",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "priority",
+              "source": "event",
+              "value": "values.priority",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-assign",
+        "type": "form",
+        "title": "Assign ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "owner_id",
+            "label": "Assignee id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "owner_kind",
+            "label": "Assignee kind",
+            "type": "select",
+            "options": [
+              "person",
+              "unit",
+              "queue"
+            ]
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "assign"
+        },
+        "onSubmit": "act-ticket-assign-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-assign-open",
+        "type": "action",
+        "title": "Open Assign ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-assign",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-assign-submit",
+        "type": "action",
+        "title": "Submit Assign ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-assign",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "owner_id",
+              "source": "event",
+              "value": "values.owner_id",
+              "required": true
+            },
+            {
+              "field": "owner_kind",
+              "source": "event",
+              "value": "values.owner_kind",
+              "required": false
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-accept",
+        "type": "form",
+        "title": "Accept ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "note",
+            "label": "Note",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "accept"
+        },
+        "onSubmit": "act-ticket-accept-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-accept-open",
+        "type": "action",
+        "title": "Open Accept ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-accept",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-accept-submit",
+        "type": "action",
+        "title": "Submit Accept ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-accept",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "note",
+              "source": "event",
+              "value": "values.note",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-start",
+        "type": "form",
+        "title": "Start work",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "start"
+        },
+        "onSubmit": "act-ticket-start-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-start-open",
+        "type": "action",
+        "title": "Open Start work",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-start",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-start-submit",
+        "type": "action",
+        "title": "Submit Start work",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-start",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-block",
+        "type": "form",
+        "title": "Block work",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "block"
+        },
+        "onSubmit": "act-ticket-block-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-block-open",
+        "type": "action",
+        "title": "Open Block work",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-block",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-block-submit",
+        "type": "action",
+        "title": "Submit Block work",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-block",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-resolve",
+        "type": "form",
+        "title": "Resolve work",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "resolution",
+            "label": "Resolution",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "resolve"
+        },
+        "onSubmit": "act-ticket-resolve-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-resolve-open",
+        "type": "action",
+        "title": "Open Resolve work",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-resolve",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-resolve-submit",
+        "type": "action",
+        "title": "Submit Resolve work",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-resolve",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "resolution",
+              "source": "event",
+              "value": "values.resolution",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-verify",
+        "type": "form",
+        "title": "Verify work",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "note",
+            "label": "Verification note",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "verify"
+        },
+        "onSubmit": "act-ticket-verify-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-verify-open",
+        "type": "action",
+        "title": "Open Verify work",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-verify",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-verify-submit",
+        "type": "action",
+        "title": "Submit Verify work",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-verify",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "note",
+              "source": "event",
+              "value": "values.note",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-close",
+        "type": "form",
+        "title": "Close ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "note",
+            "label": "Close note",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "close"
+        },
+        "onSubmit": "act-ticket-close-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-close-open",
+        "type": "action",
+        "title": "Open Close ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-close",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-close-submit",
+        "type": "action",
+        "title": "Submit Close ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-close",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "note",
+              "source": "event",
+              "value": "values.note",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-reopen",
+        "type": "form",
+        "title": "Reopen ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "reopen"
+        },
+        "onSubmit": "act-ticket-reopen-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-reopen-open",
+        "type": "action",
+        "title": "Open Reopen ticket",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-reopen",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-reopen-submit",
+        "type": "action",
+        "title": "Submit Reopen ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-reopen",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-transfer",
+        "type": "form",
+        "title": "Request transfer",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "to_id",
+            "label": "Recipient id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "transfer_request"
+        },
+        "onSubmit": "act-ticket-transfer-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-transfer-open",
+        "type": "action",
+        "title": "Open Request transfer",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-transfer",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-transfer-submit",
+        "type": "action",
+        "title": "Submit Request transfer",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-transfer",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "to_id",
+              "source": "event",
+              "value": "values.to_id",
+              "required": true
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-transfer-accept",
+        "type": "form",
+        "title": "Accept transfer",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "request_id",
+            "label": "Transfer request id",
+            "type": "text"
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "transfer_accept"
+        },
+        "onSubmit": "act-ticket-transfer-accept-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-transfer-accept-open",
+        "type": "action",
+        "title": "Open Accept transfer",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-transfer-accept",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-transfer-accept-submit",
+        "type": "action",
+        "title": "Submit Accept transfer",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-transfer-accept",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "request_id",
+              "source": "event",
+              "value": "values.request_id",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-transfer-decline",
+        "type": "form",
+        "title": "Decline transfer",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "request_id",
+            "label": "Transfer request id",
+            "type": "text"
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "transfer_decline"
+        },
+        "onSubmit": "act-ticket-transfer-decline-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-transfer-decline-open",
+        "type": "action",
+        "title": "Open Decline transfer",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-transfer-decline",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-transfer-decline-submit",
+        "type": "action",
+        "title": "Submit Decline transfer",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-transfer-decline",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "request_id",
+              "source": "event",
+              "value": "values.request_id",
+              "required": false
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-dependency",
+        "type": "form",
+        "title": "Add dependency",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Source ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "depends_on_id",
+            "label": "Depends on ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "kind",
+            "label": "Dependency kind",
+            "type": "select",
+            "options": [
+              "depends_on",
+              "blocked_by"
+            ]
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "dependencies_add"
+        },
+        "onSubmit": "act-ticket-dependency-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-dependency-open",
+        "type": "action",
+        "title": "Open Add dependency",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-dependency",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-dependency-submit",
+        "type": "action",
+        "title": "Submit Add dependency",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-dependency",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "depends_on_id",
+              "source": "event",
+              "value": "values.depends_on_id",
+              "required": true
+            },
+            {
+              "field": "kind",
+              "source": "event",
+              "value": "values.kind",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "ticket-comment",
+        "type": "form",
+        "title": "Add comment",
+        "width": "half",
+        "action": "execute",
+        "resource": "tickets",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Ticket id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "message",
+            "label": "Comment",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "tickets",
+          "action": "comment"
+        },
+        "onSubmit": "act-ticket-comment-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-ticket-comment-open",
+        "type": "action",
+        "title": "Open Add comment",
+        "operation": {
+          "kind": "openForm",
+          "target": "ticket-comment",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-ticket-comment-submit",
+        "type": "action",
+        "title": "Submit Add comment",
+        "operation": {
+          "kind": "execute",
+          "target": "ticket-comment",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "message",
+              "source": "event",
+              "value": "values.message",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "damage-verify",
+        "type": "form",
+        "title": "Verify damage",
+        "width": "half",
+        "action": "execute",
+        "resource": "damage",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Assessment id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "note",
+            "label": "Verification note",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "damage",
+          "action": "verify"
+        },
+        "onSubmit": "act-damage-verify-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-damage-verify-open",
+        "type": "action",
+        "title": "Open Verify damage",
+        "operation": {
+          "kind": "openForm",
+          "target": "damage-verify",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-damage-verify-submit",
+        "type": "action",
+        "title": "Submit Verify damage",
+        "operation": {
+          "kind": "execute",
+          "target": "damage-verify",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "note",
+              "source": "event",
+              "value": "values.note",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "damage-dispute",
+        "type": "form",
+        "title": "Dispute damage",
+        "width": "half",
+        "action": "execute",
+        "resource": "damage",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Assessment id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "damage",
+          "action": "dispute"
+        },
+        "onSubmit": "act-damage-dispute-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-damage-dispute-open",
+        "type": "action",
+        "title": "Open Dispute damage",
+        "operation": {
+          "kind": "openForm",
+          "target": "damage-dispute",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-damage-dispute-submit",
+        "type": "action",
+        "title": "Submit Dispute damage",
+        "operation": {
+          "kind": "execute",
+          "target": "damage-dispute",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "damage-correct",
+        "type": "form",
+        "title": "Correct damage",
+        "width": "half",
+        "action": "execute",
+        "resource": "damage",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Assessment id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "quantity",
+            "label": "Corrected quantity",
+            "type": "number"
+          },
+          {
+            "name": "description",
+            "label": "Corrected description",
+            "type": "textarea"
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "damage",
+          "action": "correct"
+        },
+        "onSubmit": "act-damage-correct-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-damage-correct-open",
+        "type": "action",
+        "title": "Open Correct damage",
+        "operation": {
+          "kind": "openForm",
+          "target": "damage-correct",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-damage-correct-submit",
+        "type": "action",
+        "title": "Submit Correct damage",
+        "operation": {
+          "kind": "execute",
+          "target": "damage-correct",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "source": "event",
+              "value": "values.quantity",
+              "required": false
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      }
+    ]
+  },
+  "source": {
+    "repository": "https://github.com/vku-open-source-2026/SynapseCitySOS",
+    "path": "plugins/sos-ticket-board.plugin.json",
+    "revision": "2026-12-03.stage3"
+  },
+  "checksum": "sha256:767c17301ee753add3c592ebc8cfab0a2ecef0055770de3ed34fd91d17df723f"
+}
