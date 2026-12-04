@@ -151,6 +151,30 @@ const messages = {
         en: "Start on the preparedness board, move to dispatch when disaster strikes, and close with an after-action report.",
     },
     "home.ctaWorkspace": { vi: "Mở không gian làm việc", en: "Open workspace" },
+    "about.titlePrefix": { vi: "Về", en: "About" },
+    "about.subtitle": {
+        vi: "Nền tảng điều hành khẩn cấp mã nguồn mở: chuẩn bị, ứng phó và phục hồi sau thiên tai.",
+        en: "An open-source emergency operations platform for preparedness, response and recovery.",
+    },
+    "about.missionTitle": { vi: "Sứ mệnh của chúng tôi", en: "Our mission" },
+    "about.missionBody1": {
+        vi: "SynapseCity SOS giúp chính quyền địa phương và các đội ứng cứu theo dõi thiên tai, điều hành sự kiện khẩn cấp và phối hợp nguồn lực cứu hộ trên một nền tảng duy nhất.",
+        en: "SynapseCity SOS helps local authorities and response teams track hazards, run emergency events and coordinate rescue resources on one platform.",
+    },
+    "about.missionBody2": {
+        vi: "Chúng tôi cung cấp cảnh báo lũ, bão, sạt lở và dữ liệu VNDMS đã nhập, kế hoạch ứng phó (EOP), điều phối cứu hộ, SITREP và báo cáo sau sự kiện — được phát triển theo các chuẩn mở để đảm bảo minh bạch và dễ tiếp cận.",
+        en: "We provide flood, storm and landslide warnings with ingested VNDMS data, emergency operations plans (EOP), rescue dispatch, SITREP and after-action reporting — built on open standards for transparency and accessibility.",
+    },
+    "about.featuresTitle": { vi: "Tính năng", en: "Features" },
+    "about.feature1": { vi: "Bản đồ cảnh báo thiên tai công khai", en: "Public disaster warning map" },
+    "about.feature2": { vi: "Sự kiện khẩn cấp & kế hoạch EOP", en: "Emergency events & EOP" },
+    "about.feature3": { vi: "Điều phối nguồn lực cứu hộ", en: "Rescue resource dispatch" },
+    "about.feature4": { vi: "SITREP & báo cáo sau sự kiện (AAR)", en: "SITREP & after-action reports (AAR)" },
+    "about.teamTitle": { vi: "Đội ngũ", en: "Team" },
+    "about.teamSubtitle": { vi: "Các bạn sinh viên VKU đam mê mã nguồn mở", en: "VKU students passionate about open source" },
+    "about.partnersTitle": { vi: "Đơn vị đồng hành", en: "Partners" },
+    "about.partnersSubtitle": { vi: "Nhận được sự ủng hộ từ các tổ chức tin tưởng vào mã nguồn mở", en: "Supported by organisations that believe in open source" },
+
     "home.ctaDocs": { vi: "Đọc tài liệu API", en: "Read the API docs" },
 } as const;
 

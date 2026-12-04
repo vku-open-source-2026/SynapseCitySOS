@@ -125,6 +125,26 @@ pub async fn replay(
         |row| json!({"title": row.get("title"), "phase": row.get("phase"), "owner": row.get("owner")}), &mut timeline).await?;
     collect(state, &opts, tier2::RECOVERY_ACTIVATIONS, event_id, organization_id, "recovery_activation", &["updated_at", "created_at"],
         |row| json!({"plan_id": row.get("eop_plan_id"), "plan_version": row.get("plan_version"), "state": row.get("state")}), &mut timeline).await?;
+    collect(state, &opts, tier2::DISPATCH, event_id, organization_id, "dispatch_order", &["completed_at", "updated_at", "created_at"],
+        |row| json!({"task_title": row.get("task_title"), "status": row.get("status"), "assigned_resource_unit_id": row.get("assigned_resource_unit_id"), "priority": row.get("priority")}), &mut timeline).await?;
+    collect(state, &opts, tier2::COMMUNICATION_GROUPS, event_id, organization_id, "communication_group", &["updated_at", "created_at"],
+        |row| json!({"name": row.get("name"), "visibility": row.get("visibility"), "member_count": row.get("members").and_then(Value::as_array).map(|v| v.len())}), &mut timeline).await?;
+    collect(state, &opts, tier2::OPERATIONAL_MESSAGES, event_id, organization_id, "operational_message", &["updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "kind": row.get("kind"), "requires_ack": row.get("requires_ack"), "author": row.get("author")}), &mut timeline).await?;
+    collect(state, &opts, tier2::OPERATIONAL_PERIODS, event_id, organization_id, "operational_period", &["closed_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "commander": row.get("commander")}), &mut timeline).await?;
+    collect(state, &opts, tier2::READINESS, event_id, organization_id, "readiness_item", &["verified_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "category": row.get("category")}), &mut timeline).await?;
+    collect(state, &opts, tier2::NEEDS, event_id, organization_id, "needs_assessment", &["verified_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "unmet_quantity": row.get("unmet_quantity")}), &mut timeline).await?;
+    collect(state, &opts, tier2::CORRECTIVE_ACTIONS, event_id, organization_id, "corrective_action", &["verified_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "owner": row.get("owner")}), &mut timeline).await?;
+    collect(state, &opts, tier2::IMPACT_SCENARIOS, event_id, organization_id, "impact_scenario", &["reviewed_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "population_state": row.get("population_state")}), &mut timeline).await?;
+    collect(state, &opts, tier2::OBSERVATIONS, event_id, organization_id, "observation", &["observed_at", "created_at"],
+        |row| json!({"title": row.get("title"), "source_id": row.get("source_id"), "authoritative": row.get("authoritative"), "out_of_order": row.get("out_of_order")}), &mut timeline).await?;
+    collect(state, &opts, tier2::AFTER_ACTION, event_id, organization_id, "after_action_report", &["published_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "status": row.get("status"), "report_code": row.get("report_code")}), &mut timeline).await?;
 
     timeline.sort_by(|left, right| {
         let left_at = left.get("at").and_then(Value::as_str).unwrap_or("");
@@ -190,16 +210,11 @@ mod tests {
     #[tokio::test]
     async fn replay_is_sorted_read_only_and_uses_only_get_requests() {
         let server = MockServer::start().await;
-        let specs = [
-            (tier2::EVENTS, "SynapseCitySOS emergency events", "EmergencyEvent", "Emergency event command records", true),
-            (tier2::EOP, "SynapseCitySOS EOP plans", "EmergencyOperationsPlan", "Emergency operations plans", false),
-            (tier2::TICKETS, "SynapseCitySOS operational tickets", "OperationalTicket", "Event-linked operational work, ownership and handoff history", false),
-            (tier2::DAMAGE, "SynapseCitySOS damage assessments", "DamageAssessment", "Versioned provisional, verified and disputed damage assessments", false),
-            (tier2::SITREP, "SynapseCitySOS situation reports", "SituationReport", "Emergency situation reports", false),
-            (tier2::ALERTS, "SynapseCitySOS alerts", "Alert", "Independent urgency, severity, certainty, exposure and verification state", false),
-            (tier2::RECOVERY_PROJECTS, "SynapseCitySOS recovery projects", "RecoveryProject", "Recovery objectives, restoration dependencies, linked operational work and status", false),
-            (tier2::RECOVERY_ACTIVATIONS, "SynapseCitySOS recovery strategy activations", "RecoveryActivation", "Durable activation of an exact approved recovery strategy version", false),
-        ];
+        let specs: Vec<(tier2::DatasetSpec, &str, &str, &str, bool)> = tier2::DATASETS
+            .iter()
+            .filter(|spec| spec.id != "sos-emergency-events")
+            .map(|spec| (*spec, spec.name, spec.entity_type, spec.description, spec.public))
+            .collect();
         for (spec, name, entity, desc, public) in specs {
             let mut ds = dataset(spec.id, name, entity, desc);
             ds["public"] = json!(public);

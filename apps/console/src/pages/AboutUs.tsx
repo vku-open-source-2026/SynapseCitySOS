@@ -5,6 +5,7 @@ import React from "react";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { Link } from "@tanstack/react-router";
+import { tr, useLocale } from "../lib/i18n";
 
 interface TeamMember {
     name: string;
@@ -25,6 +26,7 @@ const teamMembers: TeamMember[] = [
 ];
 
 const AboutUs: React.FC = () => {
+    const locale = useLocale();
     return (
         <div className="min-h-screen flex flex-col bg-white">
             <Header />
@@ -33,11 +35,11 @@ const AboutUs: React.FC = () => {
             <section className="pt-32 pb-16 px-6">
                 <div className="container mx-auto max-w-4xl text-center">
                     <h1 className="text-4xl md:text-5xl font-semibold text-slate-800 mb-4">
-                        Về <span className="text-sky-500">SynapseCity SOS</span>
+                        {tr(locale, "about.titlePrefix")}{" "}
+                        <span className="text-sky-500">SynapseCity SOS</span>
                     </h1>
                     <p className="text-lg text-slate-500 max-w-2xl mx-auto">
-                        Nền tảng điều hành khẩn cấp mã nguồn mở: chuẩn bị, ứng phó
-                        và phục hồi sau thiên tai
+                        {tr(locale, "about.subtitle")}
                     </p>
                 </div>
             </section>
@@ -47,19 +49,13 @@ const AboutUs: React.FC = () => {
                 <div className="container mx-auto max-w-3xl">
                     <div className="bg-sky-50/50 rounded-2xl p-8 md:p-12">
                         <h2 className="text-2xl font-semibold text-slate-700 mb-4">
-                            Sứ mệnh của chúng tôi
+                            {tr(locale, "about.missionTitle")}
                         </h2>
                         <p className="text-slate-600 leading-relaxed mb-4">
-                            SynapseCity SOS giúp chính quyền địa phương và các đội
-                            ứng cứu theo dõi thiên tai, điều hành sự kiện khẩn cấp
-                            và phối hợp nguồn lực cứu hộ trên một nền tảng duy nhất.
+                            {tr(locale, "about.missionBody1")}
                         </p>
                         <p className="text-slate-600 leading-relaxed">
-                            Chúng tôi cung cấp cảnh báo lũ, bão, sạt lở và dữ liệu
-                            VNDMS đã nhập, kế hoạch ứng phó (EOP), điều
-                            phối cứu hộ, SITREP và báo cáo sau sự kiện — được phát
-                            triển theo các chuẩn mở để đảm bảo minh bạch và dễ tiếp
-                            cận.
+                            {tr(locale, "about.missionBody2")}
                         </p>
                     </div>
                 </div>
@@ -69,14 +65,14 @@ const AboutUs: React.FC = () => {
             <section className="py-12 px-6">
                 <div className="container mx-auto max-w-3xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-8">
-                        Tính năng
+                        {tr(locale, "about.featuresTitle")}
                     </h2>
                     <div className="grid md:grid-cols-2 gap-4">
                         {[
-                            "Bản đồ cảnh báo thiên tai công khai",
-                            "Sự kiện khẩn cấp & kế hoạch EOP",
-                            "Điều phối nguồn lực cứu hộ",
-                            "SITREP & báo cáo sau sự kiện (AAR)",
+                            tr(locale, "about.feature1"),
+                            tr(locale, "about.feature2"),
+                            tr(locale, "about.feature3"),
+                            tr(locale, "about.feature4"),
                         ].map((feature, idx) => (
                             <div
                                 key={idx}
@@ -96,10 +92,10 @@ const AboutUs: React.FC = () => {
             <section className="py-16 px-6 bg-slate-50/50">
                 <div className="container mx-auto max-w-4xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-3">
-                        Đội ngũ
+                        {tr(locale, "about.teamTitle")}
                     </h2>
                     <p className="text-slate-500 text-center mb-10">
-                        Các bạn sinh viên VKU đam mê mã nguồn mở
+                        {tr(locale, "about.teamSubtitle")}
                     </p>
                     <div className="grid md:grid-cols-3 gap-6">
                         {teamMembers.map((member, idx) => (
@@ -149,10 +145,10 @@ const AboutUs: React.FC = () => {
             <section className="py-16 px-6">
                 <div className="container mx-auto max-w-4xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-3">
-                        Đơn vị đồng hành
+                        {tr(locale, "about.partnersTitle")}
                     </h2>
                     <p className="text-slate-500 text-center mb-10">
-                        Nhận được sự ủng hộ từ các tổ chức tin tưởng vào mã nguồn mở
+                        {tr(locale, "about.partnersSubtitle")}
                     </p>
                     <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16">
                         <a

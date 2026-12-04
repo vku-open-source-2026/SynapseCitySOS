@@ -31,3 +31,5 @@
 {"suite":"sos-protected-domain-writes","command":"cargo test generic_domain_writes + full cargo test","passed":245,"failed":0,"ignored":1,"level":"unit+wiremock+protected contract","at":"2026-12-04","notes":"generic route writes use protected mutation when enabled"}
 {"suite":"sos-source-crawler","command":"cargo test crawler_fetches_a_source_payload_and_ingests_normalized_observations","passed":1,"failed":0,"ignored":0,"level":"local HTTP feed + real normalization path","at":"2026-12-04"}
 {"suite":"sos-resource-reconciliation","command":"cargo test + master exercise","passed":49,"failed":0,"ignored":0,"level":"domain+stateful double","at":"2026-12-04","notes":"durable compensation obligations and bounded reconciler"}
+{"suite":"sos-replay-expanded","command":"cargo test replay_is_sorted + master L14/L15","passed":1,"failed":0,"ignored":0,"level":"wiremock+stateful double","at":"2026-12-04","notes":"12 material entity types reconstructed read-only"}
+{"suite":"sos-console-about-i18n","command":"npm run build --workspace=@synapsecity/sos-console","passed":1,"failed":0,"ignored":0,"level":"typecheck+vite build","at":"2026-12-04"}

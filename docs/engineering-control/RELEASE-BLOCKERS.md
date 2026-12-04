@@ -20,10 +20,10 @@
    static allowlist; the bridge is generic in behavior, not self-service.
 4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
    tested at unit/type/schema level; no isolated browser target.
-5. **Public SOS console bilingual coverage** — PARTIAL. The public shell
-   (navigation, footer, home hero/capabilities/public-map/CTA) now has a
-   persisted vi/en switch and a tested dictionary; About/Docs/Map body copy and
-   the remaining public pages still need the same treatment. All 864 workspace
+5. **Public SOS console bilingual coverage** — PARTIAL. The public shell,
+   About page, navigation, footer, home journey and public-map CTA now have a
+   persisted vi/en switch and tested dictionary. API documentation body and the
+   dense map control surface still need the same treatment. All 864 workspace
    plugin display strings are translated and verified.
 6. **Mobile bilingual coverage** — PARTIAL. The mobile app now has a persisted
    vi/en setting, bilingual tab labels and localized settings; remaining screen
