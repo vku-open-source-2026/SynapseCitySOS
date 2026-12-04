@@ -12,12 +12,12 @@
 
 ## Current verification
 
-- SOS Rust: 224 passed, 0 failed, 1 ignored (live Tier-2 trace), 2026-12-04.
+- SOS Rust: 238 passed, 0 failed, 1 ignored (live Tier-2 trace), 2026-12-04.
 - DX capabilities: 279 passed after the bridge catalog change.
 - DX console: 70 vitest + 7 nginx passed; typecheck passes.
 - Gateway Rust: 10 passed.
 - Plugin bundles: 17 valid.
-- Master exercise: 31/31 executed injects PASS, including restart.
+- Master exercise: 44/44 executed injects PASS, including restart, sources, demobilization, revision impact and replay.
 - Supervisor fake-worker acceptance: 7/7 PASS.
 - Task containers: 0. Production: no deploy, Compose, database or notification writes.
 
@@ -41,6 +41,7 @@
 
 1. Implement bilingual public SOS console pages (`/`, `/about`, `/docs`, `/map`)
    and mobile emergency surfaces using the existing preference mechanism.
+   Workspace plugin content is at 864/864 translated keys.
 2. Add browser E2E for the workspace language switch, long labels and mobile layout
    if an isolated authorized target can be established.
 3. Expand Operation Cascading Horizons with resource contention, compensation,
