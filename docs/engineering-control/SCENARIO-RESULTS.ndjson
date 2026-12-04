@@ -21,3 +21,4 @@
 {"scenario":"manager-revision-impact","result":"PASS","level":"wiremock+master","assertions":["original approved version preserved","draft revision created","removed safety action detected","affected open ticket identified","stale revision rejected"],"at":"2026-12-04"}
 {"scenario":"historical-replay","result":"PASS","level":"wiremock+master","assertions":["sorted timeline","read_only true","no store mutation","damage and project present"],"at":"2026-12-04"}
 {"scenario":"corrective-action-verification","result":"PASS","level":"wiremock","assertions":["creation links AAR","implementation requires evidence","creator cannot self-verify","verified transition gated by emergency:eop"],"at":"2026-12-04"}
+{"scenario":"impact-scenario-review","result":"PASS","level":"wiremock+master","assertions":["unknown population stays null","methodology required","exact-version approve","scenario visible as planning record"],"at":"2026-12-04"}

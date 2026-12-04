@@ -202,7 +202,15 @@ pub const CORRECTIVE_ACTIONS: DatasetSpec = DatasetSpec {
     public: false,
 };
 
-pub const DATASETS: [DatasetSpec; 25] = [
+pub const IMPACT_SCENARIOS: DatasetSpec = DatasetSpec {
+    id: "sos-impact-scenarios",
+    name: "SynapseCitySOS impact scenarios",
+    entity_type: "ImpactScenario",
+    description: "Structured expected, adverse and cascading impact scenarios with explicit uncertainty",
+    public: false,
+};
+
+pub const DATASETS: [DatasetSpec; 26] = [
     EVENTS,
     EOP,
     DISPATCH,
@@ -228,6 +236,7 @@ pub const DATASETS: [DatasetSpec; 25] = [
     INFORMATION_SOURCES,
     OBSERVATIONS,
     CORRECTIVE_ACTIONS,
+    IMPACT_SCENARIOS,
 ];
 
 /// Product-boundary invariant: SOS may only ever touch `sos-*` datasets. A

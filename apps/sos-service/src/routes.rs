@@ -470,6 +470,27 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     if (keys.len() >= 5
         && keys[0] == "v1"
         && keys[1] == "emergency"
+        && keys[2] == "events"
+        && keys[4] == "scenarios")
+        || (keys.len() >= 3
+            && keys[0] == "v1"
+            && keys[1] == "emergency"
+            && keys[2] == "scenarios")
+    {
+        return crate::scenarios_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if (keys.len() >= 5
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
         && keys[2] == "after-action"
         && keys[4] == "corrective-actions")
         || (keys.len() >= 3

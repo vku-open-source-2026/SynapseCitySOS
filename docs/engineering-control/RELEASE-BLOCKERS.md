@@ -27,8 +27,8 @@
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
-11. **Knowledge-base ingestion / forecast scenarios** — PARTIAL or NOT_STARTED for
-    the live slice; AAR corrective actions are now implemented and tested.
+11. **Knowledge-base ingestion** — PARTIAL or NOT_STARTED for the live slice;
+    impact scenarios and AAR corrective actions are now implemented and tested.
 12. **Demobilization cross-event scan, compensation retries and historical
     analytics** — PARTIAL; the primary demobilization and replay paths are tested,
     but cross-event contention and analytics remain.

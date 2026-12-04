@@ -344,6 +344,18 @@ try {
   await exchange();
   trace("A12", "create event workspace", "event-a/event-b seeded in the stateful Tier-2 double; session bound to org-exercise", "PASS", { events: ["event-a", "event-b"] });
 
+  const scenario = await api("POST", "/v1/emergency/events/event-a/scenarios", {
+    title: "Adverse coastal flood scenario (synthetic)", scenario_type: "adverse",
+    hazard_type: "storm", methodology: "Synthetic scenario method; assumptions explicit",
+    confidence: "low", assumptions: [{id: "a1", text: "Rainfall above forecast"}],
+    affected_infrastructure: [{type: "hospital", id: "hospital-1"}],
+    uncertainty: "Synthetic uncertainty statement", client_request_id: "msel-a17",
+  }, 201);
+  const scenarioId = scenario.id || scenario.scenario?.id;
+  trace("A17", "generate an adverse scenario without inventing population certainty", `scenario ${scenarioId} population_state=${scenario.population_state}`, scenarioId && scenario.population_state === "unknown" && scenario.population_exposed === null ? "PASS" : "FAIL", { scenario_id: scenarioId });
+  const scenarioReview = await api("POST", `/v1/emergency/scenarios/${scenarioId}/review`, { expected_version: scenario.record_version, decision: "approve" });
+  trace("A17b", "review the exact scenario version", `status=${scenarioReview.status}`, scenarioReview.status === "approved" ? "PASS" : "FAIL", { scenario_id: scenarioId });
+
   const readiness = await api("POST", "/v1/emergency/preparedness/readiness", {
     emergency_event_id: "event-a", pillar: "command",
     requirement: "Local command post staffed for 24 hours",
