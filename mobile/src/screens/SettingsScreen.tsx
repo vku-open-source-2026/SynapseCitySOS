@@ -11,6 +11,7 @@ import type { AppSettings } from '../lib/storage';
 import type { AppLocation } from '../hooks/useLocation';
 import { Card, Chip, Divider, PrimaryButton, Screen, SectionHeader, StatusDot } from '../components/ui';
 import { PageHeader } from '../components/PageHeader';
+import { mt } from '../lib/i18n';
 
 export function SettingsScreen({
   settings,
@@ -34,15 +35,35 @@ export function SettingsScreen({
   onBack: () => void;
 }) {
   const appVersion = Constants.expoConfig?.version ?? '0.1.2';
+  const locale = settings.language;
   return (
     <Screen>
-      <PageHeader eyebrow="CÀI ĐẶT" title="SynapseSOS" subtitle={`Android ${appVersion}`} onBack={onBack} />
-      <SectionHeader title="Cảnh báo" icon="notifications" />
+      <PageHeader eyebrow={mt(locale, 'settings.eyebrow')} title="SynapseSOS" subtitle={`Android ${appVersion}`} onBack={onBack} />
+      <SectionHeader title={mt(locale, 'settings.language')} icon="language" />
+      <Card>
+        <Text style={styles.title}>{mt(locale, 'settings.language')}</Text>
+        <Text style={styles.body}>{mt(locale, 'settings.languageBody')}</Text>
+        <View style={styles.chips}>
+          {[
+            { value: 'vi', label: 'Tiếng Việt' },
+            { value: 'en', label: 'English' },
+          ].map((item) => (
+            <Chip
+              key={item.value}
+              label={item.label}
+              active={settings.language === item.value}
+              onPress={() => onChange({ ...settings, language: item.value as AppSettings['language'] })}
+            />
+          ))}
+        </View>
+      </Card>
+
+      <SectionHeader title={mt(locale, 'settings.alerts')} icon="notifications" />
       <Card>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Thông báo thiên tai</Text>
-            <Text style={styles.body}>Thông báo khi nguồn tin có cảnh báo mới vượt ngưỡng.</Text>
+            <Text style={styles.title}>{mt(locale, 'settings.notifications')}</Text>
+            <Text style={styles.body}>{mt(locale, 'settings.notificationsBody')}</Text>
           </View>
           <Switch
             value={settings.notificationsEnabled}
@@ -52,12 +73,12 @@ export function SettingsScreen({
           />
         </View>
         <Divider />
-        <Text style={styles.title}>Ngưỡng</Text>
+        <Text style={styles.title}>{mt(locale, 'settings.threshold')}</Text>
         <View style={styles.chips}>
           {[
-            { value: 'all', label: 'Tất cả' },
-            { value: 'high', label: 'Cao trở lên' },
-            { value: 'critical', label: 'Nghiêm trọng' },
+            { value: 'all', label: mt(locale, 'settings.all') },
+            { value: 'high', label: mt(locale, 'settings.high') },
+            { value: 'critical', label: mt(locale, 'settings.critical') },
           ].map((item) => (
             <Chip
               key={item.value}
@@ -69,11 +90,11 @@ export function SettingsScreen({
         </View>
       </Card>
 
-      <SectionHeader title="Vị trí" icon="location" />
+      <SectionHeader title={mt(locale, 'settings.location')} icon="location" />
       <Card>
         <View style={styles.row}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Vị trí hiện tại</Text>
+            <Text style={styles.title}>{mt(locale, 'settings.currentLocation')}</Text>
             <Text style={styles.body}>
               {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)}
               {location.accuracy ? ` · ±${Math.round(location.accuracy)} m` : ''}
@@ -82,23 +103,23 @@ export function SettingsScreen({
           <StatusDot online={locationState === 'ready'} label={locationState === 'ready' ? 'GPS' : 'MẶC ĐỊNH'} />
         </View>
         {locationMessage ? <Text style={styles.warn}>{locationMessage}</Text> : null}
-        <PrimaryButton label="Làm mới vị trí" icon="locate" tone="ghost" onPress={onRefreshLocation} />
+        <PrimaryButton label={mt(locale, 'settings.refreshLocation')} icon="locate" tone="ghost" onPress={onRefreshLocation} />
       </Card>
 
-      <SectionHeader title="Widget" icon="apps" />
+      <SectionHeader title={mt(locale, 'settings.widget')} icon="apps" />
       <Pressable onPress={() => navigate({ name: 'widget-help' })} style={styles.menu}>
         <View style={styles.menuIcon}><Ionicons name="grid" size={18} color={colors.red} /></View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.menuLabel}>Cách thêm widget SOS</Text>
-          <Text style={styles.menuSub}>Cảnh báo mới nhất, sự kiện và bản đồ mini.</Text>
+          <Text style={styles.menuLabel}>{mt(locale, 'settings.widgetLabel')}</Text>
+          <Text style={styles.menuSub}>{mt(locale, 'settings.widgetBody')}</Text>
         </View>
         <Ionicons name="chevron-forward" size={16} color={colors.textDim} />
       </Pressable>
 
-      <SectionHeader title="Production" icon="server" />
+      <SectionHeader title={mt(locale, 'settings.production')} icon="server" />
       <Card>
-        <View style={styles.kv}><Text style={styles.k}>API</Text><Text style={styles.api} numberOfLines={1}>{API_BASE}</Text></View>
-        <View style={styles.kv}><Text style={styles.k}>Kết nối</Text><StatusDot online={online} label={online ? 'ĐANG KẾT NỐI' : 'KHÔNG KẾT NỐI'} /></View>
+        <View style={styles.kv}><Text style={styles.k}>{mt(locale, 'settings.api')}</Text><Text style={styles.api} numberOfLines={1}>{API_BASE}</Text></View>
+        <View style={styles.kv}><Text style={styles.k}>{mt(locale, 'settings.connection')}</Text><StatusDot online={online} label={online ? mt(locale, 'settings.connected') : mt(locale, 'settings.disconnected')} /></View>
         <Divider />
         <Text style={styles.small}>
           Dữ liệu cảnh báo lấy trực tiếp từ https://sos.synapsecity.sbs/v1, không dùng máy chủ trung gian
@@ -106,7 +127,7 @@ export function SettingsScreen({
         </Text>
       </Card>
 
-      <SectionHeader title="Liên kết" icon="link" />
+      <SectionHeader title={mt(locale, 'settings.links')} icon="link" />
       <LinkRow icon="globe-outline" label="Console SynapseSOS" url="https://sos.synapsecity.sbs" />
       <LinkRow icon="book-outline" label="Tài liệu API" url="https://sos.synapsecity.sbs/docs" />
       <LinkRow icon="business-outline" label="SynapseCity (sản phẩm hạ tầng)" url="https://synapsecity.sbs" />

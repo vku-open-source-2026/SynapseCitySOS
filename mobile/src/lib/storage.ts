@@ -23,11 +23,13 @@ export interface StoredLocation {
 export interface AppSettings {
   notificationsEnabled: boolean;
   severityThreshold: 'all' | 'high' | 'critical';
+  language: 'vi' | 'en';
 }
 
 export const defaultSettings: AppSettings = {
   notificationsEnabled: true,
   severityThreshold: 'high',
+  language: 'vi',
 };
 
 export interface Session {

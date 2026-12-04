@@ -35,6 +35,7 @@ import { HazardDetailScreen } from './src/screens/HazardDetailScreen';
 import { EventDetailScreen } from './src/screens/EventDetailScreen';
 import { WidgetHelpScreen } from './src/screens/WidgetHelpScreen';
 import { TabBar } from './src/components/TabBar';
+import { setMobileLocale } from './src/lib/i18n';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -92,6 +93,10 @@ function AppShell() {
   useEffect(() => {
     loadSettings().then(setSettings).finally(() => setSettingsLoading(false));
   }, []);
+
+  useEffect(() => {
+    setMobileLocale(settings.language);
+  }, [settings.language]);
 
   const online = productQuery.isSuccess;
   useSosWidgetSync(locationState.location, activeHazards, eventsQuery.data, feedQuery.data);

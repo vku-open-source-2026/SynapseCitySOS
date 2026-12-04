@@ -24,8 +24,9 @@
    persisted vi/en switch and a tested dictionary; About/Docs/Map body copy and
    the remaining public pages still need the same treatment. All 864 workspace
    plugin display strings are translated and verified.
-6. **Mobile bilingual coverage** — NOT_STARTED. The mobile app has no shared i18n
-   layer yet.
+6. **Mobile bilingual coverage** — PARTIAL. The mobile app now has a persisted
+   vi/en setting, bilingual tab labels and localized settings; remaining screen
+   body copy is still Vietnamese-first and needs the same dictionary pass.
 7. **Full Operation Cascading Horizons** — PARTIAL. 49/49 executed injects PASS,
    including F01/F02/F16/F17/F19 resource reservation, contention, release and
    idempotent compensation, plus source dedupe/out-of-order, demobilization,
