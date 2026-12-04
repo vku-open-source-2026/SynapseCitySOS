@@ -670,6 +670,16 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "emergency", "events", id, "analytics"]) => {
             crate::replay_api::analytics(ctx.state, ctx.headers, ctx.session, id).await
         }
+        ("GET", ["v1", "emergency", "events", id, "evidence"]) => {
+            crate::sources_api::event_evidence(
+                ctx.state,
+                ctx.headers,
+                ctx.query,
+                ctx.session,
+                id,
+            )
+            .await
+        }
         ("POST", ["v1", "emergency"]) => create_event(ctx).await,
         ("GET", ["v1", "emergency", "eop"]) => list_collection(ctx, tier2::EOP, Some(100)).await,
         ("POST", ["v1", "emergency", "eop"]) => eop_create(ctx).await,
@@ -6071,7 +6081,51 @@ async fn eop_generate(ctx: Ctx<'_>) -> ApiResult<Response> {
         == Some("deterministic")
         || web::bool_value(ctx.body.get("allow_deterministic_fallback")).unwrap_or(false);
     let title = web::string_value(ctx.body.get("title"));
-    let additional = web::string_value(ctx.body.get("additional_context"));
+    let mut additional = web::string_value(ctx.body.get("additional_context"));
+    if let Ok(scenarios) = tier2::list_all(
+        ctx.client(),
+        &opts,
+        tier2::IMPACT_SCENARIOS,
+        ctx.config().max_scan_records,
+    )
+    .await
+    {
+        if !scenarios.truncated {
+            if let Some(scenario) = scenarios
+                .items
+                .iter()
+                .filter(|row| {
+                    row.get("emergency_event_id").and_then(Value::as_str) == Some(event_id.as_str())
+                        && matches!(
+                            row.get("status").and_then(Value::as_str),
+                            Some("approved") | Some("draft")
+                        )
+                })
+                .max_by_key(|row| row.get("updated_at").and_then(Value::as_str).unwrap_or(""))
+            {
+                let evidence = json!({
+                    "scenario_id": scenario.get("id"),
+                    "title": scenario.get("title"),
+                    "scenario_type": scenario.get("scenario_type"),
+                    "methodology": scenario.get("methodology"),
+                    "confidence": scenario.get("confidence"),
+                    "assumptions": scenario.get("assumptions"),
+                    "evidence_refs": scenario.get("evidence_refs"),
+                    "affected_infrastructure": scenario.get("affected_infrastructure"),
+                    "affected_sectors": scenario.get("affected_sectors"),
+                    "uncertainty": scenario.get("uncertainty"),
+                });
+                let context = format!(
+                    "\n\nApproved/planning scenario evidence (authoritative, do not invent beyond it): {}",
+                    evidence
+                );
+                additional = Some(match additional {
+                    Some(existing) if !existing.trim().is_empty() => format!("{existing}{context}"),
+                    _ => context,
+                });
+            }
+        }
+    }
     let correlation = ctx
         .headers
         .get("x-correlation-id")

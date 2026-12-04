@@ -39,6 +39,7 @@ struct Scenario {
     population_exposed: Option<f64>,
     population_state: String,
     affected_infrastructure: Vec<Value>,
+    evidence_refs: Vec<Value>,
     affected_sectors: Vec<String>,
     vulnerable_groups: Vec<Value>,
     uncertainty: String,
@@ -171,6 +172,7 @@ async fn create(
         population_exposed: population,
         population_state: if population.is_some() { "known".into() } else { "unknown".into() },
         affected_infrastructure: list(body, "affected_infrastructure", 500),
+        evidence_refs: list(body, "evidence_refs", 500),
         affected_sectors: string_list(body, "affected_sectors", 50),
         vulnerable_groups: list(body, "vulnerable_groups", 50),
         uncertainty: text(body, "uncertainty", 2_000)?.unwrap_or_default(),
@@ -229,6 +231,110 @@ async fn get_route(state: &AppState, headers: &HeaderMap, org: &str, id: &str) -
     Ok(web::json_response(json!(scenario)))
 }
 
+
+async fn generate_from_evidence(
+    state: &AppState,
+    headers: &HeaderMap,
+    body: &Map<String, Value>,
+    session: Option<&Claims>,
+    org: &str,
+    event_id: &str,
+) -> ApiResult<Response> {
+    let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    if !auth::has_permission(claims, "emergency:write") {
+        return Err(ApiError::forbidden(
+            "scenarios_write_required",
+            "Generating an evidence-based scenario requires emergency:write.",
+        ));
+    }
+    let opts = options(state, headers, session);
+    let event = tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
+        if error.status == StatusCode::NOT_FOUND {
+            ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
+        } else {
+            error
+        }
+    })?;
+    let observations = tier2::list_all(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
+    if observations.truncated {
+        return Err(ApiError::unavailable(
+            "scenario_evidence_incomplete",
+            "Cannot prove the observation evidence is complete.",
+        ));
+    }
+    let mut relevant = Vec::new();
+    for row in &observations.items {
+        let owner = row.get("organization_id").and_then(Value::as_str).unwrap_or("");
+        if !owner.is_empty() && owner != org {
+            continue;
+        }
+        if row.get("emergency_event_id").and_then(Value::as_str) != Some(event_id) {
+            continue;
+        }
+        relevant.push(row.clone());
+    }
+    if relevant.is_empty() {
+        return Err(ApiError::conflict(
+            "scenario_evidence_required",
+            "No authoritative observations are linked to this event; refusing to fabricate a forecast.",
+        ));
+    }
+    let mut hazards: HashMap<String, usize> = HashMap::new();
+    let mut evidence_refs = Vec::new();
+    for row in &relevant {
+        if let Some(hazard) = row.get("hazard_type").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+            *hazards.entry(hazard.to_string()).or_default() += 1;
+        }
+        if let Some(id) = row.get("id").and_then(Value::as_str) {
+            evidence_refs.push(json!({
+                "kind": "observation",
+                "id": id,
+                "source_id": row.get("source_id"),
+                "observed_at": row.get("observed_at"),
+                "authoritative": row.get("authoritative"),
+            }));
+        }
+    }
+    let hazard_type = hazards
+        .iter()
+        .max_by_key(|(_, count)| **count)
+        .map(|(hazard, _)| hazard.clone())
+        .unwrap_or_else(|| "multi_hazard".into());
+    let scenario_type = text(body, "scenario_type", 40)?.unwrap_or_else(|| "adverse".into());
+    if !SCENARIO_TYPES.contains(&scenario_type.as_str()) {
+        return Err(ApiError::bad_request("scenarios_type_invalid", "Unknown scenario type."));
+    }
+    let title = text(body, "title", 200)?.unwrap_or_else(|| {
+        format!(
+            "Evidence-based {} scenario for {}",
+            hazard_type,
+            event.get("title").and_then(Value::as_str).unwrap_or(event_id)
+        )
+    });
+    let methodology = text(body, "methodology", 4_000)?.unwrap_or_else(|| {
+        "Deterministic aggregation of authoritative observations and indexed evidence; explicit uncertainty; not an official forecast.".into()
+    });
+    let confidence = if relevant.len() >= 5 { "medium" } else { "low" };
+    let assumptions = vec![
+        json!({"id": "a1", "text": format!("{} authoritative observation(s) linked to the event", relevant.len())}),
+        json!({"id": "a2", "text": format!("Dominant observed hazard type: {hazard_type}")}),
+        json!({"id": "a3", "text": "Population exposure remains unknown unless separately verified."}),
+    ];
+    let mut generated = body.clone();
+    generated.insert("title".into(), json!(title));
+    generated.insert("scenario_type".into(), json!(scenario_type));
+    generated.insert("hazard_type".into(), json!(hazard_type));
+    generated.insert("methodology".into(), json!(methodology));
+    generated.insert("confidence".into(), json!(confidence));
+    generated.insert("assumptions".into(), Value::Array(assumptions));
+    generated.insert("evidence_refs".into(), Value::Array(evidence_refs));
+    generated.insert("uncertainty".into(), json!("Scenario is an evidence summary, not an official meteorological forecast. Population exposure and cascading impacts require human verification."));
+    if !generated.contains_key("client_request_id") {
+        generated.insert("client_request_id".into(), json!(format!("evidence-{event_id}-{}", crate::now_iso())));
+    }
+    create(state, headers, &generated, session, org, event_id).await
+}
+
 async fn review(
     state: &AppState,
     headers: &HeaderMap,
@@ -283,6 +389,7 @@ pub async fn handle(
     match (method, k.as_slice()) {
         ("GET", ["v1", "emergency", "events", event_id, "scenarios"]) => list_scenarios(state, headers, query, org, event_id).await,
         ("POST", ["v1", "emergency", "events", event_id, "scenarios"]) => create(state, headers, body, session, org, event_id).await,
+        ("POST", ["v1", "emergency", "events", event_id, "scenarios", "from-evidence"]) => generate_from_evidence(state, headers, body, session, org, event_id).await,
         ("GET", ["v1", "emergency", "scenarios", id]) => get_route(state, headers, org, id).await,
         ("POST", ["v1", "emergency", "scenarios", id, "review"]) => review(state, headers, body, session, org, id).await,
         _ => Ok(web::status_json(StatusCode::NOT_FOUND, json!({"error":"not_found"}))),

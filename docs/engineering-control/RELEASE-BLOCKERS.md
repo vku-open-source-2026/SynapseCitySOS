@@ -51,9 +51,12 @@
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
-11. **Knowledge-base ingestion** — PARTIAL. Impact scenarios, corrective
-    actions and the official-source crawler are implemented; incremental
-    retrieval/RAG provenance remains tied to the DX knowledge pipeline.
+11. **Knowledge-base ingestion** — PARTIAL/INTEGRATED. Crawled observations are
+    sent incrementally to the DX knowledge document index with source, URL and
+    observation time. `events/{id}/evidence` retrieves observations plus DX
+    citations, and approved/draft scenario evidence is injected into EOP
+    generation. Live end-to-end RAG/forecast acceptance still needs a real DX
+    knowledge target.
 12. **Demobilization cross-event scan, compensation retries and historical
     analytics** — PARTIAL. Cross-event contention, stale-holder fencing and
     durable compensation obligations with bounded reconciliation are tested;

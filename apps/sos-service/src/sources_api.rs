@@ -243,7 +243,10 @@ async fn create_source(
     source.updated_at = now;
     let patch = serde_json::to_value(&source).ok().and_then(|value| value.as_object().cloned()).unwrap_or_default();
     match tier2::write(&state.tier2, &opts, tier2::INFORMATION_SOURCES, patch, Some(&id)).await {
-        Ok(row) => Ok(web::created(Value::Object(row))),
+        Ok(row) => {
+            index_observation_knowledge(state, &opts, &source, &row).await;
+            Ok(web::created(Value::Object(row)))
+        }
         Err(error) if error.code == "record_exists" => {
             let (existing, _) = get_source(state, &opts, &id).await?;
             Ok(web::json_response(json!({"source": existing, "idempotent": true})))
@@ -606,6 +609,154 @@ fn crawl_client_id(source_id: &str, item: &Value) -> String {
     )
 }
 
+
+async fn index_observation_knowledge(
+    state: &AppState,
+    opts: &synapsedx::RequestOptions,
+    source: &Source,
+    observation: &Map<String, Value>,
+) {
+    let id = observation.get("id").and_then(Value::as_str).unwrap_or("");
+    if id.is_empty() {
+        return;
+    }
+    let title = observation.get("title").and_then(Value::as_str).unwrap_or("Observation");
+    let description = observation.get("description").and_then(Value::as_str).unwrap_or("");
+    let observed_at = observation.get("observed_at").and_then(Value::as_str).unwrap_or("");
+    let hazard = observation.get("hazard_type").and_then(Value::as_str).unwrap_or("");
+    let body = json!({
+        "id": format!("sos-observation-{id}"),
+        "title": title,
+        "body": format!("{title}\n\n{description}"),
+        "source": if source.authority.is_empty() { source.id.clone() } else { source.authority.clone() },
+        "url": source.endpoint,
+        "publishedAt": observed_at,
+        "kind": "text",
+        "tags": ["sos", "observation", hazard],
+    });
+    if let Err(error) = state
+        .tier2
+        .post("/v1/capabilities/knowledge/documents", body, opts)
+        .await
+    {
+        tracing::warn!(
+            observation_id = %id,
+            error = %error,
+            "observation was persisted but knowledge indexing failed; evidence remains retrievable by observation id"
+        );
+    }
+}
+
+pub async fn event_evidence(
+    state: &AppState,
+    _headers: &HeaderMap,
+    query: &HashMap<String, String>,
+    session: Option<&Claims>,
+    event_id: &str,
+) -> ApiResult<Response> {
+    let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    if !auth::has_permission(claims, "emergency:read") {
+        return Err(ApiError::forbidden(
+            "evidence_read_required",
+            "Evidence retrieval requires emergency:read.",
+        ));
+    }
+    let organization_id = claims
+        .organization_id
+        .as_deref()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| ApiError::forbidden("organization_context_required", "This session has no verified organization context."))?;
+    let opts = tier2::data_request_options(&state.config);
+    let event = tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
+        if error.status == StatusCode::NOT_FOUND {
+            ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
+        } else {
+            error
+        }
+    })?;
+    if let Some(owner) = event.get("organization_id").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        if owner != organization_id {
+            return Err(ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}.")));
+        }
+    }
+    let observations = tier2::list_all(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
+    if observations.truncated {
+        return Err(ApiError::unavailable(
+            "evidence_scan_incomplete",
+            "Cannot prove the observation evidence is complete.",
+        ));
+    }
+    let mut evidence = Vec::new();
+    for row in &observations.items {
+        let observation = parse_observation(row)?;
+        if observation.organization_id != organization_id
+            || observation.emergency_event_id.as_deref() != Some(event_id)
+        {
+            continue;
+        }
+        evidence.push(json!({
+            "observation_id": observation.id,
+            "source_id": observation.source_id,
+            "source_kind": observation.source_kind,
+            "authority": observation.authority,
+            "title": observation.title,
+            "description": observation.description,
+            "hazard_type": observation.hazard_type,
+            "observed_at": observation.observed_at,
+            "published_at": observation.published_at,
+            "location": observation.location,
+            "authoritative": observation.authoritative,
+            "out_of_order": observation.out_of_order,
+            "raw_evidence": observation.raw_evidence,
+        }));
+    }
+    let query_text = query
+        .get("query")
+        .or_else(|| query.get("q"))
+        .map(String::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            format!(
+                "{} {}",
+                event.get("title").and_then(Value::as_str).unwrap_or(""),
+                event.get("event_type").and_then(Value::as_str).unwrap_or("")
+            )
+        });
+    let limit = query
+        .get("limit")
+        .and_then(|value| value.parse::<i64>().ok())
+        .unwrap_or(10)
+        .clamp(1, 50);
+    let knowledge = state
+        .tier2
+        .post(
+            "/v1/capabilities/knowledge/query",
+            json!({"query": query_text, "limit": limit}),
+            &opts,
+        )
+        .await;
+    let (citations, knowledge_status) = match knowledge {
+        Ok(value) => (
+            value.get("citations").cloned().unwrap_or(Value::Array(Vec::new())),
+            "available",
+        ),
+        Err(error) => {
+            tracing::warn!(error = %error, "knowledge evidence retrieval failed");
+            (Value::Array(Vec::new()), "unavailable")
+        }
+    };
+    Ok(web::json_response(json!({
+        "event_id": event_id,
+        "observations": evidence,
+        "observation_count": evidence.len(),
+        "citations": citations,
+        "knowledge_status": knowledge_status,
+        "query": query_text,
+        "read_only": true,
+    })))
+}
+
 async fn crawl(
     state: &AppState,
     headers: &HeaderMap,
@@ -798,6 +949,7 @@ pub async fn handle(
         ("POST", ["v1", "emergency", "sources", id, "crawl"]) => crawl(state, headers, body, session, org, id).await,
         ("GET", ["v1", "emergency", "observations"]) => list_observations(state, headers, query, org).await,
         ("GET", ["v1", "emergency", "observations", id]) => get_observation_route(state, headers, org, id).await,
+        ("GET", ["v1", "emergency", "events", id, "evidence"]) => event_evidence(state, headers, query, session, id).await,
         _ => Ok(web::status_json(StatusCode::NOT_FOUND, json!({"error": "not_found"}))),
     }
 }
