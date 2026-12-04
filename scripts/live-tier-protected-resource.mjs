@@ -183,12 +183,23 @@ try {
   });
   assert([200, 201].includes(createDataset.status) || createDataset.body?.error?.code === "dataset_exists", `dataset create failed: ${JSON.stringify(createDataset.body)}`);
 
-  const created = await jsonRequest(`http://127.0.0.1:${ports.dx}/v1/capabilities/datasets/sos-resource-units/records`, {
-    method: "POST",
-    headers: { authorization: `Bearer ${token}` },
-    body: { id: "live-boat-1", data: { id: "live-boat-1", name: "Live boat", resource_type: "boat", status: "available" } },
+  const created = await jsonRequest(`http://127.0.0.1:${ports.dx}/v1/capabilities/datasets/sos-resource-units/records/live-boat-1/protected`, {
+    method: "PUT",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "x-synapseone-product": "synapsecitysos",
+      "x-synapseone-actor": "human-live-1",
+      "x-synapseone-org": "org-live",
+    },
+    body: {
+      data: { id: "live-boat-1", name: "Live boat", resource_type: "boat", status: "available" },
+      ifVersion: 0,
+      operation_id: "live-create-1",
+      request_fingerprint: "sha256:live-create-1",
+      audit_action: "resource.create",
+    },
   });
-  assert(created.status === 201, `record create failed: ${created.status} ${JSON.stringify(created.body)}`);
+  assert(created.status === 200 && created.body.version === 1, `protected record create failed: ${created.status} ${JSON.stringify(created.body)}`);
 
   const payload = {
     data: { status: "reserved" },

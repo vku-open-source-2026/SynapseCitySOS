@@ -68,3 +68,9 @@
     snapshot per dataset and refuses to substitute current records when no
     historical event snapshot exists. Replay and analytics remain separate
     read-only views.
+
+14. **Legacy SOS workflow domain enforcement** — FAIL-CLOSED, MIGRATION OPEN.
+    SynapseDX now rejects raw POST/PATCH on `sos-*` datasets with
+    `domain_action_required`; unrelated platform datasets keep ordinary
+    backward-compatible writes. Bundled workflows that still issue raw SOS
+    writes will fail until they are bound to signed SOS domain actions.
