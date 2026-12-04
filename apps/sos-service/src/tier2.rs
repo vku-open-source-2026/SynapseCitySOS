@@ -524,6 +524,58 @@ pub async fn get(
     Ok(record_data(&item))
 }
 
+/// Read-only record fetch. Never provisions or reconciles a dataset.
+pub async fn get_read(
+    client: &Client,
+    opts: &RequestOptions,
+    spec: DatasetSpec,
+    id: &str,
+) -> Result<Map<String, Value>, ApiError> {
+    let item = client
+        .records()
+        .get(spec.id, id, opts)
+        .await
+        .map_err(ApiError::from)?;
+    Ok(record_data(&item))
+}
+
+/// Read-only bounded list. Missing datasets are an error, never a create path.
+pub async fn list_all_read(
+    client: &Client,
+    opts: &RequestOptions,
+    spec: DatasetSpec,
+    max_records: usize,
+) -> Result<AllRows, ApiError> {
+    let max_records = max_records.max(1);
+    let mut items = Vec::new();
+    let mut offset = 0i64;
+    let mut scanned = 0usize;
+    let mut truncated = false;
+    loop {
+        let take = (max_records.saturating_sub(scanned)).min(MAX_PAGE_SIZE as usize) as i64;
+        if take <= 0 { break; }
+        let page = client
+            .records()
+            .list(spec.id, RecordListQuery::new().limit(take).offset(offset), opts)
+            .await
+            .map_err(ApiError::from)?;
+        let batch_len = page.items.len();
+        for item in &page.items {
+            items.push(record_data(item));
+            scanned += 1;
+        }
+        offset += batch_len as i64;
+        if batch_len == 0 { break; }
+        if page.total > 0 && offset >= page.total { break; }
+        if batch_len < take as usize { break; }
+        if scanned >= max_records {
+            truncated = page.total < 0 || offset < page.total;
+            break;
+        }
+    }
+    Ok(AllRows { items, scanned, truncated })
+}
+
 pub async fn write(
     client: &Client,
     opts: &RequestOptions,
@@ -534,7 +586,7 @@ pub async fn write(
     let dataset = ensure_dataset(client, opts, spec).await?;
     let record_id = id
         .map(str::to_string)
-        .or_else(|| input.get("id").and_then(Value::as_str).map(str::to_string))
+        .or_else(|| input.get("id").and_then(serde_json::Value::as_str).map(str::to_string))
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
     let timestamp = now_iso();
     let mut data = stored_payload(&input);
@@ -713,7 +765,7 @@ pub fn from_ngsi_ld(entity: &Value) -> Option<Map<String, Value>> {
     let id = source
         .get("id")
         .or_else(|| source.get("entityId"))
-        .and_then(Value::as_str)?;
+        .and_then(serde_json::Value::as_str)?;
     let mut output = Map::new();
     output.insert("id".into(), Value::String(id.to_string()));
     for (key, value) in source {
@@ -722,10 +774,10 @@ pub fn from_ngsi_ld(entity: &Value) -> Option<Map<String, Value>> {
         }
         let mapped = match value {
             Value::Object(descriptor)
-                if descriptor.get("type").and_then(Value::as_str).is_some()
+                if descriptor.get("type").and_then(serde_json::Value::as_str).is_some()
                     && (descriptor.contains_key("value") || descriptor.contains_key("object")) =>
             {
-                match descriptor.get("type").and_then(Value::as_str) {
+                match descriptor.get("type").and_then(serde_json::Value::as_str) {
                     Some("GeoProperty") => descriptor.get("value").cloned().unwrap_or(Value::Null),
                     Some("Relationship") => descriptor
                         .get("object")
@@ -739,7 +791,7 @@ pub fn from_ngsi_ld(entity: &Value) -> Option<Map<String, Value>> {
         };
         output.insert(key.clone(), mapped);
     }
-    if let Some(entity_type) = source.get("type").and_then(Value::as_str) {
+    if let Some(entity_type) = source.get("type").and_then(serde_json::Value::as_str) {
         output
             .entry("entity_type".to_string())
             .or_insert_with(|| Value::String(entity_type.to_string()));
@@ -1011,4 +1063,40 @@ mod tests {
             Err(error) => panic!("records error={error}"),
         }
     }
+    #[tokio::test]
+    async fn read_only_helpers_never_provision_or_reconcile_datasets() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        // Any dataset metadata call is a provisioning side effect. It must not
+        // happen on a read. The mock fails loudly if it is called.
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-operational-tickets"))
+            .respond_with(ResponseTemplate::new(500).set_body_json(json!({"error":"must_not_call"})))
+            .expect(0)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-operational-tickets/records/rec-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id":"rec-1","version":2,"data":{"id":"rec-1","title":"Read only"},"createdAt":"","updatedAt":""
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-operational-tickets/records"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items":[{"id":"rec-1","version":2,"data":{"id":"rec-1"},"createdAt":"","updatedAt":""}],
+                "total":1,"limit":500,"offset":0,"nextCursor":null
+            })))
+            .mount(&server)
+            .await;
+        let client = Client::new(&server.uri(), Credentials::none()).unwrap();
+        let opts = RequestOptions::new();
+        let item = super::get_read(&client, &opts, super::TICKETS, "rec-1").await.unwrap();
+        assert_eq!(item.get("title").and_then(serde_json::Value::as_str), Some("Read only"));
+        let rows = super::list_all_read(&client, &opts, super::TICKETS, 10).await.unwrap();
+        assert_eq!(rows.items.len(), 1);
+    }
+
 }

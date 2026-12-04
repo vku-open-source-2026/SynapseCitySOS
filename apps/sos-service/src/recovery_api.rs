@@ -1251,7 +1251,10 @@ fn system_claims(organization_id: &str) -> Claims {
 /// activation path.
 pub async fn reconcile_pending_activations(state: &AppState) -> ApiResult<usize> {
     let opts = tier2::data_request_options(&state.config);
-    let rows = tier2::list_all(&state.tier2, &opts, tier2::RECOVERY_ACTIVATIONS, state.config.max_scan_records).await?;
+    let rows = tier2::list_all_read(&state.tier2, &opts, tier2::RECOVERY_ACTIVATIONS, state.config.max_scan_records).await?;
+    if rows.truncated {
+        return Err(ApiError::unavailable("recovery_activation_scan_incomplete", "Cannot prove every pending activation was discovered."));
+    }
     let now = chrono::Utc::now();
     let mut reconciled = 0usize;
     for row in rows.items.iter().take(100) {

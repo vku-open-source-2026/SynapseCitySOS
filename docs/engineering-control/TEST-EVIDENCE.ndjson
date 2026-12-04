@@ -6,5 +6,5 @@
 {"suite":"supervisor","command":"node --test scripts/test-supervisor.mjs","passed":7,"failed":0,"ignored":0,"level":"fake-worker harness","at":"2026-12-04"}
 {"suite":"plugin-bundles","command":"node scripts/plugin-bundle.mjs check","passed":18,"failed":0,"level":"schema+checksum","at":"2026-12-04"}
 {"suite":"plugin-i18n","command":"node scripts/plugin-i18n.mjs check <dictionary>","passed":864,"failed":0,"level":"presentation key completeness","at":"2026-12-04"}
-{"suite":"sos-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline -- --test-threads=1","passed":238,"failed":0,"ignored":1,"level":"unit+wiremock+stateful-double","at":"2026-12-04","notes":"impact scenarios added"}
 {"suite":"master-exercise","command":"node scripts/master-exercise.mjs","passed":44,"failed":0,"ignored":0,"level":"stateful Tier-2 double + real SOS service + restart","at":"2026-12-04"}
+{"suite":"sos-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline -- --test-threads=1","passed":239,"failed":0,"ignored":1,"level":"unit+wiremock+stateful-double","at":"2026-12-04","notes":"read-only query helpers separated from dataset provisioning; replay/demobilization/dedupe fail closed on incomplete scans"}

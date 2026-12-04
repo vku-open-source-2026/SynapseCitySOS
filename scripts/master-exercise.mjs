@@ -310,6 +310,16 @@ function countActivations() {
 }
 
 try {
+  // Explicit synthetic provisioning: read paths no longer create datasets.
+  for (const id of [
+    "sos-emergency-events","sos-eop-plans","sos-dispatch-orders","sos-resource-units",
+    "sos-sitreps","sos-hazard-layers","sos-after-action-reports","sos-hazard-ingest-runs",
+    "sos-mutual-aid-requests","sos-operational-tickets","sos-damage-assessments",
+    "sos-ticket-graphs","sos-strategy-activations","sos-recovery-projects","sos-readiness-items",
+    "sos-needs-assessments","sos-recovery-activations","sos-communication-groups",
+    "sos-operational-messages","sos-operational-periods","sos-alerts","sos-incident-clusters",
+    "sos-information-sources","sos-observations","sos-corrective-actions","sos-impact-scenarios",
+  ]) store.ensureDataset({ slug:id, name:id, entityType:"Record", description:"", public:false });
   store.seed("sos-emergency-events", "event-a", {
     id: "event-a", organization_id: "org-exercise", title: "Bão ven biển (synthetic)",
     event_type: "storm", severity: "severe", status: "active", phase: "prepare",
