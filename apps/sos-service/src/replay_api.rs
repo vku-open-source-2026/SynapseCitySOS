@@ -174,7 +174,119 @@ pub async fn replay(
 }
 
 
-/// Read-only historical analytics derived from the same reconstruction as
+
+/// Reconstruct the business state at a selected time from the authoritative
+/// protected audit journal. No current business record is used as a substitute
+/// when a historical snapshot exists.
+pub async fn reconstruct(
+    state: &AppState,
+    headers: &HeaderMap,
+    query: &HashMap<String, String>,
+    session: Option<&Claims>,
+    event_id: &str,
+) -> ApiResult<Response> {
+    let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    if !auth::has_permission(claims, "emergency:read") {
+        return Err(ApiError::forbidden("replay_read_required", "Historical reconstruction requires emergency:read."));
+    }
+    let organization_id = claims.organization_id.as_deref().filter(|value| !value.is_empty())
+        .ok_or_else(|| ApiError::forbidden("organization_context_required", "This session has no verified organization context."))?;
+    let at = query.get("at").or_else(|| query.get("before")).map(String::as_str)
+        .filter(|value| !value.trim().is_empty())
+        .ok_or_else(|| ApiError::bad_request("reconstruction_time_required", "at must be an ISO-8601 timestamp."))?;
+    let opts = tier2::data_request_options(&state.config);
+    let mut timeline = Vec::new();
+    let mut event_snapshot: Option<Map<String, Value>> = None;
+    for spec in tier2::DATASETS.iter() {
+        let path = format!(
+            "/v1/capabilities/history/reconstruct?dataset_id={}&at={}&limit=5000",
+            spec.id, at
+        );
+        let response = match state.tier2.get(&path, &opts).await {
+            Ok(value) => value,
+            Err(error) => {
+                tracing::warn!(dataset = spec.id, error = %error, "historical reconstruction source failed");
+                continue;
+            }
+        };
+        let items = response.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
+        for item in items {
+            let Some(data) = item.get("data").and_then(Value::as_object).cloned() else { continue };
+            let row_org = data.get("organization_id").and_then(Value::as_str).unwrap_or("");
+            if !row_org.is_empty() && row_org != organization_id {
+                continue;
+            }
+            if spec.id == tier2::EVENTS.id {
+                if data.get("id").and_then(Value::as_str) == Some(event_id) {
+                    event_snapshot = Some(data);
+                }
+                continue;
+            }
+            if data.get("emergency_event_id").and_then(Value::as_str) != Some(event_id) {
+                continue;
+            }
+            let kind = match spec.id {
+                "sos-eop-plans" => "eop_plan",
+                "sos-operational-tickets" => "ticket",
+                "sos-damage-assessments" => "damage_assessment",
+                "sos-sitreps" => "sitrep",
+                "sos-alerts" => "alert",
+                "sos-recovery-projects" => "recovery_project",
+                "sos-recovery-activations" => "recovery_activation",
+                "sos-dispatch-orders" => "dispatch_order",
+                "sos-communication-groups" => "communication_group",
+                "sos-operational-messages" => "operational_message",
+                "sos-operational-periods" => "operational_period",
+                "sos-readiness-items" => "readiness_item",
+                "sos-needs-assessments" => "needs_assessment",
+                "sos-corrective-actions" => "corrective_action",
+                "sos-impact-scenarios" => "impact_scenario",
+                "sos-observations" => "observation",
+                "sos-after-action-reports" => "after_action_report",
+                _ => spec.entity_type,
+            };
+            timeline.push(entry(kind, &data, timestamp(&data, &["updated_at", "created_at", "observed_at", "assessed_at"]), json!({
+                "title": data.get("title").or_else(|| data.get("task_title")).or_else(|| data.get("name")),
+                "status": data.get("status"),
+            })));
+        }
+    }
+    let Some(event) = event_snapshot else {
+        return Err(ApiError::not_found(
+            "historical_event_not_found",
+            format!("No authoritative event snapshot exists for {event_id} at {at}."),
+        ));
+    };
+    timeline.push(entry("event", &event, timestamp(&event, &["updated_at", "created_at"]), json!({
+        "title": event.get("title"),
+        "phase": event.get("phase"),
+        "severity": event.get("severity"),
+    })));
+    timeline.sort_by(|left, right| {
+        left.get("at").and_then(Value::as_str).unwrap_or("")
+            .cmp(right.get("at").and_then(Value::as_str).unwrap_or(""))
+            .then_with(|| left.get("id").and_then(Value::as_str).unwrap_or("").cmp(right.get("id").and_then(Value::as_str).unwrap_or("")))
+    });
+    let total = timeline.len();
+    let offset = tier2::offset_of(query).max(0) as usize;
+    let limit = tier2::limit_of(query, 200).clamp(1, 500) as usize;
+    let page: Vec<Value> = timeline.into_iter().skip(offset).take(limit).collect();
+    Ok(web::json_response(json!({
+        "event_id": event_id,
+        "at": at,
+        "mode": "historical_reconstruction",
+        "read_only": true,
+        "side_effects": "none",
+        "items": page,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "truncated": total > offset + page.len(),
+        "note": "Reconstructed only from protected before/after audit snapshots; current records are not substituted.",
+    })))
+}
+
+/// Read-only historical analytics derived from the same reconstruction as/// Read-only historical analytics derived from the same reconstruction as
 /// replay. It does not mutate records or create work.
 pub async fn analytics(
     state: &AppState,

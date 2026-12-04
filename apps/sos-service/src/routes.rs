@@ -670,6 +670,16 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "emergency", "events", id, "analytics"]) => {
             crate::replay_api::analytics(ctx.state, ctx.headers, ctx.session, id).await
         }
+        ("GET", ["v1", "emergency", "events", id, "reconstruct"]) => {
+            crate::replay_api::reconstruct(
+                ctx.state,
+                ctx.headers,
+                ctx.query,
+                ctx.session,
+                id,
+            )
+            .await
+        }
         ("GET", ["v1", "emergency", "events", id, "evidence"]) => {
             crate::sources_api::event_evidence(
                 ctx.state,
