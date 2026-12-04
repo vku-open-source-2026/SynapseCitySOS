@@ -30,6 +30,7 @@ import { aiApi, type AiAnswer } from "../api/ai";
 import { resourcesApi, type NearbyShelter } from "../api/resources";
 import { usePublicEmergencyEvents } from "../hooks/usePublicEmergencyEvents";
 import { emergencyStatusLabel, emergencyStatusTone, isOngoingEmergencyStatus } from "../lib/emergencyStatus";
+import { tr, useLocale } from "../lib/i18n";
 import type { Hazard } from "../types/hazard";
 import type {
     PublicEmergencyEvent,
@@ -439,6 +440,7 @@ const ShelterModal: React.FC<{
 // ── Main page ────────────────────────────────────────────────────────────────
 
 const PublicHazardMap: React.FC = () => {
+    const locale = useLocale();
     const containerRef = React.useRef<HTMLDivElement | null>(null);
     const mapRef = React.useRef<L.Map | null>(null);
     const tileLayerRef = React.useRef<L.TileLayer | null>(null);
@@ -783,10 +785,10 @@ const PublicHazardMap: React.FC = () => {
                     <Siren className="text-white" size={22} />
                     <div>
                         <h2 className="font-bold text-white text-sm sm:text-base leading-tight">
-                            Cảnh báo thiên tai khu vực của bạn
+                            {tr(locale, "map.headerTitle")}
                         </h2>
                         <p className="text-[11px] text-white/80 hidden sm:block">
-                            Cập nhật công khai · Dành cho người dân
+                            {tr(locale, "map.headerSubtitle")}
                             {!vndmsConfigured ? " · nguồn KTTV chưa cấu hình" : " · nguồn KTTV đã kết nối"}
                         </p>
                     </div>
@@ -796,20 +798,20 @@ const PublicHazardMap: React.FC = () => {
                     <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-white/15 backdrop-blur border border-white/30 rounded-full text-white text-xs font-bold">
                         <AlertTriangle size={13} />
                         <span>{totalAlerts}</span>
-                        <span className="font-medium opacity-90">cảnh báo</span>
+                        <span className="font-medium opacity-90">{tr(locale, "map.alerts")}</span>
                     </div>
                     <button
                         onClick={handleLocateMe}
-                        title="Xác định vị trí của tôi"
+                        title={tr(locale, "map.locateTitle")}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/30 transition-colors"
                     >
                         <Crosshair size={14} />
-                        <span className="hidden md:inline">Vị trí tôi</span>
+                        <span className="hidden md:inline">{tr(locale, "map.locate")}</span>
                     </button>
                     <a
                         href="tel:114"
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-red-600 text-sm font-bold hover:bg-red-50 transition-colors shadow"
-                        title="Gọi cứu hỏa khẩn cấp"
+                        title={tr(locale, "map.callFire")}
                     >
                         <Phone size={14} />
                         <span>114</span>
@@ -817,7 +819,7 @@ const PublicHazardMap: React.FC = () => {
                     <button
                         onClick={handleRefreshAll}
                         disabled={isFetchingAny}
-                        title="Làm mới"
+                        title={tr(locale, "map.refresh")}
                         className="p-2 rounded-lg text-white hover:bg-white/15 transition-colors disabled:opacity-50"
                     >
                         <RefreshCw
@@ -864,9 +866,9 @@ const PublicHazardMap: React.FC = () => {
                         <div className="flex gap-1.5">
                             {(
                                 [
-                                    { key: "all", label: "Tất cả" },
-                                    { key: "critical", label: "Nghiêm trọng" },
-                                    { key: "near", label: "Gần tôi" },
+                                    { key: "all", label: tr(locale, "map.all") },
+                                    { key: "critical", label: tr(locale, "map.critical") },
+                                    { key: "near", label: tr(locale, "map.near") },
                                 ] as const
                             ).map((chip) => {
                                 const needsLocation =
@@ -905,13 +907,13 @@ const PublicHazardMap: React.FC = () => {
                         <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-2">
                             <Clock size={11} />
                             {vndmsLoading ? (
-                                "Đang tải..."
+                                tr(locale, "map.loading")
                             ) : (
                                 <>
                                     <span>
-                                        {filteredEvents.length} chiến dịch ·{" "}
+                                        {filteredEvents.length} {tr(locale, "map.campaigns")} ·{" "}
                                         {filteredStored.length + filteredVndms.length}{" "}
-                                        cảnh báo
+                                        {tr(locale, "map.warnings")}
                                     </span>
                                     {vndmsUpdatedAt > 0 && (
                                         <span className="ml-auto text-slate-400">
@@ -925,9 +927,9 @@ const PublicHazardMap: React.FC = () => {
 
                     {dataError ? (
                         <div className="mx-3 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                            <p className="font-semibold">Dữ liệu cảnh báo không khả dụng.</p>
+                            <p className="font-semibold">{tr(locale, "map.dataUnavailable")}</p>
                             <p className="mt-0.5">
-                                Không thể xác minh khu vực an toàn. Hãy gọi 114 nếu tính mạng bị đe dọa và
+                                {tr(locale, "map.dataUnavailableBody")}
                                 thử làm mới khi có kết nối.
                             </p>
                         </div>

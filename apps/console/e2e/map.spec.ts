@@ -4,9 +4,11 @@ import { describe, test, expect, beforeEach } from 'vitest';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { navigateTo } from './helpers';
+import { setLocale } from '../src/lib/i18n';
 
 describe('Public Hazard Map Page', () => {
   beforeEach(async () => {
+    setLocale('vi');
     await navigateTo('/map');
     await waitFor(() => {
       expect(document.querySelector('.leaflet-container')).toBeTruthy();
