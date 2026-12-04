@@ -43,7 +43,8 @@ export const PRODUCT_SPEC = {
     /** Catalog resource keys owned by SOS. Values are never URLs. */
     resources: [
         'events', 'dispatch', 'resources', 'sitrep', 'eop', 'afterAction',
-        'hazards', 'hazardIngest', 'mutualAid',
+        'hazards', 'hazardIngest', 'mutualAid', 'tickets', 'damage',
+        'readiness', 'recovery', 'needs', 'communicationGroups', 'operationalPeriods', 'alerts',
     ],
 };
 
@@ -66,7 +67,18 @@ const BUNDLE_KEYS = new Set(['format', 'formatVersion', 'plugin', 'source', 'che
 const PLUGIN_KEYS = new Set(['product', 'name', 'slug', 'audience', 'roles', 'widgets']);
 const SOURCE_KEYS = new Set(['repository', 'path', 'revision']);
 const COMMON_RESOURCES = ['commonProjects', 'commonTasks', 'commonWorkspaces', 'commonPages', 'commonInbox', 'commonComments', 'commonForms', 'commonProcesses', 'commonProcessInstances', 'commonReports', 'commonDashboards', 'commonFiles', 'commonOcr', 'commonPeople', 'commonKpis', 'commonTimesheets', 'commonAgents', 'commonAgentRuns', 'commonKnowledge', 'commonAssistant', 'commonApprovals'];
-const WIDGET_KEYS = new Set(['onLoad','onSubmit','onRowClick','onChange','onExport','chartType','aggregation','operation','onClick','code','section','presentation','groupBy','groups','updateForm','id', 'type', 'title', 'text', 'resource', 'columns', 'fields', 'action', 'width', 'workflowRef', 'links', 'value', 'module']);
+const WIDGET_KEYS = new Set(['onLoad','onSubmit','onRowClick','onChange','onExport','chartType','aggregation','operation','onClick','code','section','presentation','groupBy','groups','updateForm','id', 'type', 'title', 'text', 'resource', 'columns', 'fields', 'action', 'width', 'workflowRef', 'productAction', 'links', 'value', 'module']);
+const PRODUCT_ACTIONS = {
+    tickets: ['create','get','history','children_list','children_create','dependencies_add','relationships_list','relationships_add','transfer_request','transfer_accept','transfer_decline','comment','comments_list','triage','assign','acknowledge','accept','decline','start','block','unblock','progress','resolve','verify','close','reopen','cancel','escalate'],
+    damage: ['create','list','summary','get','history','verify','dispute','correct'],
+    readiness: ['create','list','get','summary','verify','waive','corrective_ticket'],
+    recovery: ['create','list','get','approve','activate','block','resume','complete','cancel','create_ticket'],
+    needs: ['create','list','get','verify'],
+    communications: ['group_create','group_list','group_get','member_add','member_remove','message_post','message_list','message_ack','message_to_ticket'],
+    periods: ['create','list','get','handover'],
+    alerts: ['create','list','get','reclassify','classify'],
+    incidents: ['fuse'],
+};
 const FIELD_KEYS = new Set(['name','label','type','required','options','optionsResource','optionsAction','uploadAction','editor','selectionPath','accept','maxBytes','defaultValue']);
 const WORKFLOW_REF_KEYS = new Set(['name', 'slug', 'checksum']);
 const FIELD_TYPES = new Set(['text','number','textarea','select','date','datetime-local','checkbox','email','json','markdown','file']);
@@ -326,7 +338,7 @@ function validateWidget(widget, index, errors, seenIds) {
     if (widget.type === 'capability') allowed.add('module');
     if (['metric', 'table', 'chart', 'list', 'map', 'kanban', 'timeline', 'form'].includes(widget.type)) allowed.add('resource');
     if (['table', 'chart', 'list', 'map', 'kanban', 'timeline'].includes(widget.type)) allowed.add('columns');
-    if (widget.type === 'form') for (const key of ['fields','action','workflowRef','presentation']) allowed.add(key);
+    if (widget.type === 'form') for (const key of ['fields','action','workflowRef','productAction','presentation']) allowed.add(key);
     for (const key of Object.keys(widget)) if (!allowed.has(key)) errors.push(`${label} ${widget.type} widget must not define ${key}`);
     if (widget.type === 'action') {
       const issue=studioActionError(widget.operation);
@@ -441,6 +453,20 @@ function validateWidget(widget, index, errors, seenIds) {
     // non-submittable (`canSubmit: false`) instead of executing anything.
     if (widget.workflowRef !== undefined) {
         validateWorkflowRef(widget.workflowRef, `${label}.workflowRef`, errors);
+    }
+    if (widget.productAction !== undefined) {
+        if (widget.workflowRef !== undefined) {
+            errors.push(`${label} must not bind both workflowRef and productAction`);
+        }
+        const action = widget.productAction;
+        if (!isPlainObject(action) || !hasOnlyKeys(action, new Set(['resource','action']))) {
+            errors.push(`${label}.productAction must contain exactly resource and action`);
+        } else {
+            const allowed = PRODUCT_ACTIONS[action.resource];
+            if (!allowed || !allowed.includes(action.action)) {
+                errors.push(`${label}.productAction is not a registered SOS action`);
+            }
+        }
     }
 }
 

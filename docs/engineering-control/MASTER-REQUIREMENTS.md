@@ -19,25 +19,25 @@ Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED_COMPLE
 | R13 | Ticket collaboration workspace (read + domain actions) | DX+SOS | VERIFIED_COMPLETE (local) | `plugins/sos-ticket-board.plugin.json`, productAction form test |
 | R14 | Generic workspace resource registration | DX | PARTIAL | `PRODUCT_RESOURCES` remains a reviewed static allowlist; no dynamic registration API |
 | R15 | Strategy activation exact-version and partial recovery | SOS | VERIFIED_COMPLETE (local) | Exact plan version, durable `sos-strategy-activations` state, partial activation test |
-| R16 | Continuous alert classification / incident fusion | SOS | NOT_STARTED | no new classifier/fusion module |
-| R17 | Preparedness readiness / four-on-the-spot board | SOS | PARTIAL | readiness API, verify/waive, summary, deterministic corrective ticket; no workspace board |
-| R18 | Recovery projects / needs assessment | SOS | PARTIAL | recovery project API/status/tickets added; needs assessment still missing |
-| R19 | Operational periods / communication groups | SOS | PARTIAL | SITREP periods exist; no group/period aggregate |
+| R16 | Continuous alert classification / incident fusion | SOS | VERIFIED_COMPLETE (local) | `domain::alerts` + alert API + master exercise |
+| R17 | Preparedness readiness / four-on-the-spot board | SOS | PARTIAL | readiness API + workspace board plugin; browser E2E not run |
+| R18 | Recovery projects / needs assessment | SOS | PARTIAL | project lifecycle/tickets, verified-damage needs assessment and strategy activation; demobilization/replay remain |
+| R19 | Operational periods / communication groups | SOS | VERIFIED_COMPLETE (local) | comms/period APIs and tests |
 | R20 | Browser E2E of ticket workspace | DX | BLOCKED | no isolated DX/SOS test target; plugin source validated only |
 | R21 | Real cross-tier integration | All | BLOCKED | no isolated staging org/machine credential/target |
 | R22 | Master disaster exercise (Operation Cascading Horizons) | SOS | PARTIAL | one decentralized-network contract-double scenario; not full 3-event exercise |
 | R23 | Backward compatibility of existing City/DX consumers | DX | VERIFIED_COMPLETE (local) | DX 279 tests pass; City not modified |
 | R24 | Bounded resource execution and no production mutation | All | VERIFIED_COMPLETE | resource log, 0 containers, no deploy |
-| R25 | Recovery needs assessment linked to verified damage, preserving unknown quantities | SOS | IMPLEMENTED_UNVERIFIED | `needs_assessment_*` tests; unknown stays null |
-| R26 | Recovery strategy exact-version activation with deterministic projects/tickets and partial recovery | SOS | IMPLEMENTED_UNVERIFIED | `recovery_strategy_activation_*` tests |
-| R27 | Event-scoped communication groups with membership-based access | SOS | IMPLEMENTED_UNVERIFIED | `only_members_or_command_can_read_a_group`, non-member post test |
-| R28 | Operational messages, announcements, structured decisions and acknowledgments | SOS | IMPLEMENTED_UNVERIFIED | member announcement test; message-to-ticket path implemented |
-| R29 | Operational periods and shift handover with obligation acknowledgment | SOS | IMPLEMENTED_UNVERIFIED | `period_handover_requires_*` test |
-| R30 | Deterministic alert classification on independent dimensions | SOS | IMPLEMENTED_UNVERIFIED | `domain::alerts` tests, low-certainty severe test |
-| R31 | Conservative incident fusion preserving nearby distinct emergencies | SOS | IMPLEMENTED_UNVERIFIED | `domain::alerts` fusion test |
-| R32 | Bounded automatic reconciliation of notification/audit obligations | SOS | IMPLEMENTED_UNVERIFIED | `reconciler_claims_and_delivers_*` test; background task wired |
-| R33 | Full bilingual vi-VN/en-US SOS workspace presentation | DX+SOS | IN_PROGRESS | extraction tool `scripts/plugin-i18n.mjs`; DX localizer; dictionary pending |
+| R25 | Recovery needs assessment linked to verified damage, preserving unknown quantities | SOS | VERIFIED_COMPLETE (local) | `needs_assessment_*` tests; unknown stays null |
+| R26 | Recovery strategy exact-version activation with deterministic projects/tickets and partial recovery | SOS | VERIFIED_COMPLETE (local) | `recovery_strategy_activation_*` tests; master exercise idempotent replay |
+| R27 | Event-scoped communication groups with membership-based access | SOS | VERIFIED_COMPLETE (local) | group access tests; master exercise group/announcement/ack |
+| R28 | Operational messages, announcements, structured decisions and acknowledgments | SOS | VERIFIED_COMPLETE (local) | announcement/ack and message-to-ticket in master exercise |
+| R29 | Operational periods and shift handover with obligation acknowledgment | SOS | VERIFIED_COMPLETE (local) | `period_handover_requires_*` test |
+| R30 | Deterministic alert classification on independent dimensions | SOS | VERIFIED_COMPLETE (local) | domain and master-exercise classification tests |
+| R31 | Conservative incident fusion preserving nearby distinct emergencies | SOS | VERIFIED_COMPLETE (local) | `domain::alerts` fusion test |
+| R32 | Bounded automatic reconciliation of notification/audit obligations | SOS | VERIFIED_COMPLETE (local) | reconciler test; runtime worker wired with bounded attempts |
+| R33 | Full bilingual vi-VN/en-US SOS workspace presentation | DX+SOS | VERIFIED_COMPLETE (local) | 828/828 keys; DX localizer and tests; public/mobile still separate (R34) |
 | R34 | Bilingual public SOS console and mobile journeys | SOS | NOT_STARTED | no assessment yet |
-| R35 | Complete Operation Cascading Horizons MSEL | SOS | PARTIAL | existing contract-double scenarios; full 3-event MSEL not run |
+| R35 | Complete Operation Cascading Horizons MSEL | SOS | PARTIAL | 31/31 executed injects PASS; unexecuted groups in coverage.json |
 | R36 | Browser E2E and real cross-tier integration | All | BLOCKED | no isolated DX/SOS target/credential; document limitation |
 | R37 | Supervisor continuation with exclusive lock and safe handover | Ops | NOT_STARTED | inspect installed OpenCode capabilities before implementing |

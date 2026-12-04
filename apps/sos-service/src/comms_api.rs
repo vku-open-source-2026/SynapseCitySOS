@@ -153,6 +153,19 @@ fn value_list(body: &Map<String, Value>, key: &str, max: usize) -> Vec<Value> {
     body.get(key).and_then(Value::as_array).cloned().unwrap_or_default().into_iter().take(max).collect()
 }
 
+
+fn boolish(body: &Map<String, Value>, key: &str) -> Option<bool> {
+    match body.get(key) {
+        Some(Value::Bool(value)) => Some(*value),
+        Some(Value::String(value)) => match value.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "yes" => Some(true),
+            "false" | "0" | "no" => Some(false),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 fn version(headers: &HeaderMap, body: &Map<String, Value>) -> ApiResult<i64> {
     let header = tier2::requested_version(headers, Some(body))?;
     let body_v = body.get("expected_version").or_else(|| body.get("expectedVersion")).and_then(Value::as_i64);
@@ -486,7 +499,7 @@ async fn post_message(
         }
     }
     let attachments = value_list(body, "attachments", MAX_ATTACHMENTS);
-    let requires_ack = body.get("requires_ack").and_then(Value::as_bool).unwrap_or(kind != "message");
+    let requires_ack = boolish(body, "requires_ack").unwrap_or(kind != "message");
     let decision = body.get("decision").cloned().filter(|value| value.is_object());
     if kind == "decision" && decision.is_none() {
         return Err(ApiError::bad_request("communications_decision_required", "A decision message requires a structured decision object."));
@@ -830,8 +843,8 @@ async fn handover_period(
         return Err(ApiError::conflict("periods_not_open", format!("Operational period is {}.", period.status)));
     }
     let successor = required(body, "successor", 200)?;
-    let acknowledged = body.get("obligations_acknowledged").and_then(Value::as_bool).unwrap_or(false);
-    let no_obligations = body.get("no_outstanding_obligations").and_then(Value::as_bool).unwrap_or(false);
+    let acknowledged = boolish(body, "obligations_acknowledged").unwrap_or(false);
+    let no_obligations = boolish(body, "no_outstanding_obligations").unwrap_or(false);
     if !period.handover_obligations.is_empty() && !acknowledged {
         return Err(ApiError::conflict("periods_obligations_unacknowledged", "Outstanding handover obligations must be acknowledged before closing.")
             .with_details(json!({"obligations": period.handover_obligations})));

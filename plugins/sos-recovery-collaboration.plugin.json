@@ -1,0 +1,1922 @@
+{
+  "format": "synapsedx-plugin",
+  "formatVersion": 1,
+  "plugin": {
+    "product": "sos",
+    "name": "Recovery and field coordination",
+    "slug": "sos-recovery-collaboration",
+    "audience": "member",
+    "roles": [
+      "admin",
+      "manager",
+      "operator",
+      "responder",
+      "volunteer"
+    ],
+    "widgets": [
+      {
+        "id": "intro",
+        "type": "heading",
+        "title": "Recovery, readiness and field coordination",
+        "text": "Run four-on-the-spot readiness, needs assessment, recovery projects, operational communication and alert decisions from one workspace. Every action reaches an authorized SOS domain operation; the workspace cannot write raw product records.",
+        "width": "full",
+        "section": "overview"
+      },
+      {
+        "id": "act-nav-1",
+        "type": "action",
+        "title": "Navigate Command overview",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-command-overview",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-2",
+        "type": "action",
+        "title": "Navigate Ticket collaboration",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-ticket-board",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-3",
+        "type": "action",
+        "title": "Navigate Dispatch",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-dispatch-board",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-4",
+        "type": "action",
+        "title": "Navigate Resource registry",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-resource-registry",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-5",
+        "type": "action",
+        "title": "Navigate SITREP",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-sitrep-desk",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-6",
+        "type": "action",
+        "title": "Navigate After-action review",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-after-action",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "nav",
+        "type": "navigation",
+        "title": "Quick access",
+        "width": "full",
+        "section": "overview",
+        "links": [
+          {
+            "label": "Command overview",
+            "target": "page:sos-command-overview",
+            "actionId": "act-nav-1"
+          },
+          {
+            "label": "Ticket collaboration",
+            "target": "page:sos-ticket-board",
+            "actionId": "act-nav-2"
+          },
+          {
+            "label": "Dispatch",
+            "target": "page:sos-dispatch-board",
+            "actionId": "act-nav-3"
+          },
+          {
+            "label": "Resource registry",
+            "target": "page:sos-resource-registry",
+            "actionId": "act-nav-4"
+          },
+          {
+            "label": "SITREP",
+            "target": "page:sos-sitrep-desk",
+            "actionId": "act-nav-5"
+          },
+          {
+            "label": "After-action review",
+            "target": "page:sos-after-action",
+            "actionId": "act-nav-6"
+          }
+        ]
+      },
+      {
+        "id": "metric-1",
+        "type": "metric",
+        "title": "Readiness gaps",
+        "width": "third",
+        "resource": "readiness",
+        "section": "overview"
+      },
+      {
+        "id": "metric-2",
+        "type": "metric",
+        "title": "Open needs",
+        "width": "third",
+        "resource": "needs",
+        "section": "overview"
+      },
+      {
+        "id": "metric-3",
+        "type": "metric",
+        "title": "Recovery projects",
+        "width": "third",
+        "resource": "recovery",
+        "section": "overview"
+      },
+      {
+        "id": "metric-4",
+        "type": "metric",
+        "title": "Alerts",
+        "width": "third",
+        "resource": "alerts",
+        "section": "overview"
+      },
+      {
+        "id": "readiness-table",
+        "type": "table",
+        "title": "Four-on-the-spot readiness",
+        "width": "full",
+        "resource": "readiness",
+        "columns": [
+          "id",
+          "pillar",
+          "requirement",
+          "owner",
+          "target_quantity",
+          "actual_quantity",
+          "status",
+          "due_at",
+          "corrective_ticket_id"
+        ],
+        "section": "readiness"
+      },
+      {
+        "id": "readiness-create",
+        "type": "form",
+        "title": "Create readiness requirement",
+        "width": "half",
+        "action": "create",
+        "resource": "readiness",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "pillar",
+            "label": "Pillar",
+            "type": "select",
+            "required": true,
+            "options": [
+              "command",
+              "forces",
+              "equipment",
+              "logistics"
+            ]
+          },
+          {
+            "name": "requirement",
+            "label": "Requirement",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "owner",
+            "label": "Owner",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "jurisdiction",
+            "label": "Jurisdiction",
+            "type": "text"
+          },
+          {
+            "name": "target_quantity",
+            "label": "Target quantity",
+            "type": "number"
+          },
+          {
+            "name": "actual_quantity",
+            "label": "Actual quantity",
+            "type": "number"
+          },
+          {
+            "name": "unit",
+            "label": "Unit",
+            "type": "text"
+          },
+          {
+            "name": "due_at",
+            "label": "Due at (ISO date)",
+            "type": "text"
+          },
+          {
+            "name": "status",
+            "label": "Starting status",
+            "type": "select",
+            "options": [
+              "gap",
+              "in_progress",
+              "ready"
+            ]
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "readiness",
+          "action": "create"
+        },
+        "onSubmit": "act-readiness-create-submit",
+        "section": "readiness"
+      },
+      {
+        "id": "act-readiness-create-submit",
+        "type": "action",
+        "title": "Submit Create readiness requirement",
+        "operation": {
+          "kind": "create",
+          "target": "readiness-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "pillar",
+              "source": "event",
+              "value": "values.pillar",
+              "required": true
+            },
+            {
+              "field": "requirement",
+              "source": "event",
+              "value": "values.requirement",
+              "required": true
+            },
+            {
+              "field": "owner",
+              "source": "event",
+              "value": "values.owner",
+              "required": true
+            },
+            {
+              "field": "jurisdiction",
+              "source": "event",
+              "value": "values.jurisdiction",
+              "required": false
+            },
+            {
+              "field": "target_quantity",
+              "source": "event",
+              "value": "values.target_quantity",
+              "required": false
+            },
+            {
+              "field": "actual_quantity",
+              "source": "event",
+              "value": "values.actual_quantity",
+              "required": false
+            },
+            {
+              "field": "unit",
+              "source": "event",
+              "value": "values.unit",
+              "required": false
+            },
+            {
+              "field": "due_at",
+              "source": "event",
+              "value": "values.due_at",
+              "required": false
+            },
+            {
+              "field": "status",
+              "source": "event",
+              "value": "values.status",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "readiness-corrective",
+        "type": "form",
+        "title": "Create corrective ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "readiness",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Readiness id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Ticket title",
+            "type": "text"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "readiness",
+          "action": "corrective_ticket"
+        },
+        "onSubmit": "act-readiness-corrective-submit",
+        "section": "readiness"
+      },
+      {
+        "id": "act-readiness-corrective-submit",
+        "type": "action",
+        "title": "Submit Create corrective ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "readiness-corrective",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "readiness-verify",
+        "type": "form",
+        "title": "Verify readiness",
+        "width": "half",
+        "action": "execute",
+        "resource": "readiness",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Readiness id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "readiness",
+          "action": "verify"
+        },
+        "onSubmit": "act-readiness-verify-submit",
+        "section": "readiness"
+      },
+      {
+        "id": "act-readiness-verify-submit",
+        "type": "action",
+        "title": "Submit Verify readiness",
+        "operation": {
+          "kind": "execute",
+          "target": "readiness-verify",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "needs-table",
+        "type": "table",
+        "title": "Needs assessment",
+        "width": "full",
+        "resource": "needs",
+        "columns": [
+          "id",
+          "title",
+          "category",
+          "status",
+          "required_quantity",
+          "existing_assistance",
+          "unmet_quantity",
+          "priority",
+          "responsible_organization"
+        ],
+        "section": "recovery"
+      },
+      {
+        "id": "needs-create",
+        "type": "form",
+        "title": "Record a need",
+        "width": "half",
+        "action": "create",
+        "resource": "needs",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Need",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "category",
+            "label": "Category",
+            "type": "select",
+            "required": true,
+            "options": [
+              "shelter",
+              "food",
+              "water",
+              "medical",
+              "sanitation",
+              "energy",
+              "transport",
+              "communications",
+              "education",
+              "livelihood",
+              "protection",
+              "other"
+            ]
+          },
+          {
+            "name": "description",
+            "label": "Description",
+            "type": "textarea"
+          },
+          {
+            "name": "required_quantity",
+            "label": "Required quantity",
+            "type": "number"
+          },
+          {
+            "name": "required_unit",
+            "label": "Unit",
+            "type": "text"
+          },
+          {
+            "name": "existing_assistance",
+            "label": "Existing assistance",
+            "type": "number"
+          },
+          {
+            "name": "affected_population",
+            "label": "Affected population",
+            "type": "number"
+          },
+          {
+            "name": "priority",
+            "label": "Priority",
+            "type": "select",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          {
+            "name": "responsible_organization",
+            "label": "Responsible organization",
+            "type": "text"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "needs",
+          "action": "create"
+        },
+        "onSubmit": "act-needs-create-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-needs-create-submit",
+        "type": "action",
+        "title": "Submit Record a need",
+        "operation": {
+          "kind": "create",
+          "target": "needs-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": true
+            },
+            {
+              "field": "category",
+              "source": "event",
+              "value": "values.category",
+              "required": true
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "required_quantity",
+              "source": "event",
+              "value": "values.required_quantity",
+              "required": false
+            },
+            {
+              "field": "required_unit",
+              "source": "event",
+              "value": "values.required_unit",
+              "required": false
+            },
+            {
+              "field": "existing_assistance",
+              "source": "event",
+              "value": "values.existing_assistance",
+              "required": false
+            },
+            {
+              "field": "affected_population",
+              "source": "event",
+              "value": "values.affected_population",
+              "required": false
+            },
+            {
+              "field": "priority",
+              "source": "event",
+              "value": "values.priority",
+              "required": false
+            },
+            {
+              "field": "responsible_organization",
+              "source": "event",
+              "value": "values.responsible_organization",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "needs-verify",
+        "type": "form",
+        "title": "Verify a need",
+        "width": "half",
+        "action": "execute",
+        "resource": "needs",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Needs id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "required_quantity",
+            "label": "Verified required quantity",
+            "type": "number"
+          },
+          {
+            "name": "existing_assistance",
+            "label": "Verified assistance",
+            "type": "number"
+          },
+          {
+            "name": "affected_population",
+            "label": "Verified affected population",
+            "type": "number"
+          },
+          {
+            "name": "note",
+            "label": "Verification note",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "needs",
+          "action": "verify"
+        },
+        "onSubmit": "act-needs-verify-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-needs-verify-submit",
+        "type": "action",
+        "title": "Submit Verify a need",
+        "operation": {
+          "kind": "execute",
+          "target": "needs-verify",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "required_quantity",
+              "source": "event",
+              "value": "values.required_quantity",
+              "required": false
+            },
+            {
+              "field": "existing_assistance",
+              "source": "event",
+              "value": "values.existing_assistance",
+              "required": false
+            },
+            {
+              "field": "affected_population",
+              "source": "event",
+              "value": "values.affected_population",
+              "required": false
+            },
+            {
+              "field": "note",
+              "source": "event",
+              "value": "values.note",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "recovery-table",
+        "type": "table",
+        "title": "Recovery projects",
+        "width": "full",
+        "resource": "recovery",
+        "columns": [
+          "id",
+          "title",
+          "phase",
+          "status",
+          "owner",
+          "priority",
+          "target_date",
+          "dependencies",
+          "ticket_ids"
+        ],
+        "section": "recovery"
+      },
+      {
+        "id": "recovery-create",
+        "type": "form",
+        "title": "Create recovery project",
+        "width": "half",
+        "action": "create",
+        "resource": "recovery",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Project title",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "objective",
+            "label": "Objective",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "name": "owner",
+            "label": "Owner",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "phase",
+            "label": "Recovery phase",
+            "type": "select",
+            "required": true,
+            "options": [
+              "immediate",
+              "short",
+              "medium",
+              "long"
+            ]
+          },
+          {
+            "name": "priority",
+            "label": "Priority",
+            "type": "select",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          {
+            "name": "target_date",
+            "label": "Target date",
+            "type": "text"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "recovery",
+          "action": "create"
+        },
+        "onSubmit": "act-recovery-create-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-recovery-create-submit",
+        "type": "action",
+        "title": "Submit Create recovery project",
+        "operation": {
+          "kind": "create",
+          "target": "recovery-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": true
+            },
+            {
+              "field": "objective",
+              "source": "event",
+              "value": "values.objective",
+              "required": true
+            },
+            {
+              "field": "owner",
+              "source": "event",
+              "value": "values.owner",
+              "required": true
+            },
+            {
+              "field": "phase",
+              "source": "event",
+              "value": "values.phase",
+              "required": true
+            },
+            {
+              "field": "priority",
+              "source": "event",
+              "value": "values.priority",
+              "required": false
+            },
+            {
+              "field": "target_date",
+              "source": "event",
+              "value": "values.target_date",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "recovery-approve",
+        "type": "form",
+        "title": "Approve recovery project",
+        "width": "half",
+        "action": "execute",
+        "resource": "recovery",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Project id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "recovery",
+          "action": "approve"
+        },
+        "onSubmit": "act-recovery-approve-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-recovery-approve-submit",
+        "type": "action",
+        "title": "Submit Approve recovery project",
+        "operation": {
+          "kind": "execute",
+          "target": "recovery-approve",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "recovery-activate",
+        "type": "form",
+        "title": "Activate recovery project",
+        "width": "half",
+        "action": "execute",
+        "resource": "recovery",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Project id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "recovery",
+          "action": "activate"
+        },
+        "onSubmit": "act-recovery-activate-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-recovery-activate-submit",
+        "type": "action",
+        "title": "Submit Activate recovery project",
+        "operation": {
+          "kind": "execute",
+          "target": "recovery-activate",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "recovery-ticket",
+        "type": "form",
+        "title": "Create recovery ticket",
+        "width": "half",
+        "action": "execute",
+        "resource": "recovery",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Project id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Ticket title",
+            "type": "text"
+          },
+          {
+            "name": "description",
+            "label": "Description",
+            "type": "textarea"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "recovery",
+          "action": "create_ticket"
+        },
+        "onSubmit": "act-recovery-ticket-submit",
+        "section": "recovery"
+      },
+      {
+        "id": "act-recovery-ticket-submit",
+        "type": "action",
+        "title": "Submit Create recovery ticket",
+        "operation": {
+          "kind": "execute",
+          "target": "recovery-ticket",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": false
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "alerts-table",
+        "type": "table",
+        "title": "Alert classification",
+        "width": "full",
+        "resource": "alerts",
+        "columns": [
+          "id",
+          "title",
+          "hazard_type",
+          "urgency",
+          "severity",
+          "certainty",
+          "status",
+          "official_risk_level",
+          "requires_verification"
+        ],
+        "section": "warnings"
+      },
+      {
+        "id": "alert-create",
+        "type": "form",
+        "title": "Create classified alert",
+        "width": "half",
+        "action": "create",
+        "resource": "alerts",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text"
+          },
+          {
+            "name": "title",
+            "label": "Alert title",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "description",
+            "label": "Description",
+            "type": "textarea"
+          },
+          {
+            "name": "hazard_type",
+            "label": "Hazard type",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "severity",
+            "label": "Severity",
+            "type": "select",
+            "options": [
+              "minor",
+              "moderate",
+              "severe",
+              "catastrophic"
+            ]
+          },
+          {
+            "name": "certainty",
+            "label": "Certainty",
+            "type": "select",
+            "options": [
+              "unknown",
+              "low",
+              "medium",
+              "high",
+              "confirmed"
+            ]
+          },
+          {
+            "name": "official_risk_level",
+            "label": "Official risk level",
+            "type": "text"
+          },
+          {
+            "name": "source_type",
+            "label": "Source type",
+            "type": "select",
+            "options": [
+              "official",
+              "sensor",
+              "social",
+              "unofficial"
+            ]
+          },
+          {
+            "name": "population_exposure",
+            "label": "Population exposure",
+            "type": "number"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "alerts",
+          "action": "create"
+        },
+        "onSubmit": "act-alert-create-submit",
+        "section": "warnings"
+      },
+      {
+        "id": "act-alert-create-submit",
+        "type": "action",
+        "title": "Submit Create classified alert",
+        "operation": {
+          "kind": "create",
+          "target": "alert-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": false
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": true
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "hazard_type",
+              "source": "event",
+              "value": "values.hazard_type",
+              "required": true
+            },
+            {
+              "field": "severity",
+              "source": "event",
+              "value": "values.severity",
+              "required": false
+            },
+            {
+              "field": "certainty",
+              "source": "event",
+              "value": "values.certainty",
+              "required": false
+            },
+            {
+              "field": "official_risk_level",
+              "source": "event",
+              "value": "values.official_risk_level",
+              "required": false
+            },
+            {
+              "field": "source_type",
+              "source": "event",
+              "value": "values.source_type",
+              "required": false
+            },
+            {
+              "field": "population_exposure",
+              "source": "event",
+              "value": "values.population_exposure",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "alert-reclassify",
+        "type": "form",
+        "title": "Reclassify alert",
+        "width": "half",
+        "action": "execute",
+        "resource": "alerts",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Alert id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "urgency",
+            "label": "Urgency",
+            "type": "select",
+            "options": [
+              "low",
+              "medium",
+              "high",
+              "critical"
+            ]
+          },
+          {
+            "name": "severity",
+            "label": "Severity",
+            "type": "select",
+            "options": [
+              "minor",
+              "moderate",
+              "severe",
+              "catastrophic"
+            ]
+          },
+          {
+            "name": "certainty",
+            "label": "Certainty",
+            "type": "select",
+            "options": [
+              "unknown",
+              "low",
+              "medium",
+              "high",
+              "confirmed"
+            ]
+          },
+          {
+            "name": "status",
+            "label": "Status",
+            "type": "select",
+            "options": [
+              "active",
+              "verified",
+              "cancelled",
+              "expired"
+            ]
+          },
+          {
+            "name": "official_risk_level",
+            "label": "Official risk level",
+            "type": "text"
+          },
+          {
+            "name": "reason",
+            "label": "Reason",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "alerts",
+          "action": "reclassify"
+        },
+        "onSubmit": "act-alert-reclassify-submit",
+        "section": "warnings"
+      },
+      {
+        "id": "act-alert-reclassify-submit",
+        "type": "action",
+        "title": "Submit Reclassify alert",
+        "operation": {
+          "kind": "execute",
+          "target": "alert-reclassify",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "urgency",
+              "source": "event",
+              "value": "values.urgency",
+              "required": false
+            },
+            {
+              "field": "severity",
+              "source": "event",
+              "value": "values.severity",
+              "required": false
+            },
+            {
+              "field": "certainty",
+              "source": "event",
+              "value": "values.certainty",
+              "required": false
+            },
+            {
+              "field": "status",
+              "source": "event",
+              "value": "values.status",
+              "required": false
+            },
+            {
+              "field": "official_risk_level",
+              "source": "event",
+              "value": "values.official_risk_level",
+              "required": false
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "groups-table",
+        "type": "table",
+        "title": "Communication groups",
+        "width": "full",
+        "resource": "communicationGroups",
+        "columns": [
+          "id",
+          "name",
+          "category",
+          "emergency_event_id",
+          "status"
+        ],
+        "section": "collaboration"
+      },
+      {
+        "id": "group-create",
+        "type": "form",
+        "title": "Create communication group",
+        "width": "half",
+        "action": "create",
+        "resource": "communicationGroups",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "name",
+            "label": "Group name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "category",
+            "label": "Category",
+            "type": "select",
+            "required": true,
+            "options": [
+              "command",
+              "planning",
+              "operations",
+              "rescue",
+              "medical",
+              "logistics",
+              "infrastructure",
+              "shelter",
+              "communications",
+              "volunteers",
+              "recovery"
+            ]
+          },
+          {
+            "name": "purpose",
+            "label": "Purpose",
+            "type": "textarea"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "communications",
+          "action": "group_create"
+        },
+        "onSubmit": "act-group-create-submit",
+        "section": "collaboration"
+      },
+      {
+        "id": "act-group-create-submit",
+        "type": "action",
+        "title": "Submit Create communication group",
+        "operation": {
+          "kind": "create",
+          "target": "group-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "name",
+              "source": "event",
+              "value": "values.name",
+              "required": true
+            },
+            {
+              "field": "category",
+              "source": "event",
+              "value": "values.category",
+              "required": true
+            },
+            {
+              "field": "purpose",
+              "source": "event",
+              "value": "values.purpose",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "message-post",
+        "type": "form",
+        "title": "Post operational message",
+        "width": "half",
+        "action": "execute",
+        "resource": "communicationGroups",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Group id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "kind",
+            "label": "Message kind",
+            "type": "select",
+            "required": true,
+            "options": [
+              "message",
+              "announcement",
+              "decision"
+            ]
+          },
+          {
+            "name": "body",
+            "label": "Message",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "communications",
+          "action": "message_post"
+        },
+        "onSubmit": "act-message-post-submit",
+        "section": "collaboration"
+      },
+      {
+        "id": "act-message-post-submit",
+        "type": "action",
+        "title": "Submit Post operational message",
+        "operation": {
+          "kind": "execute",
+          "target": "message-post",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "kind",
+              "source": "event",
+              "value": "values.kind",
+              "required": true
+            },
+            {
+              "field": "body",
+              "source": "event",
+              "value": "values.body",
+              "required": true
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "periods-table",
+        "type": "table",
+        "title": "Operational periods",
+        "width": "full",
+        "resource": "operationalPeriods",
+        "columns": [
+          "id",
+          "sequence",
+          "name",
+          "status",
+          "starts_at",
+          "ends_at",
+          "handover"
+        ],
+        "section": "periods"
+      },
+      {
+        "id": "period-create",
+        "type": "form",
+        "title": "Open operational period",
+        "width": "half",
+        "action": "create",
+        "resource": "operationalPeriods",
+        "fields": [
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "name",
+            "label": "Period name",
+            "type": "text"
+          },
+          {
+            "name": "starts_at",
+            "label": "Starts at",
+            "type": "text"
+          },
+          {
+            "name": "ends_at",
+            "label": "Planned end",
+            "type": "text"
+          },
+          {
+            "name": "objectives",
+            "label": "Objectives (JSON array)",
+            "type": "json"
+          },
+          {
+            "name": "safety_concerns",
+            "label": "Safety concerns (JSON array)",
+            "type": "json"
+          },
+          {
+            "name": "command_instructions",
+            "label": "Command instructions (JSON array)",
+            "type": "json"
+          },
+          {
+            "name": "handover_obligations",
+            "label": "Handover obligations (JSON array)",
+            "type": "json"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "periods",
+          "action": "create"
+        },
+        "onSubmit": "act-period-create-submit",
+        "section": "periods"
+      },
+      {
+        "id": "act-period-create-submit",
+        "type": "action",
+        "title": "Submit Open operational period",
+        "operation": {
+          "kind": "create",
+          "target": "period-create",
+          "mappings": [
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": true
+            },
+            {
+              "field": "name",
+              "source": "event",
+              "value": "values.name",
+              "required": false
+            },
+            {
+              "field": "starts_at",
+              "source": "event",
+              "value": "values.starts_at",
+              "required": false
+            },
+            {
+              "field": "ends_at",
+              "source": "event",
+              "value": "values.ends_at",
+              "required": false
+            },
+            {
+              "field": "objectives",
+              "source": "event",
+              "value": "values.objectives",
+              "required": false
+            },
+            {
+              "field": "safety_concerns",
+              "source": "event",
+              "value": "values.safety_concerns",
+              "required": false
+            },
+            {
+              "field": "command_instructions",
+              "source": "event",
+              "value": "values.command_instructions",
+              "required": false
+            },
+            {
+              "field": "handover_obligations",
+              "source": "event",
+              "value": "values.handover_obligations",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "period-handover",
+        "type": "form",
+        "title": "Close period with handover",
+        "width": "half",
+        "action": "execute",
+        "resource": "operationalPeriods",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Period id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "successor",
+            "label": "Successor",
+            "type": "text"
+          },
+          {
+            "name": "obligations_acknowledged",
+            "label": "Obligations acknowledged",
+            "type": "select",
+            "options": [
+              "true",
+              "false"
+            ]
+          },
+          {
+            "name": "no_outstanding_obligations",
+            "label": "No outstanding obligations",
+            "type": "select",
+            "options": [
+              "true",
+              "false"
+            ]
+          },
+          {
+            "name": "notes",
+            "label": "Handover notes",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "periods",
+          "action": "handover"
+        },
+        "onSubmit": "act-period-handover-submit",
+        "section": "periods"
+      },
+      {
+        "id": "act-period-handover-submit",
+        "type": "action",
+        "title": "Submit Close period with handover",
+        "operation": {
+          "kind": "execute",
+          "target": "period-handover",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "successor",
+              "source": "event",
+              "value": "values.successor",
+              "required": false
+            },
+            {
+              "field": "obligations_acknowledged",
+              "source": "event",
+              "value": "values.obligations_acknowledged",
+              "required": false
+            },
+            {
+              "field": "no_outstanding_obligations",
+              "source": "event",
+              "value": "values.no_outstanding_obligations",
+              "required": false
+            },
+            {
+              "field": "notes",
+              "source": "event",
+              "value": "values.notes",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      }
+    ]
+  },
+  "source": {
+    "repository": "https://github.com/vku-open-source-2026/SynapseCitySOS",
+    "path": "plugins/sos-recovery-collaboration.plugin.json",
+    "revision": "2026-12-04.localization"
+  },
+  "checksum": "sha256:abe3c420164c601f3825a817096fb9f3599fdfebe7358162a5c97a26752461a7"
+}

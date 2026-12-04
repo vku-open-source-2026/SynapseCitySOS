@@ -971,6 +971,123 @@ fn delegated_damage_route(action: &str, target: &str) -> ApiResult<(String, Vec<
     Ok((route.0.into(), route.1))
 }
 
+fn delegated_pair_target(target: &str) -> ApiResult<(String, String)> {
+    let mut parts = target.splitn(2, ':');
+    let first = delegated_target(parts.next().unwrap_or(""))?;
+    let second = delegated_target(parts.next().unwrap_or(""))?;
+    Ok((first, second))
+}
+
+fn delegated_readiness_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "preparedness".to_string(), "readiness".to_string()];
+    match action {
+        "create" => return Ok(("POST".into(), base)),
+        "list" => return Ok(("GET".into(), base)),
+        "summary" => return Ok(("GET".into(), [base, vec!["summary".into()]].concat())),
+        _ => {}
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "get" => Ok(("GET".into(), target_base)),
+        "verify" | "waive" | "corrective_ticket" => Ok(("POST".into(), [target_base, vec![action.replace('_', "-")]].concat())),
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated readiness action {action}."))),
+    }
+}
+
+fn delegated_recovery_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "recovery".to_string(), "projects".to_string()];
+    match action {
+        "create" => return Ok(("POST".into(), base)),
+        "list" => return Ok(("GET".into(), base)),
+        _ => {}
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "get" => Ok(("GET".into(), target_base)),
+        "create_ticket" => Ok(("POST".into(), [target_base, vec!["tickets".into()]].concat())),
+        "approve" | "activate" | "block" | "resume" | "complete" | "cancel" => {
+            Ok(("POST".into(), [target_base, vec![action.to_string()]].concat()))
+        }
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated recovery action {action}."))),
+    }
+}
+
+fn delegated_needs_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "recovery".to_string(), "needs".to_string()];
+    match action {
+        "create" => return Ok(("POST".into(), base)),
+        "list" => return Ok(("GET".into(), base)),
+        _ => {}
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "get" => Ok(("GET".into(), target_base)),
+        "verify" => Ok(("POST".into(), [target_base, vec!["verify".into()]].concat())),
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated needs action {action}."))),
+    }
+}
+
+fn delegated_communications_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "communications".to_string(), "groups".to_string()];
+    match action {
+        "group_create" => return Ok(("POST".into(), base)),
+        "group_list" => return Ok(("GET".into(), base)),
+        _ => {}
+    }
+    if matches!(action, "message_ack" | "message_to_ticket") {
+        let (group_id, message_id) = delegated_pair_target(target)?;
+        let group_base = [base, vec![group_id]].concat();
+        let suffix = if action == "message_ack" { "acknowledge" } else { "to-ticket" };
+        return Ok(("POST".into(), [group_base, vec!["messages".into(), message_id, suffix.into()]].concat()));
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "group_get" => Ok(("GET".into(), target_base)),
+        "member_add" => Ok(("POST".into(), [target_base, vec!["members".into()]].concat())),
+        "member_remove" => Ok(("POST".into(), [target_base, vec!["members".into(), "remove".into()]].concat())),
+        "message_post" => Ok(("POST".into(), [target_base, vec!["messages".into()]].concat())),
+        "message_list" => Ok(("GET".into(), [target_base, vec!["messages".into()]].concat())),
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated communications action {action}."))),
+    }
+}
+
+fn delegated_periods_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "periods".to_string()];
+    match action {
+        "create" => return Ok(("POST".into(), base)),
+        "list" => return Ok(("GET".into(), base)),
+        _ => {}
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "get" => Ok(("GET".into(), target_base)),
+        "handover" => Ok(("POST".into(), [target_base, vec!["handover".into()]].concat())),
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated period action {action}."))),
+    }
+}
+
+fn delegated_alerts_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    let base = vec!["v1".to_string(), "emergency".to_string(), "alerts".to_string()];
+    match action {
+        "create" => return Ok(("POST".into(), base)),
+        "list" => return Ok(("GET".into(), base)),
+        "classify" => return Ok(("POST".into(), [base, vec!["classify".into()]].concat())),
+        _ => {}
+    }
+    let target = delegated_target(target)?;
+    let target_base = [base, vec![target]].concat();
+    match action {
+        "get" => Ok(("GET".into(), target_base)),
+        "reclassify" => Ok(("POST".into(), [target_base, vec!["reclassify".into()]].concat())),
+        _ => Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated alert action {action}."))),
+    }
+}
+
 async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
     let token = delegated_token(ctx.headers)?;
     let (claims, delegation) = auth::verify_delegation(&ctx.state.config, &token)?;
@@ -1078,6 +1195,16 @@ async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
         "damage" | "damage-assessments" => {
             delegated_damage_route(&delegation.action, target)?
         }
+        "readiness" => delegated_readiness_route(&delegation.action, target)?,
+        "recovery" => delegated_recovery_route(&delegation.action, target)?,
+        "needs" => delegated_needs_route(&delegation.action, target)?,
+        "communications" => delegated_communications_route(&delegation.action, target)?,
+        "periods" => delegated_periods_route(&delegation.action, target)?,
+        "alerts" => delegated_alerts_route(&delegation.action, target)?,
+        "incidents" if delegation.action == "fuse" => (
+            "POST".into(),
+            vec!["v1".into(), "emergency".into(), "incidents".into(), "fuse".into()],
+        ),
         other => {
             return Err(ApiError::bad_request(
                 "delegation_resource_invalid",
@@ -8747,5 +8874,55 @@ mod route_family_tests {
         let (status, body) = call(Method::POST, "/v1/geo/geocode", None, Some(json!({}))).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(body["error"], "address_required");
+    }
+}
+
+#[cfg(test)]
+mod delegated_route_tests {
+    use super::*;
+
+    fn path_of(route: (String, Vec<String>)) -> (String, String) {
+        (route.0, format!("/{}", route.1.join("/")))
+    }
+
+    #[test]
+    fn delegated_phase_three_actions_map_to_authorized_domain_paths() {
+        assert_eq!(
+            path_of(delegated_needs_route("create", "").unwrap()),
+            ("POST".into(), "/v1/emergency/recovery/needs".into())
+        );
+        assert_eq!(
+            path_of(delegated_needs_route("verify", "need-1").unwrap()),
+            ("POST".into(), "/v1/emergency/recovery/needs/need-1/verify".into())
+        );
+        assert_eq!(
+            path_of(delegated_recovery_route("create_ticket", "recovery-1").unwrap()),
+            ("POST".into(), "/v1/emergency/recovery/projects/recovery-1/tickets".into())
+        );
+        assert_eq!(
+            path_of(delegated_readiness_route("corrective_ticket", "readiness-1").unwrap()),
+            ("POST".into(), "/v1/emergency/preparedness/readiness/readiness-1/corrective-ticket".into())
+        );
+        assert_eq!(
+            path_of(delegated_alerts_route("reclassify", "alert-1").unwrap()),
+            ("POST".into(), "/v1/emergency/alerts/alert-1/reclassify".into())
+        );
+        assert_eq!(
+            path_of(delegated_periods_route("handover", "period-1").unwrap()),
+            ("POST".into(), "/v1/emergency/periods/period-1/handover".into())
+        );
+    }
+
+    #[test]
+    fn delegated_communication_message_actions_require_group_and_message_identity() {
+        assert_eq!(
+            path_of(delegated_communications_route("message_ack", "group-1:message-1").unwrap()),
+            ("POST".into(), "/v1/emergency/communications/groups/group-1/messages/message-1/acknowledge".into())
+        );
+        assert_eq!(
+            path_of(delegated_communications_route("message_to_ticket", "group-1:message-1").unwrap()),
+            ("POST".into(), "/v1/emergency/communications/groups/group-1/messages/message-1/to-ticket".into())
+        );
+        assert!(delegated_communications_route("message_ack", "group-1").is_err());
     }
 }

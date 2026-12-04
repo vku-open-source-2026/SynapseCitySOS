@@ -12,10 +12,13 @@
 
 ## Current verification
 
-- SOS Rust: 222 passed, 0 failed, 1 ignored (live Tier-2 trace), 2026-12-04.
-- DX capabilities: last known 279 passed; must rerun after localization changes.
-- Gateway Rust: last known 10 passed; rerun before closure.
-- Plugin bundles: last known 16 valid; rerun after any plugin edit.
+- SOS Rust: 224 passed, 0 failed, 1 ignored (live Tier-2 trace), 2026-12-04.
+- DX capabilities: 279 passed after the bridge catalog change.
+- DX console: 70 vitest + 7 nginx passed; typecheck passes.
+- Gateway Rust: 10 passed.
+- Plugin bundles: 17 valid.
+- Master exercise: 31/31 executed injects PASS, including restart.
+- Supervisor fake-worker acceptance: 7/7 PASS.
 - Task containers: 0. Production: no deploy, Compose, database or notification writes.
 
 ## Implemented in this context
@@ -36,16 +39,13 @@
 
 ## Next executable actions
 
-1. Complete the 730-string Vietnamese workspace dictionary and verify every key;
-   run DX typecheck/tests and browser-level language switch where safely possible.
-2. Add workspace pages for readiness, recovery needs/projects, communication
-   groups, periods and alert board; wire them to real SOS/domain actions.
-3. Implement bilingual public SOS console pages (`/`, `/about`, `/docs`, `/map`)
+1. Implement bilingual public SOS console pages (`/`, `/about`, `/docs`, `/map`)
    and mobile emergency surfaces using the existing preference mechanism.
-4. Build the machine-readable Operation Cascading Horizons MSEL and execute the
-   full three-event scenario against a synthetic Tier-2 double; store incremental
-   PASS/FAIL/BLOCKED evidence.
-5. Run DX capabilities 279+, gateway 10, plugin bundle checks, and compare
-   pre-existing failures before closure.
-6. Complete COOP/supervisor capability inspection and implement only if safe.
-7. Update release blockers and final report with honest evidence levels.
+2. Add browser E2E for the workspace language switch, long labels and mobile layout
+   if an isolated authorized target can be established.
+3. Expand Operation Cascading Horizons with resource contention, compensation,
+   damage-correction restart and overlapping-phase injects.
+4. Migrate remaining legacy workflow bundles to signed SOS domain actions.
+5. Implement the atomic Tier-1 audit contract if safe generic work is available.
+6. Implement demobilization and read-only historical replay.
+7. Re-run all suites and complete the final release report.

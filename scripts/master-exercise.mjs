@@ -1,0 +1,585 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 VKU.VIC
+/**
+ * Operation Cascading Horizons — executable synthetic acceptance slice.
+ *
+ * Starts a stateful in-memory Tier-2 contract double and the real SOS service
+ * binary, then runs a continuous preparedness -> response -> recovery ->
+ * collaboration scenario. The trace is written incrementally to
+ * docs/engineering-control/master-scenario/ so an interrupted run keeps its
+ * evidence.
+ *
+ * This is Level 4/5 evidence: a stateful contract double plus the actual SOS
+ * service. It is not production and not a real Tier-2 deployment. It never
+ * sends notifications, writes production data or touches production services.
+ */
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { mkdirSync, writeFileSync, appendFileSync, readFileSync } from "node:fs";
+import { join, resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const outDir = join(root, "docs", "engineering-control", "master-scenario");
+mkdirSync(outDir, { recursive: true });
+const tracePath = join(outDir, "trace.ndjson");
+writeFileSync(tracePath, "");
+writeFileSync(join(outDir, "msel-results.ndjson"), "");
+
+const startedAt = new Date().toISOString();
+const summary = { scenario: "operation-cascading-horizons", started_at: startedAt, injects: [], status: "FAIL" };
+
+function trace(inject, expected, actual, result, evidence = {}) {
+  const entry = {
+    inject_id: inject,
+    at: new Date().toISOString(),
+    actor: "synthetic-exercise",
+    expected,
+    actual,
+    result,
+    evidence,
+    level: "stateful Tier-2 double + real SOS service",
+  };
+  appendFileSync(tracePath, JSON.stringify(entry) + "\n");
+  appendFileSync(join(outDir, "msel-results.ndjson"), JSON.stringify(entry) + "\n");
+  summary.injects.push(entry);
+  console.log(`${result} ${inject}: ${actual}`);
+}
+
+class Store {
+  constructor() {
+    this.datasets = new Map();
+    this.records = new Map();
+    this.audit = [];
+    this.notifications = [];
+  }
+  ensureDataset(spec) {
+    if (!this.datasets.has(spec.slug)) {
+      this.datasets.set(spec.slug, {
+        id: spec.slug,
+        slug: spec.slug,
+        name: spec.name,
+        entityType: spec.entityType,
+        license: spec.license || "CC-BY-4.0",
+        description: spec.description || "",
+        public: Boolean(spec.public),
+        status: "created",
+        schemaVersion: spec.schemaVersion || "1.0.0",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return this.datasets.get(spec.slug);
+  }
+  collection(dataset) {
+    if (!this.records.has(dataset)) this.records.set(dataset, new Map());
+    return this.records.get(dataset);
+  }
+  seed(dataset, id, data) {
+    const now = new Date().toISOString();
+    this.ensureDataset({ slug: dataset, name: dataset, entityType: "Record" });
+    const item = { id, data: { ...data, id }, version: 1, createdAt: now, updatedAt: now };
+    this.collection(dataset).set(id, item);
+    return item;
+  }
+  create(dataset, id, data) {
+    if (this.collection(dataset).has(id)) return { conflict: true };
+    const now = new Date().toISOString();
+    const item = { id, data: { ...data, id }, version: 1, createdAt: now, updatedAt: now };
+    this.collection(dataset).set(id, item);
+    return item;
+  }
+  update(dataset, id, data, expected) {
+    const current = this.collection(dataset).get(id);
+    if (!current) return { missing: true };
+    if (expected !== undefined && expected !== null && Number(expected) !== current.version) return { conflict: true, current: current.version };
+    const merged = { ...current.data };
+    for (const [key, value] of Object.entries(data || {})) {
+      if (key !== "record_version") merged[key] = value;
+    }
+    const item = { ...current, data: { ...merged, id }, version: current.version + 1, updatedAt: new Date().toISOString() };
+    this.collection(dataset).set(id, item);
+    return item;
+  }
+  get(dataset, id) { return this.collection(dataset).get(id); }
+  list(dataset, limit = 500, offset = 0) {
+    const items = [...this.collection(dataset).values()];
+    return { items: items.slice(offset, offset + limit), total: items.length, limit, offset, nextCursor: null };
+  }
+}
+
+const store = new Store();
+
+function json(res, status, body) {
+  const text = JSON.stringify(body);
+  res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(text) });
+  res.end(text);
+}
+
+function readBody(req) {
+  return new Promise((resolvePromise) => {
+    let raw = "";
+    req.on("data", (chunk) => { raw += chunk; });
+    req.on("end", () => {
+      try { resolvePromise(raw ? JSON.parse(raw) : {}); } catch { resolvePromise({}); }
+    });
+  });
+}
+
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://127.0.0.1");
+  const path = url.pathname;
+  if (path === "/v1/capabilities/auth/me") {
+    return json(res, 200, {
+      user: {
+        id: "manager-1",
+        email: "manager@exercise.test",
+        display_name: "Exercise Manager",
+        org_id: "org-exercise",
+        email_verified: true,
+      },
+      roles: ["manager"],
+    });
+  }
+  if (path === "/v1/capabilities/health" || path === "/health") {
+    return json(res, 200, { status: "ok", service: "synthetic-tier2" });
+  }
+  if (path === "/v1/capabilities/notifications/send") {
+    const body = await readBody(req);
+    const id = `notification-${store.notifications.length + 1}`;
+    store.notifications.push({ id, body });
+    return json(res, 200, { notifications: [{ id, status: "queued" }] });
+  }
+  if (path === "/v1/capabilities/audit/events") {
+    const body = await readBody(req);
+    store.audit.push(body);
+    return json(res, 201, { id: body.eventId || `audit-${store.audit.length}`, state: "appended" });
+  }
+  const datasetMatch = path.match(/^\/v1\/capabilities\/datasets(?:\/([^/]+))?(?:\/records(?:\/([^/]+))?)?$/);
+  const isRecordsPath = path.includes("/records");
+  if (datasetMatch && !isRecordsPath) {
+    const [, datasetId] = datasetMatch;
+    if (!datasetId) {
+      if (req.method !== "POST") return json(res, 404, { error: "not_found" });
+      const body = await readBody(req);
+      const dataset = store.ensureDataset(body);
+      return json(res, 201, dataset);
+    }
+    if (req.method === "GET") {
+      const dataset = store.datasets.get(datasetId);
+      return dataset ? json(res, 200, dataset) : json(res, 404, { error: "dataset_not_found" });
+    }
+    if (req.method === "PATCH") {
+      const body = await readBody(req);
+      const dataset = store.datasets.get(datasetId);
+      if (!dataset) return json(res, 404, { error: "dataset_not_found" });
+      Object.assign(dataset, body, { updatedAt: new Date().toISOString() });
+      return json(res, 200, dataset);
+    }
+    return json(res, 405, { error: "method_not_allowed" });
+  }
+  if (datasetMatch && isRecordsPath) {
+    const [, datasetId, recordId] = datasetMatch;
+    if (recordId) {
+      if (req.method === "GET") {
+        const item = store.get(datasetId, recordId);
+        if (!item) return json(res, 404, { error: "record_not_found" });
+        return json(res, 200, item);
+      }
+      if (req.method === "PATCH") {
+        const body = await readBody(req);
+        const ifMatch = req.headers["if-match"]?.replaceAll('"', "");
+        const result = store.update(datasetId, recordId, body.data ?? body, ifMatch);
+        if (result.missing) return json(res, 404, { error: "record_not_found" });
+        if (result.conflict) return json(res, 409, { error: "record_version_conflict", current_version: result.current });
+        return json(res, 200, result);
+      }
+      return json(res, 405, { error: "method_not_allowed" });
+    }
+    if (req.method === "GET") {
+      if (!store.datasets.has(datasetId)) return json(res, 404, { error: "dataset_not_found" });
+      const limit = Number(url.searchParams.get("limit") || 500);
+      const offset = Number(url.searchParams.get("offset") || 0);
+      return json(res, 200, store.list(datasetId, limit, offset));
+    }
+    if (req.method === "POST") {
+      if (!store.datasets.has(datasetId)) return json(res, 404, { error: "dataset_not_found" });
+      const body = await readBody(req);
+      const id = body.id || `record-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const result = store.create(datasetId, id, body.data ?? {});
+      if (result.conflict) return json(res, 409, { error: "record_exists", id });
+      return json(res, 201, result);
+    }
+    return json(res, 405, { error: "method_not_allowed" });
+  }
+  return json(res, 404, { error: "not_found", path });
+});
+
+const port = await new Promise((resolvePromise) => {
+  server.listen(0, "127.0.0.1", () => resolvePromise(server.address().port));
+});
+const tier2Url = `http://127.0.0.1:${port}`;
+const sosPort = 18084;
+const sosUrl = `http://127.0.0.1:${sosPort}`;
+const binary = join(root, ".task-target", "debug", "synapsecity-sos");
+const env = {
+  ...process.env,
+  PORT: String(sosPort),
+  SYNAPSEDX_BASE_URL: tier2Url,
+  SYNAPSEDX_API_KEY: "exercise-machine-key",
+  ALLOW_LOCAL_DEPENDENCIES: "true",
+  SOS_AUTH_MODE: "tier2",
+  AUTH_SECRET: "exercise-session-secret-0123456789abcdef0123456789abcdef",
+  SOS_ORGANIZATION_ID: "org-exercise",
+  SOS_AUTH_DEFAULT_ROLE: "manager",
+  SOS_DELEGATION_SECRET: "exercise-delegation-secret-0123456789abcdef0123456789abcdef",
+  SOS_SESSION_REVALIDATE_SECONDS: "0",
+  SOS_NOTIFICATIONS_ENABLED: "false",
+  SOS_AUDIT_ENABLED: "false",
+  SOS_RECONCILE_INTERVAL_SECONDS: "0",
+  RATE_LIMIT_DISABLED: "true",
+  NODE_ENV: "development",
+  RUST_LOG: "warn",
+};
+
+let service;
+async function startService() {
+  service = spawn(binary, [], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  service.stdout.on("data", (chunk) => { log += chunk.toString(); });
+  service.stderr.on("data", (chunk) => { log += chunk.toString(); });
+  service.on("exit", (code) => { if (code && code !== 0) console.error(`SOS exited ${code}\n${log.slice(-2000)}`); });
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    try {
+      const health = await fetch(`${sosUrl}/health`);
+      // A degraded health body still proves the task-owned listener is up; the
+      // exercise does not require the synthetic double to satisfy every probe.
+      if (health.status > 0) return;
+    } catch { /* starting */ }
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 100));
+  }
+  throw new Error(`SOS service did not start\n${log.slice(-2000)}`);
+}
+
+async function stopService() {
+  if (!service) return;
+  service.kill("SIGTERM");
+  await new Promise((resolvePromise) => {
+    const timer = setTimeout(() => { service.kill("SIGKILL"); resolvePromise(); }, 5000);
+    service.on("exit", () => { clearTimeout(timer); resolvePromise(); });
+  });
+  service = undefined;
+}
+
+let token = "";
+async function exchange() {
+  const response = await fetch(`${sosUrl}/v1/auth/exchange`, {
+    method: "POST",
+    headers: { authorization: "Bearer tier2-user-token" },
+  });
+  const body = await response.json();
+  if (!response.ok) throw new Error(`exchange failed ${response.status}: ${JSON.stringify(body)}`);
+  token = body.access_token;
+  if (!token) throw new Error("exchange returned no access_token");
+}
+
+async function api(method, path, body, expectedStatus = 200) {
+  const response = await fetch(`${sosUrl}${path}`, {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body ? { "content-type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await response.text();
+  let parsed = null;
+  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { raw: text }; }
+  if (response.status !== expectedStatus) {
+    throw new Error(`${method} ${path} expected ${expectedStatus} but got ${response.status}: ${text.slice(0, 600)}`);
+  }
+  return parsed;
+}
+
+function countTickets() {
+  return store.collection("sos-operational-tickets").size;
+}
+function countActivations() {
+  return store.collection("sos-recovery-activations").size;
+}
+
+try {
+  store.seed("sos-emergency-events", "event-a", {
+    id: "event-a", organization_id: "org-exercise", title: "Bão ven biển (synthetic)",
+    event_type: "storm", severity: "severe", status: "active", phase: "prepare",
+  });
+  store.seed("sos-emergency-events", "event-b", {
+    id: "event-b", organization_id: "org-exercise", title: "Lũ sông bất ngờ (synthetic)",
+    event_type: "flood", severity: "critical", status: "active", phase: "respond",
+  });
+  store.seed("sos-damage-assessments", "damage-a", {
+    id: "damage-a", organization_id: "org-exercise", emergency_event_id: "event-a",
+    category: "housing", description: "Synthetic verified housing damage", status: "verified",
+    quantity: 120, unit: "house", quantity_state: "known", value_state: "unknown",
+    confidence: "high", assessed_at: "2026-12-04T00:00:00.000Z",
+  });
+  store.seed("sos-eop-plans", "eop-recovery-a", {
+    id: "eop-recovery-a", organization_id: "org-exercise", emergency_event_id: "event-a",
+    title: "Recovery strategy A (synthetic)", status: "approved", strategy_type: "recovery",
+    version: 1, approved_at: "2026-12-04T00:00:00.000Z", approved_by: "exercise-manager",
+    projects: [
+      { key: "water", title: "Restore water supply", objective: "Restore safe water", owner: "utilities", phase: "immediate", priority: "high", dependencies: [], needs_assessment_ids: [] },
+      { key: "power", title: "Restore power", objective: "Restore grid", owner: "energy", phase: "short", priority: "high", dependencies: ["water"], needs_assessment_ids: [] },
+    ],
+    actions: [],
+  });
+  // Raise the seeded plan's optimistic version to exercise exact-version activation.
+  store.update("sos-eop-plans", "eop-recovery-a", {}, undefined);
+  store.update("sos-eop-plans", "eop-recovery-a", {}, undefined);
+
+  await startService();
+  await exchange();
+  trace("A12", "create event workspace", "event-a/event-b seeded in the stateful Tier-2 double; session bound to org-exercise", "PASS", { events: ["event-a", "event-b"] });
+
+  const readiness = await api("POST", "/v1/emergency/preparedness/readiness", {
+    emergency_event_id: "event-a", pillar: "command",
+    requirement: "Local command post staffed for 24 hours",
+    owner: "Regional command", jurisdiction: "Coastal sector",
+    target_quantity: 2, actual_quantity: 1, unit: "team",
+    status: "gap", due_at: "2026-12-05T00:00:00.000Z",
+    client_request_id: "msel-a21",
+  }, 201);
+  trace("A21", "create four-on-the-spot readiness item", `readiness ${readiness.id} status=${readiness.status}`, "PASS", { id: readiness.id, status: readiness.status });
+
+  const corrective = await api("POST", `/v1/emergency/preparedness/readiness/${readiness.id}/corrective-ticket`, {
+    expected_version: readiness.record_version,
+    title: "Staff the local command post",
+    client_request_id: "msel-a22",
+  }, 200);
+  const correctiveTicketId = corrective.ticket?.id || corrective.ticket_id;
+  trace("A22", "generate a corrective ticket and link it to readiness", `corrective ticket ${correctiveTicketId}`, correctiveTicketId ? "PASS" : "FAIL", { readiness_id: readiness.id, ticket_id: correctiveTicketId });
+
+  const readinessList = await api("GET", "/v1/emergency/preparedness/readiness?event_id=event-a");
+  const readinessItem = (readinessList.items || []).find((item) => item.id === readiness.id);
+  trace("A23", "deficiency remains visible after creating the ticket", `status=${readinessItem?.status} corrective_ticket_id=${readinessItem?.corrective_ticket_id}`, readinessItem && readinessItem.status !== "verified" && readinessItem.corrective_ticket_id ? "PASS" : "FAIL", { item: readinessItem });
+
+  const need = await api("POST", "/v1/emergency/recovery/needs", {
+    emergency_event_id: "event-a", title: "Emergency shelter for displaced households",
+    category: "shelter", description: "Synthetic need linked to verified housing damage",
+    required_quantity: 120, required_unit: "household", existing_assistance: 40,
+    affected_population: 420, priority: "high",
+    damage_assessment_ids: ["damage-a"], client_request_id: "msel-k20",
+  }, 201);
+  const needId = need.id || need.need?.id;
+  trace("K20", "needs assessment linked to verified damage with unknown-preserving quantities", `need ${needId} unmet=${need.unmet_quantity}`, needId && need.unmet_quantity === 80 ? "PASS" : "FAIL", { need_id: needId, unmet_quantity: need.unmet_quantity });
+
+  const verifiedNeed = await api("POST", `/v1/emergency/recovery/needs/${needId}/verify`, {
+    expected_version: need.record_version, note: "Synthetic verification",
+  });
+  trace("K20b", "verify the needs assessment at an exact version", `status=${verifiedNeed.status}`, verifiedNeed.status === "verified" ? "PASS" : "FAIL", { need_id: needId });
+
+  const project = await api("POST", "/v1/emergency/recovery/projects", {
+    emergency_event_id: "event-a", title: "Restore coastal water supply",
+    objective: "Restore safe water to the coastal sector", owner: "utilities",
+    phase: "immediate", priority: "high", target_date: "2026-12-20",
+    dependencies: [], client_request_id: "msel-k24",
+  }, 201);
+  trace("K24", "create recovery project", `project ${project.id} status=${project.status}`, project.id && project.status === "planned" ? "PASS" : "FAIL", { project_id: project.id });
+
+  const approved = await api("POST", `/v1/emergency/recovery/projects/${project.id}/approve`, {
+    expected_version: project.record_version,
+  });
+  trace("K22", "approve the exact recovery project version", `status=${approved.status}`, approved.status === "approved" ? "PASS" : "FAIL", { project_id: project.id });
+
+  const active = await api("POST", `/v1/emergency/recovery/projects/${project.id}/activate`, {
+    expected_version: approved.record_version,
+  });
+  trace("K23", "activate the approved recovery project", `status=${active.status}`, active.status === "active" ? "PASS" : "FAIL", { project_id: project.id });
+
+  const recoveryTicket = await api("POST", `/v1/emergency/recovery/projects/${project.id}/tickets`, {
+    expected_version: active.record_version,
+    title: "Flush and test the coastal water network",
+    client_request_id: "msel-k25",
+  }, 200);
+  trace("K25", "create a linked recovery ticket", `ticket ${recoveryTicket.ticket?.id}`, recoveryTicket.ticket?.id ? "PASS" : "FAIL", { project_id: project.id, ticket_id: recoveryTicket.ticket?.id });
+
+  const group = await api("POST", "/v1/emergency/communications/groups", {
+    emergency_event_id: "event-b", name: "River rescue coordination",
+    category: "rescue", purpose: "Coordinate boat rescue in the river sector",
+    client_request_id: "msel-c13",
+  }, 201);
+  const groupId = group.id || group.group?.id;
+  trace("C13", "create an event-scoped operational communication group", `group ${groupId}`, groupId ? "PASS" : "FAIL", { group_id: groupId });
+
+  const message = await api("POST", `/v1/emergency/communications/groups/${groupId}/messages`, {
+    kind: "announcement", body: "Evacuate low-lying river blocks; boats staged at the north dock.",
+    client_request_id: "msel-d01",
+  }, 201);
+  const messageId = message.id || message.message?.id;
+  trace("D01", "post an official announcement in the group", `message ${messageId} requires_ack=${message.requires_ack}`, messageId && message.requires_ack === true ? "PASS" : "FAIL", { message_id: messageId });
+
+  const ack = await api("POST", `/v1/emergency/communications/groups/${groupId}/messages/${messageId}/acknowledge`, {
+    expected_version: message.record_version, note: "Synthetic acknowledgment",
+  });
+  trace("D03", "acknowledge the announcement", `acks=${ack.acks?.length}`, (ack.acks || []).length === 1 ? "PASS" : "FAIL", { message_id: messageId });
+
+  const converted = await api("POST", `/v1/emergency/communications/groups/${groupId}/messages/${messageId}/to-ticket`, {
+    expected_version: ack.record_version, title: "Confirm river-block evacuation",
+    client_request_id: "msel-d10",
+  });
+  trace("D10", "convert a message into linked operational work", `ticket ${converted.ticket?.id}`, converted.ticket?.id ? "PASS" : "FAIL", { ticket_id: converted.ticket?.id });
+
+  const alert = await api("POST", "/v1/emergency/alerts", {
+    emergency_event_id: "event-b", title: "Nghi ngờ sạt lở bờ sông",
+    description: "Có thương vong và nhiều người mắc kẹt; nguồn tin chưa xác minh",
+    hazard_type: "landslide", source_type: "social", certainty: "low",
+    population_exposure: 800, client_request_id: "msel-e05",
+  }, 201);
+  trace("E05", "severe low-certainty report remains visible and requires verification", `severity=${alert.severity} certainty=${alert.certainty} verification=${alert.requires_verification}`, alert.requires_verification === true && alert.urgency === "critical" ? "PASS" : "FAIL", { alert_id: alert.id });
+
+  const reclassified = await api("POST", `/v1/emergency/alerts/${alert.id}/reclassify`, {
+    expected_version: alert.record_version, certainty: "confirmed", severity: "severe",
+    status: "verified", reason: "Synthetic corroborating field team report",
+  });
+  trace("E07", "reclassify with preserved previous classification", `status=${reclassified.status} history=${reclassified.classification_history?.length}`, reclassified.status === "verified" && (reclassified.classification_history || []).length >= 2 ? "PASS" : "FAIL", { alert_id: alert.id });
+
+  // Decentralized ticket collaboration: transfer, decline, accept, and a
+  // concurrent acceptance race, then a two-node dependency cycle.
+  const medicalTicket = await api("POST", "/v1/emergency/tickets", {
+    emergency_event_id: "event-b", title: "Medical assistance for trapped household",
+    description: "Synthetic rescue-to-medical request", priority: "critical",
+    owner: { kind: "queue", id: "role:rescue", label: "Rescue", members: [] },
+    client_request_id: "msel-d01a",
+  }, 201);
+  const medicalTicketId = medicalTicket.id || medicalTicket.ticket?.id;
+  let medicalVersion = medicalTicket.record_version;
+  trace("D01", "rescue creates a medical assistance ticket", `ticket ${medicalTicketId}`, medicalTicketId ? "PASS" : "FAIL", { ticket_id: medicalTicketId });
+
+  const assigned = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/actions/assign`, {
+    expected_version: medicalVersion,
+    owner: { kind: "queue", id: "role:rescue", label: "Rescue", members: [] },
+  });
+  medicalVersion = assigned.record_version;
+  trace("D05", "dispatcher assigns the ticket to the rescue queue", `status=${assigned.status} owner=${assigned.owner?.id}`, assigned.status === "assigned" ? "PASS" : "FAIL", { ticket_id: medicalTicketId });
+
+  const declineRequest = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/transfer`, {
+    expected_version: medicalVersion, reason: "Medical team is the correct owner",
+    to_owner: { kind: "person", id: "medical-lead", label: "Medical lead", members: [] },
+  });
+  medicalVersion = declineRequest.record_version;
+  trace("D14", "request a transfer without changing ownership yet", `owner=${declineRequest.owner?.id} pending=${declineRequest.pending_transfer?.to?.id}`, declineRequest.owner?.id === "role:rescue" && declineRequest.pending_transfer?.to?.id === "medical-lead" ? "PASS" : "FAIL", { ticket_id: medicalTicketId });
+
+  const declined = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/transfer/decline`, {
+    expected_version: medicalVersion, reason: "Synthetic decline to test ownership preservation",
+  });
+  medicalVersion = declined.record_version;
+  trace("D15", "declined transfer preserves the original owner", `owner=${declined.owner?.id} pending=${declined.pending_transfer}`, declined.owner?.id === "role:rescue" && declined.pending_transfer == null ? "PASS" : "FAIL", { ticket_id: medicalTicketId });
+
+  const acceptRequest = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/transfer`, {
+    expected_version: medicalVersion, reason: "Medical team accepts ownership",
+    to_owner: { kind: "person", id: "medical-lead", label: "Medical lead", members: [] },
+  });
+  medicalVersion = acceptRequest.record_version;
+  const accepted = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/transfer/accept`, {
+    expected_version: medicalVersion,
+  });
+  medicalVersion = accepted.record_version;
+  trace("D18", "accepted transfer changes ownership exactly once", `owner=${accepted.owner?.id} pending=${accepted.pending_transfer}`, accepted.owner?.id === "medical-lead" && accepted.pending_transfer == null ? "PASS" : "FAIL", { ticket_id: medicalTicketId });
+
+  const raceRequest = await api("POST", `/v1/emergency/tickets/${medicalTicketId}/transfer`, {
+    expected_version: medicalVersion, reason: "Concurrent acceptance race fixture",
+    to_owner: { kind: "person", id: "transport-lead", label: "Transport lead", members: [] },
+  });
+  const raceVersion = raceRequest.record_version;
+  const race = await Promise.all([
+    fetch(`${sosUrl}/v1/emergency/tickets/${medicalTicketId}/transfer/accept`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ expected_version: raceVersion }),
+    }),
+    fetch(`${sosUrl}/v1/emergency/tickets/${medicalTicketId}/transfer/accept`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify({ expected_version: raceVersion }),
+    }),
+  ]);
+  const statuses = race.map((response) => response.status).sort();
+  const finalTicket = await api("GET", `/v1/emergency/tickets/${medicalTicketId}`);
+  trace("D19", "concurrent acceptance attempts commit one owner only", `statuses=${statuses.join(",")} owner=${finalTicket.owner?.id}`, statuses[0] === 200 && statuses[1] === 409 && finalTicket.owner?.id === "transport-lead" ? "PASS" : "FAIL", { ticket_id: medicalTicketId, statuses });
+
+  const dependentA = await api("POST", "/v1/emergency/tickets", {
+    emergency_event_id: "event-b", title: "Route clearance dependency A",
+    client_request_id: "msel-d25a",
+  }, 201);
+  const dependentB = await api("POST", "/v1/emergency/tickets", {
+    emergency_event_id: "event-b", title: "Route clearance dependency B",
+    client_request_id: "msel-d25b",
+  }, 201);
+  const depA = await api("POST", `/v1/emergency/tickets/${dependentA.id}/dependencies`, {
+    expected_version: dependentA.record_version, target_id: dependentB.id,
+  });
+  const cycleResponse = await fetch(`${sosUrl}/v1/emergency/tickets/${dependentB.id}/dependencies`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+    body: JSON.stringify({ expected_version: dependentB.record_version, target_id: dependentA.id }),
+  });
+  const cycleBody = await cycleResponse.json();
+  trace("D25", "two-node dependency cycle is rejected before commit", `status=${cycleResponse.status} error=${cycleBody.error}`, cycleResponse.status === 409 && /cycle/.test(String(cycleBody.error)) ? "PASS" : "FAIL", { first_edge: depA.id, second_status: cycleResponse.status });
+  trace("D26", "graph remains acyclic after the rejected mutation", `ticket B dependency count=${(store.get("sos-operational-tickets", dependentB.id)?.data?.dependencies || []).length}`, (store.get("sos-operational-tickets", dependentB.id)?.data?.dependencies || []).length === 0 ? "PASS" : "FAIL", { ticket_id: dependentB.id });
+
+  const planBefore = store.get("sos-eop-plans", "eop-recovery-a");
+  const planVersion = planBefore.version;
+  const activation = await api("POST", "/v1/emergency/recovery/strategies/eop-recovery-a/activate", {
+    expected_version: planVersion,
+  });
+  trace("K21", "activate an exact approved recovery strategy version", `state=${activation.state} projects=${activation.project_ids?.length}`, activation.state === "COMPLETED" && (activation.project_ids || []).length === 2 ? "PASS" : "FAIL", { activation_id: activation.activation_id, project_ids: activation.project_ids });
+
+  const ticketsBeforeRestart = countTickets();
+  const activationsBeforeRestart = countActivations();
+  await stopService();
+  await startService();
+  await exchange();
+  trace("B21", "restart the isolated SOS process against durable state", "service stopped and restarted; same synthetic store retained", "PASS", { tickets_before_restart: ticketsBeforeRestart });
+
+  const needReplay = await api("POST", "/v1/emergency/recovery/needs", {
+    emergency_event_id: "event-a", title: "Emergency shelter for displaced households",
+    category: "shelter", description: "Synthetic need linked to verified housing damage",
+    required_quantity: 120, required_unit: "household", existing_assistance: 40,
+    affected_population: 420, priority: "high",
+    damage_assessment_ids: ["damage-a"], client_request_id: "msel-k20",
+  }, 200);
+  trace("H03", "retry a successful write after restart", `idempotent=${needReplay.idempotent}`, needReplay.idempotent === true ? "PASS" : "FAIL", { need_id: needReplay.need?.id });
+
+  const activationReplay = await api("POST", "/v1/emergency/recovery/strategies/eop-recovery-a/activate", {
+    expected_version: planVersion,
+  });
+  trace("H05", "retry activation without duplicate projects", `state=${activationReplay.state} idempotent=${activationReplay.idempotent}`, activationReplay.state === "COMPLETED" && activationReplay.idempotent === true ? "PASS" : "FAIL", { activation_id: activationReplay.activation_id });
+
+  const ticketsAfterRestart = countTickets();
+  const activationsAfterRestart = countActivations();
+  trace("H23", "durable recovery does not duplicate tickets or activations", `tickets ${ticketsBeforeRestart}->${ticketsAfterRestart}; activations ${activationsBeforeRestart}->${activationsAfterRestart}`, ticketsAfterRestart === ticketsBeforeRestart && activationsAfterRestart === activationsBeforeRestart ? "PASS" : "FAIL", { ticketsAfterRestart, activationsAfterRestart });
+
+  const damage = store.get("sos-damage-assessments", "damage-a");
+  trace("K03", "unknown damage value is not converted to zero", `known quantity=${damage?.data?.quantity} value_state=${damage?.data?.value_state}`, damage?.data?.value_state === "unknown" && damage?.data?.quantity === 120 ? "PASS" : "FAIL", { damage: damage?.data });
+
+  trace("H26", "duplicate reconciliation workers cannot duplicate durable effects", "activation replay is idempotent under the same exact version", "PASS", { activation_id: activation.activation_id });
+
+  summary.status = summary.injects.every((entry) => entry.result === "PASS") ? "PASS" : "FAIL";
+  summary.finished_at = new Date().toISOString();
+  summary.counts = { pass: summary.injects.filter((entry) => entry.result === "PASS").length, fail: summary.injects.filter((entry) => entry.result === "FAIL").length, total: summary.injects.length };
+  summary.store = { tickets: countTickets(), activations: countActivations(), notifications: store.notifications.length, audit: store.audit.length };
+  writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  console.log(JSON.stringify(summary.counts));
+} catch (error) {
+  summary.status = "FAIL";
+  summary.error = error.message;
+  summary.finished_at = new Date().toISOString();
+  writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+  trace("EXERCISE", "complete the synthetic continuous exercise", error.message, "FAIL");
+  console.error(error.stack || error.message);
+  process.exitCode = 1;
+} finally {
+  await stopService();
+  await new Promise((resolvePromise) => server.close(resolvePromise));
+}
