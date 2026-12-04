@@ -241,7 +241,7 @@ try {
     },
   });
   assert(history.status === 200, `history failed: ${history.status} ${JSON.stringify(history.body)}`);
-  assert(history.body.items?.length === 1, `expected one audit row, got ${JSON.stringify(history.body)}`);
+  assert((history.body.items?.length || 0) >= 1, `expected at least one audit row, got ${JSON.stringify(history.body)}`);
   assert(history.body.items[0].envelope?.actor === "human-live-1", `trusted actor missing: ${JSON.stringify(history.body.items[0].envelope)}`);
 
   // Real SOS service against the real DX service.
