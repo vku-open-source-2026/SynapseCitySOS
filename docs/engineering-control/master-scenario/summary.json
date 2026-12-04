@@ -1,10 +1,10 @@
 {
   "scenario": "operation-cascading-horizons",
-  "started_at": "2026-12-04T16:57:57.666Z",
+  "started_at": "2026-12-04T17:02:51.171Z",
   "injects": [
     {
       "inject_id": "A12",
-      "at": "2026-12-04T16:57:57.821Z",
+      "at": "2026-12-04T17:02:51.332Z",
       "actor": "synthetic-exercise",
       "expected": "create event workspace",
       "actual": "event-a/event-b seeded in the stateful Tier-2 double; session bound to org-exercise",
@@ -19,7 +19,7 @@
     },
     {
       "inject_id": "A17",
-      "at": "2026-12-04T16:57:57.832Z",
+      "at": "2026-12-04T17:02:51.343Z",
       "actor": "synthetic-exercise",
       "expected": "generate an adverse scenario without inventing population certainty",
       "actual": "scenario scenario-bee53051b024640da199cdcba17e6f979b02365a population_state=unknown",
@@ -31,7 +31,7 @@
     },
     {
       "inject_id": "A17b",
-      "at": "2026-12-04T16:57:57.838Z",
+      "at": "2026-12-04T17:02:51.351Z",
       "actor": "synthetic-exercise",
       "expected": "review the exact scenario version",
       "actual": "status=approved",
@@ -43,7 +43,7 @@
     },
     {
       "inject_id": "A21",
-      "at": "2026-12-04T16:57:57.844Z",
+      "at": "2026-12-04T17:02:51.356Z",
       "actor": "synthetic-exercise",
       "expected": "create four-on-the-spot readiness item",
       "actual": "readiness readiness-5e90036e5eca418f6cf288dbef1471348d8d8f20 status=gap",
@@ -56,7 +56,7 @@
     },
     {
       "inject_id": "A22",
-      "at": "2026-12-04T16:57:57.851Z",
+      "at": "2026-12-04T17:02:51.363Z",
       "actor": "synthetic-exercise",
       "expected": "generate a corrective ticket and link it to readiness",
       "actual": "corrective ticket ticket-readiness-b4531833b332ad487b6de95ee689da33dfdb24e7",
@@ -69,7 +69,7 @@
     },
     {
       "inject_id": "A23",
-      "at": "2026-12-04T16:57:57.854Z",
+      "at": "2026-12-04T17:02:51.366Z",
       "actor": "synthetic-exercise",
       "expected": "deficiency remains visible after creating the ticket",
       "actual": "status=in_progress corrective_ticket_id=ticket-readiness-b4531833b332ad487b6de95ee689da33dfdb24e7",
@@ -80,7 +80,7 @@
           "client_request_hash": null,
           "client_request_id": "msel-a21",
           "corrective_ticket_id": "ticket-readiness-b4531833b332ad487b6de95ee689da33dfdb24e7",
-          "created_at": "2026-12-04T16:57:57.841Z",
+          "created_at": "2026-12-04T17:02:51.353Z",
           "created_by": "manager@exercise.test",
           "due_at": "2026-12-05T00:00:00.000Z",
           "emergency_event_id": "event-a",
@@ -90,7 +90,7 @@
               "action": "created",
               "actor_id": "manager-1",
               "actual_quantity": 1,
-              "at": "2026-12-04T16:57:57.841Z",
+              "at": "2026-12-04T17:02:51.353Z",
               "by": "manager@exercise.test",
               "reason": null,
               "role": "manager",
@@ -98,7 +98,7 @@
             },
             {
               "action": "corrective_ticket_created",
-              "at": "2026-12-04T16:57:57.846Z",
+              "at": "2026-12-04T17:02:51.359Z",
               "by": "manager@exercise.test",
               "role": "manager",
               "ticket_id": "ticket-readiness-b4531833b332ad487b6de95ee689da33dfdb24e7"
@@ -114,7 +114,7 @@
           "status": "in_progress",
           "target_quantity": 2,
           "unit": "team",
-          "updated_at": "2026-12-04T16:57:57.848Z",
+          "updated_at": "2026-12-04T17:02:51.361Z",
           "updated_by": "manager@exercise.test"
         }
       },
@@ -122,7 +122,7 @@
     },
     {
       "inject_id": "K20",
-      "at": "2026-12-04T16:57:57.860Z",
+      "at": "2026-12-04T17:02:51.373Z",
       "actor": "synthetic-exercise",
       "expected": "needs assessment linked to verified damage with unknown-preserving quantities",
       "actual": "need recovery-41b68611818b30ac90f030373c9c644d5fafd3c5 unmet=80",
@@ -135,7 +135,7 @@
     },
     {
       "inject_id": "K20b",
-      "at": "2026-12-04T16:57:57.865Z",
+      "at": "2026-12-04T17:02:51.378Z",
       "actor": "synthetic-exercise",
       "expected": "verify the needs assessment at an exact version",
       "actual": "status=verified",
@@ -147,7 +147,7 @@
     },
     {
       "inject_id": "K24",
-      "at": "2026-12-04T16:57:57.870Z",
+      "at": "2026-12-04T17:02:51.383Z",
       "actor": "synthetic-exercise",
       "expected": "create recovery project",
       "actual": "project recovery-98210685faa4a64d6f7a734a101532ee3b004765 status=planned",
@@ -159,7 +159,7 @@
     },
     {
       "inject_id": "K22",
-      "at": "2026-12-04T16:57:57.876Z",
+      "at": "2026-12-04T17:02:51.387Z",
       "actor": "synthetic-exercise",
       "expected": "approve the exact recovery project version",
       "actual": "status=approved",
@@ -171,7 +171,7 @@
     },
     {
       "inject_id": "K23",
-      "at": "2026-12-04T16:57:57.881Z",
+      "at": "2026-12-04T17:02:51.391Z",
       "actor": "synthetic-exercise",
       "expected": "activate the approved recovery project",
       "actual": "status=active",
@@ -183,7 +183,7 @@
     },
     {
       "inject_id": "K25",
-      "at": "2026-12-04T16:57:57.888Z",
+      "at": "2026-12-04T17:02:51.398Z",
       "actor": "synthetic-exercise",
       "expected": "create a linked recovery ticket",
       "actual": "ticket ticket-recovery-f4295adcb46c705bcebd5eb1e63fae0872e19bcd",
@@ -196,7 +196,7 @@
     },
     {
       "inject_id": "C13",
-      "at": "2026-12-04T16:57:57.892Z",
+      "at": "2026-12-04T17:02:51.402Z",
       "actor": "synthetic-exercise",
       "expected": "create an event-scoped operational communication group",
       "actual": "group group-2ad787e37a263d275ea81713c44b396cf432c9ea",
@@ -208,7 +208,7 @@
     },
     {
       "inject_id": "D01",
-      "at": "2026-12-04T16:57:57.896Z",
+      "at": "2026-12-04T17:02:51.406Z",
       "actor": "synthetic-exercise",
       "expected": "post an official announcement in the group",
       "actual": "message message-0131397acad1b3ea9f0b8b917fbcf5b599e88a45 requires_ack=true",
@@ -220,7 +220,7 @@
     },
     {
       "inject_id": "D03",
-      "at": "2026-12-04T16:57:57.901Z",
+      "at": "2026-12-04T17:02:51.410Z",
       "actor": "synthetic-exercise",
       "expected": "acknowledge the announcement",
       "actual": "acks=1",
@@ -232,7 +232,7 @@
     },
     {
       "inject_id": "D10",
-      "at": "2026-12-04T16:57:57.907Z",
+      "at": "2026-12-04T17:02:51.417Z",
       "actor": "synthetic-exercise",
       "expected": "convert a message into linked operational work",
       "actual": "ticket ticket-message-7327e3d68e408b033a774e9cafe84cf99af3d517",
@@ -244,7 +244,7 @@
     },
     {
       "inject_id": "E05",
-      "at": "2026-12-04T16:57:57.911Z",
+      "at": "2026-12-04T17:02:51.421Z",
       "actor": "synthetic-exercise",
       "expected": "severe low-certainty report remains visible and requires verification",
       "actual": "severity=catastrophic certainty=low verification=true",
@@ -256,7 +256,7 @@
     },
     {
       "inject_id": "E07",
-      "at": "2026-12-04T16:57:57.915Z",
+      "at": "2026-12-04T17:02:51.425Z",
       "actor": "synthetic-exercise",
       "expected": "reclassify with preserved previous classification",
       "actual": "status=verified history=2",
@@ -268,7 +268,7 @@
     },
     {
       "inject_id": "D01",
-      "at": "2026-12-04T16:57:57.919Z",
+      "at": "2026-12-04T17:02:51.430Z",
       "actor": "synthetic-exercise",
       "expected": "rescue creates a medical assistance ticket",
       "actual": "ticket ticket-037f6ff43c4b77f0251a0b71252d62951fea4040",
@@ -280,7 +280,7 @@
     },
     {
       "inject_id": "D05",
-      "at": "2026-12-04T16:57:57.925Z",
+      "at": "2026-12-04T17:02:51.435Z",
       "actor": "synthetic-exercise",
       "expected": "dispatcher assigns the ticket to the rescue queue",
       "actual": "status=assigned owner=role:rescue",
@@ -292,7 +292,7 @@
     },
     {
       "inject_id": "D14",
-      "at": "2026-12-04T16:57:57.930Z",
+      "at": "2026-12-04T17:02:51.442Z",
       "actor": "synthetic-exercise",
       "expected": "request a transfer without changing ownership yet",
       "actual": "owner=role:rescue pending=medical-lead",
@@ -304,7 +304,7 @@
     },
     {
       "inject_id": "D15",
-      "at": "2026-12-04T16:57:57.937Z",
+      "at": "2026-12-04T17:02:51.449Z",
       "actor": "synthetic-exercise",
       "expected": "declined transfer preserves the original owner",
       "actual": "owner=role:rescue pending=null",
@@ -316,7 +316,7 @@
     },
     {
       "inject_id": "D18",
-      "at": "2026-12-04T16:57:57.952Z",
+      "at": "2026-12-04T17:02:51.464Z",
       "actor": "synthetic-exercise",
       "expected": "accepted transfer changes ownership exactly once",
       "actual": "owner=medical-lead pending=null",
@@ -328,7 +328,7 @@
     },
     {
       "inject_id": "D19",
-      "at": "2026-12-04T16:57:57.980Z",
+      "at": "2026-12-04T17:02:51.492Z",
       "actor": "synthetic-exercise",
       "expected": "concurrent acceptance attempts commit one owner only",
       "actual": "statuses=200,409 owner=transport-lead",
@@ -344,7 +344,7 @@
     },
     {
       "inject_id": "D25",
-      "at": "2026-12-04T16:57:58.009Z",
+      "at": "2026-12-04T17:02:51.521Z",
       "actor": "synthetic-exercise",
       "expected": "two-node dependency cycle is rejected before commit",
       "actual": "status=409 error=ticket_dependency_cycle",
@@ -357,7 +357,7 @@
     },
     {
       "inject_id": "D26",
-      "at": "2026-12-04T16:57:58.009Z",
+      "at": "2026-12-04T17:02:51.521Z",
       "actor": "synthetic-exercise",
       "expected": "graph remains acyclic after the rejected mutation",
       "actual": "ticket B dependency count=0",
@@ -369,7 +369,7 @@
     },
     {
       "inject_id": "A01",
-      "at": "2026-12-04T16:57:58.012Z",
+      "at": "2026-12-04T17:02:51.525Z",
       "actor": "synthetic-exercise",
       "expected": "register an official information source",
       "actual": "source source-aab5bc7b16e3d96f97d596bb72e99a3e6de069d2",
@@ -381,7 +381,7 @@
     },
     {
       "inject_id": "A02",
-      "at": "2026-12-04T16:57:58.017Z",
+      "at": "2026-12-04T17:02:51.531Z",
       "actor": "synthetic-exercise",
       "expected": "ingest a normalized official observation with raw evidence",
       "actual": "observation observation-e843b7b9ce5cf1610ef4d407192ad7904d2d1297 authoritative=true",
@@ -393,7 +393,7 @@
     },
     {
       "inject_id": "A03",
-      "at": "2026-12-04T16:57:58.020Z",
+      "at": "2026-12-04T17:02:51.534Z",
       "actor": "synthetic-exercise",
       "expected": "semantic duplicate returns the existing observation",
       "actual": "duplicate=true",
@@ -405,7 +405,7 @@
     },
     {
       "inject_id": "A04",
-      "at": "2026-12-04T16:57:58.024Z",
+      "at": "2026-12-04T17:02:51.540Z",
       "actor": "synthetic-exercise",
       "expected": "older report arriving later is preserved as historical, not authoritative",
       "actual": "authoritative=false out_of_order=true",
@@ -417,7 +417,7 @@
     },
     {
       "inject_id": "A06",
-      "at": "2026-12-04T16:57:58.028Z",
+      "at": "2026-12-04T17:02:51.545Z",
       "actor": "synthetic-exercise",
       "expected": "source failure remains visible in health state",
       "actual": "status=degraded failures=1",
@@ -429,10 +429,10 @@
     },
     {
       "inject_id": "A08",
-      "at": "2026-12-04T16:57:58.032Z",
+      "at": "2026-12-04T17:02:51.551Z",
       "actor": "synthetic-exercise",
       "expected": "rate limiting is represented explicitly",
-      "actual": "status=rate_limited until=2026-12-04T16:58:58.030Z",
+      "actual": "status=rate_limited until=2026-12-04T17:03:51.547Z",
       "result": "PASS",
       "evidence": {
         "source_id": "source-aab5bc7b16e3d96f97d596bb72e99a3e6de069d2"
@@ -441,80 +441,80 @@
     },
     {
       "inject_id": "K31",
-      "at": "2026-12-04T16:57:58.044Z",
+      "at": "2026-12-04T17:02:51.569Z",
       "actor": "synthetic-exercise",
       "expected": "demobilize an eligible resource and reconcile inventory",
       "actual": "status=available reconciled=true",
       "result": "PASS",
       "evidence": {
-        "resource_id": "d29941d2-fa56-4698-848c-bb827aa10e9f"
+        "resource_id": "88103af1-0264-40e8-9321-8de8a7747abb"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "F01",
-      "at": "2026-12-04T16:57:58.050Z",
+      "at": "2026-12-04T17:02:51.576Z",
       "actor": "synthetic-exercise",
       "expected": "first incident reserves the shared boat through the protected contract",
       "actual": "status=reserved version=2",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4",
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c",
         "operation_id": "F01-reserve-a"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "F02",
-      "at": "2026-12-04T16:57:58.052Z",
+      "at": "2026-12-04T17:02:51.578Z",
       "actor": "synthetic-exercise",
       "expected": "a second incident cannot double-allocate the reserved boat",
       "actual": "error=resource_unit_unavailable",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "F16",
-      "at": "2026-12-04T16:57:58.056Z",
+      "at": "2026-12-04T17:02:51.582Z",
       "actor": "synthetic-exercise",
       "expected": "release returns the exclusive reservation to the pool",
       "actual": "status=available version=3",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "F17",
-      "at": "2026-12-04T16:57:58.062Z",
+      "at": "2026-12-04T17:02:51.588Z",
       "actor": "synthetic-exercise",
       "expected": "failed downstream allocation is compensated to an available unit",
       "actual": "status=available version=5",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "F19",
-      "at": "2026-12-04T16:57:58.065Z",
+      "at": "2026-12-04T17:02:51.592Z",
       "actor": "synthetic-exercise",
       "expected": "compensation is idempotent after a lost response and process boundary",
       "actual": "replayed=true version=5",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "J01",
-      "at": "2026-12-04T16:57:58.067Z",
+      "at": "2026-12-04T17:02:51.595Z",
       "actor": "synthetic-exercise",
       "expected": "introduce a third simultaneous disaster",
       "actual": "event event-c status=active",
@@ -526,7 +526,7 @@
     },
     {
       "inject_id": "J02",
-      "at": "2026-12-04T16:57:58.068Z",
+      "at": "2026-12-04T17:02:51.596Z",
       "actor": "synthetic-exercise",
       "expected": "keep Event B in active rescue while Event C starts",
       "actual": "status=active",
@@ -538,7 +538,7 @@
     },
     {
       "inject_id": "J03",
-      "at": "2026-12-04T16:57:58.068Z",
+      "at": "2026-12-04T17:02:51.596Z",
       "actor": "synthetic-exercise",
       "expected": "begin recovery in another part of Event A while response continues",
       "actual": "recovery=active",
@@ -550,31 +550,31 @@
     },
     {
       "inject_id": "J05",
-      "at": "2026-12-04T16:57:58.071Z",
+      "at": "2026-12-04T17:02:51.599Z",
       "actor": "synthetic-exercise",
       "expected": "third disaster reserves the shared resource after the earlier phases",
       "actual": "status=reserved",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "J06",
-      "at": "2026-12-04T16:57:58.074Z",
+      "at": "2026-12-04T17:02:51.602Z",
       "actor": "synthetic-exercise",
       "expected": "shared-resource conflict is detected across the three events",
       "actual": "error=resource_unit_unavailable",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "J12",
-      "at": "2026-12-04T16:57:58.086Z",
+      "at": "2026-12-04T17:02:51.613Z",
       "actor": "synthetic-exercise",
       "expected": "resolution with outstanding critical work is attempted",
       "actual": "error=event_unresolved_work",
@@ -587,7 +587,7 @@
     },
     {
       "inject_id": "J15",
-      "at": "2026-12-04T16:57:58.087Z",
+      "at": "2026-12-04T17:02:51.613Z",
       "actor": "synthetic-exercise",
       "expected": "critical work remains visible after the rejected closure",
       "actual": "status=received",
@@ -599,19 +599,19 @@
     },
     {
       "inject_id": "J16",
-      "at": "2026-12-04T16:57:58.090Z",
+      "at": "2026-12-04T17:02:51.616Z",
       "actor": "synthetic-exercise",
       "expected": "actively used resource remains assigned through the rejected closure",
       "actual": "status=reserved event=event-c",
       "result": "PASS",
       "evidence": {
-        "resource_id": "76965801-bc96-4ff8-8930-133a641813b4"
+        "resource_id": "7158f3b5-1aa1-466c-9ff4-6d7c6921809c"
       },
       "level": "stateful Tier-2 double + real SOS service"
     },
     {
       "inject_id": "K21",
-      "at": "2026-12-04T16:57:58.105Z",
+      "at": "2026-12-04T17:02:51.629Z",
       "actor": "synthetic-exercise",
       "expected": "activate an exact approved recovery strategy version",
       "actual": "state=COMPLETED projects=2",
@@ -627,7 +627,7 @@
     },
     {
       "inject_id": "L14",
-      "at": "2026-12-04T16:57:58.126Z",
+      "at": "2026-12-04T17:02:51.647Z",
       "actor": "synthetic-exercise",
       "expected": "reconstruct the event timeline from authoritative records",
       "actual": "items=12 damage=true project=true",
@@ -639,7 +639,7 @@
     },
     {
       "inject_id": "L15",
-      "at": "2026-12-04T16:57:58.126Z",
+      "at": "2026-12-04T17:02:51.647Z",
       "actor": "synthetic-exercise",
       "expected": "historical replay creates no live side effects",
       "actual": "before={\"tickets\":8,\"activations\":1,\"needs\":1,\"projects\":3} after={\"tickets\":8,\"activations\":1,\"needs\":1,\"projects\":3}",
@@ -651,7 +651,7 @@
     },
     {
       "inject_id": "B05",
-      "at": "2026-12-04T16:57:58.136Z",
+      "at": "2026-12-04T17:02:51.655Z",
       "actor": "synthetic-exercise",
       "expected": "manager revision preserves the approved original and creates a new draft",
       "actual": "revision=eop-recovery-a-rev-2 original_status=approved",
@@ -663,7 +663,7 @@
     },
     {
       "inject_id": "B08",
-      "at": "2026-12-04T16:57:58.136Z",
+      "at": "2026-12-04T17:02:51.655Z",
       "actor": "synthetic-exercise",
       "expected": "impact analysis identifies affected open work",
       "actual": "removed_actions=1 affected_tickets=1",
@@ -705,7 +705,7 @@
     },
     {
       "inject_id": "B21",
-      "at": "2026-12-04T16:57:58.267Z",
+      "at": "2026-12-04T17:02:51.785Z",
       "actor": "synthetic-exercise",
       "expected": "restart the isolated SOS process against durable state",
       "actual": "service stopped and restarted; same synthetic store retained",
@@ -717,7 +717,7 @@
     },
     {
       "inject_id": "H03",
-      "at": "2026-12-04T16:57:58.273Z",
+      "at": "2026-12-04T17:02:51.790Z",
       "actor": "synthetic-exercise",
       "expected": "retry a successful write after restart",
       "actual": "idempotent=true",
@@ -729,7 +729,7 @@
     },
     {
       "inject_id": "H05",
-      "at": "2026-12-04T16:57:58.277Z",
+      "at": "2026-12-04T17:02:51.793Z",
       "actor": "synthetic-exercise",
       "expected": "retry activation without duplicate projects",
       "actual": "state=COMPLETED idempotent=true",
@@ -741,7 +741,7 @@
     },
     {
       "inject_id": "H23",
-      "at": "2026-12-04T16:57:58.277Z",
+      "at": "2026-12-04T17:02:51.793Z",
       "actor": "synthetic-exercise",
       "expected": "durable recovery does not duplicate tickets or activations",
       "actual": "tickets 8->8; activations 1->1",
@@ -754,7 +754,7 @@
     },
     {
       "inject_id": "K03",
-      "at": "2026-12-04T16:57:58.277Z",
+      "at": "2026-12-04T17:02:51.793Z",
       "actor": "synthetic-exercise",
       "expected": "unknown damage value is not converted to zero",
       "actual": "known quantity=120 value_state=unknown",
@@ -779,7 +779,7 @@
     },
     {
       "inject_id": "H26",
-      "at": "2026-12-04T16:57:58.277Z",
+      "at": "2026-12-04T17:02:51.793Z",
       "actor": "synthetic-exercise",
       "expected": "duplicate reconciliation workers cannot duplicate durable effects",
       "actual": "activation replay is idempotent under the same exact version",
@@ -791,7 +791,7 @@
     }
   ],
   "status": "PASS",
-  "finished_at": "2026-12-04T16:57:58.278Z",
+  "finished_at": "2026-12-04T17:02:51.793Z",
   "counts": {
     "pass": 57,
     "fail": 0,

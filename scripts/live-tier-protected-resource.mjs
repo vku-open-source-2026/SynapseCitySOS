@@ -304,6 +304,16 @@ try {
   const actions = (sosHistory.body.items || []).map((item) => item.envelope?.action);
   assert(actions.includes("resource.create") && actions.includes("resource.reserve") && actions.includes("resource.release"), `missing SOS audit actions: ${JSON.stringify(actions)}`);
 
+  const chain = await jsonRequest(`http://127.0.0.1:${ports.base}/v1/base/collections/synapsedx_capability_records/protected-audit/verify`, {
+    headers: {
+      "x-synapseone-kind": "apikey",
+      "x-synapseone-account": "acct-live",
+      "x-synapseone-org": "org-live",
+    },
+  });
+  assert(chain.status === 200, `chain verification failed: ${chain.status}`);
+  assert(chain.body.verification?.valid === true, `chain invalid: ${JSON.stringify(chain.body)}`);
+
   writeFileSync(`${LOG_DIR}/result.json`, JSON.stringify({
     ok: true,
     base: ports.base,
@@ -311,6 +321,8 @@ try {
     sos: ports.sos,
     protected_history: history.body.items.length,
     sos_history_actions: actions,
+    audit_chain_entries: chain.body.verification.entries,
+    audit_chain_valid: chain.body.verification.valid,
   }, null, 2));
   console.log(JSON.stringify({ ok: true, sos_history_actions: actions }));
 } catch (error) {

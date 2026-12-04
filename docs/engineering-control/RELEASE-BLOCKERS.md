@@ -4,10 +4,10 @@
    isolated harness `scripts/live-tier-protected-resource.mjs` runs the real
    SynapseOne Base, real SynapseDX capabilities service and real SynapseCitySOS
    service against an isolated PostgreSQL database, with only the Tier-1 IAM
-   front door stubbed. It verifies reserve → protected audit → HTTP replay →
-   conflicting fingerprint → release and reads the authoritative history from
-   Base. Production was not mutated. Remaining domains still need the same live
-   migration.
+   front door stubbed. It verifies protected create → reserve → release →
+   identical replay → conflicting fingerprint → authoritative history and the
+   SHA-256 audit chain. Production was not mutated. Remaining domains still need
+   the same live migration.
 2. **Atomic mutation + protected audit** — VERIFIED FOR THE PROTECTED PATH.
    Base commits a validated protected-audit row and a durable operation outcome
    in the same transaction, seals each row into a per-collection SHA-256 chain,
