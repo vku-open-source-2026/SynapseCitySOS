@@ -166,8 +166,8 @@ fn actor_from(session: Option<&Claims>) -> Actor {
     }
 }
 
-fn options(state: &AppState, _headers: &HeaderMap, _session: Option<&Claims>) -> RequestOptions {
-    tier2::data_request_options(&state.config)
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.ticket.write")
 }
 
 fn expected_version(headers: &HeaderMap, body: &Map<String, Value>) -> ApiResult<i64> {

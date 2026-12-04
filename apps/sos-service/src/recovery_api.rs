@@ -41,6 +41,10 @@ struct Project {
     client_request_id: Option<String>,
 }
 
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> synapsedx::RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.recovery.write")
+}
+
 fn text(body: &Map<String, Value>, key: &str, max: usize) -> Result<Option<String>, ApiError> {
     let Some(value) = body.get(key) else { return Ok(None) };
     if value.is_null() { return Ok(None); }
@@ -108,7 +112,7 @@ async fn create(state: &AppState, headers: &HeaderMap, body: &Map<String, Value>
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     if !auth::has_permission(claims, "emergency:write") { return Err(ApiError::forbidden("recovery_write_required", "Creating a recovery project requires emergency:write.")); }
     let event_id = required(body, "emergency_event_id", 160)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     tier2::get(&state.tier2, &opts, tier2::EVENTS, &event_id).await.map_err(|e| if e.status == StatusCode::NOT_FOUND { ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}.")) } else { e })?;
     let key = text(body, "client_request_id", 200)?.filter(|v| !v.is_empty());
     let id = key.as_deref().map(|k| deterministic_id(org, &event_id, k)).unwrap_or_else(|| format!("recovery-{}", uuid::Uuid::new_v4()));
@@ -144,7 +148,7 @@ async fn create(state: &AppState, headers: &HeaderMap, body: &Map<String, Value>
 }
 
 async fn list_projects(state: &AppState, headers: &HeaderMap, query: &HashMap<String,String>, org: &str) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::RECOVERY_PROJECTS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -236,7 +240,7 @@ async fn status_change(state: &AppState, headers: &HeaderMap, body: &Map<String,
     if action == "approve" && !auth::has_permission(claims, "emergency:eop") { return Err(ApiError::forbidden("recovery_approval_required", "Approving a recovery project requires emergency:eop.")); }
     if action != "approve" && !auth::has_permission(claims, "emergency:dispatch") { return Err(ApiError::forbidden("recovery_dispatch_required", "This recovery transition requires emergency:dispatch.")); }
     let v = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let row = get_raw(state, &opts, id).await?;
     let mut project = parse(&row)?;
     ensure_org(&project, org)?;
@@ -270,7 +274,7 @@ async fn create_ticket(state: &AppState, headers: &HeaderMap, body: &Map<String,
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     if !auth::has_permission(claims, "emergency:write") { return Err(ApiError::forbidden("recovery_write_required", "Creating recovery work requires emergency:write.")); }
     let v = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let row = get_raw(state, &opts, id).await?;
     let project = parse(&row)?;
     ensure_org(&project, org)?;
@@ -491,7 +495,7 @@ async fn duplicate_assistance_risk(
 
 async fn create_need(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -501,7 +505,7 @@ async fn create_need(
         return Err(ApiError::forbidden("needs_write_required", "Creating a needs assessment requires emergency:write."));
     }
     let event_id = required(body, "emergency_event_id", 160)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let event = tier2::get(&state.tier2, &opts, tier2::EVENTS, &event_id).await.map_err(|e| {
         if e.status == StatusCode::NOT_FOUND {
             ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
@@ -586,11 +590,11 @@ async fn create_need(
 
 async fn list_needs(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     org: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::NEEDS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -629,11 +633,11 @@ async fn list_needs(
 
 async fn get_need(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let need = parse_need(&get_raw_need(state, &opts, id).await?)?;
     ensure_need_org(&need, org)?;
     Ok(web::json_response(json!(need)))
@@ -652,7 +656,7 @@ async fn verify_need(
         return Err(ApiError::forbidden("needs_verification_required", "Verifying a needs assessment requires emergency:eop."));
     }
     let expected = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let row = get_raw_need(state, &opts, id).await?;
     let mut need = parse_need(&row)?;
     ensure_need_org(&need, org)?;
@@ -887,7 +891,7 @@ async fn activate_strategy(
         Some(value) => value,
         None => version(headers, body)?,
     };
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let plan = tier2::get(&state.tier2, &opts, tier2::EOP, plan_id).await.map_err(|e| {
         if e.status == StatusCode::NOT_FOUND {
             ApiError::not_found("recovery_strategy_not_found", format!("No recovery strategy {plan_id}."))
@@ -1286,11 +1290,11 @@ pub async fn reconcile_pending_activations(state: &AppState) -> ApiResult<usize>
 
 async fn recovery_activation_get(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let Some((row, _)) = get_raw_activation(state, &opts, id).await? else {
         return Err(ApiError::not_found("recovery_activation_not_found", "Recovery activation was not found."));
     };
@@ -1309,7 +1313,7 @@ async fn recovery_activation_reconcile(
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let Some((row, _)) = get_raw_activation(state, &opts, id).await? else {
         return Err(ApiError::not_found("recovery_activation_not_found", "Recovery activation was not found."));
     };
@@ -1334,7 +1338,7 @@ pub async fn handle(state: &AppState, headers: &HeaderMap, query: &HashMap<Strin
         ("POST", ["v1","emergency","recovery","activations",id,"reconcile"]) => recovery_activation_reconcile(state, headers, body, session, org, id).await,
         ("GET", ["v1","emergency","recovery","projects"]) => list_projects(state, headers, query, org).await,
         ("POST", ["v1","emergency","recovery","projects"]) => create(state, headers, body, session, org).await,
-        ("GET", ["v1","emergency","recovery","projects",id]) => { let opts = tier2::data_request_options(&state.config); let p = parse(&get_raw(state,&opts,id).await?)?; ensure_org(&p,org)?; Ok(web::json_response(json!(p))) },
+        ("GET", ["v1","emergency","recovery","projects",id]) => { let opts = options(state, headers, session); let p = parse(&get_raw(state,&opts,id).await?)?; ensure_org(&p,org)?; Ok(web::json_response(json!(p))) },
         ("POST", ["v1","emergency","recovery","projects",id,action]) if ["approve","activate","block","resume","complete","cancel"].contains(action) => status_change(state,headers,body,session,org,id,action).await,
         ("POST", ["v1","emergency","recovery","projects",id,"tickets"]) => create_ticket(state,headers,body,session,org,id).await,
         _ => Ok(web::status_json(StatusCode::NOT_FOUND, json!({"error":"not_found"}))),

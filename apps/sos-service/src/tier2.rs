@@ -611,6 +611,17 @@ pub fn protected_mutation(
     })
 }
 
+fn map_protected_error(error: synapsedx::Error) -> ApiError {
+    if error.status() == Some(409) {
+        ApiError::conflict(
+            "record_version_conflict",
+            "The protected record was modified by another request or operation.",
+        )
+    } else {
+        ApiError::from(error)
+    }
+}
+
 /// Create a product record through the protected create-only path. The
 /// caller supplies a deterministic id and the operation envelope; Tier-1
 /// commits the document and its audit row together.
@@ -663,7 +674,7 @@ pub async fn protected_create(
     let response = client
         .put(&path, Some(body), &protected_opts)
         .await
-        .map_err(ApiError::from)?;
+        .map_err(map_protected_error)?;
     let mut output = data;
     output.insert(
         "record_version".into(),
@@ -746,7 +757,7 @@ pub async fn protected_update(
     let response = client
         .put(&path, Some(body), &protected_opts)
         .await
-        .map_err(ApiError::from)?;
+        .map_err(map_protected_error)?;
     let mut output = data;
     output.insert(
         "record_version".into(),

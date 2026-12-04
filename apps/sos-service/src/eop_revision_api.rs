@@ -20,6 +20,10 @@ use crate::state::AppState;
 use crate::tier2;
 use crate::web;
 
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> synapsedx::RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.strategy.write")
+}
+
 fn text(body: &Map<String, Value>, key: &str, max: usize) -> Result<Option<String>, ApiError> {
     let Some(value) = body.get(key) else { return Ok(None) };
     if value.is_null() { return Ok(None); }
@@ -153,7 +157,7 @@ pub async fn revise(
         .ok_or_else(|| ApiError::new(StatusCode::PRECONDITION_REQUIRED, "revision_version_required", "Send If-Match or expected_version."))?;
     let reason = text(body, "reason", 2_000)?.filter(|value| !value.is_empty())
         .ok_or_else(|| ApiError::bad_request("revision_reason_required", "A revision requires a documented reason."))?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let current = tier2::get(&state.tier2, &opts, tier2::EOP, id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("eop_plan_not_found", format!("No EOP plan {id}."))

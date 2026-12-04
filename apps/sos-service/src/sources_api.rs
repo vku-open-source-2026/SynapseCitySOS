@@ -84,6 +84,10 @@ struct Observation {
     history: Vec<Value>,
 }
 
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> synapsedx::RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.source.write")
+}
+
 fn text(body: &Map<String, Value>, key: &str, max: usize) -> Result<Option<String>, ApiError> {
     let Some(value) = body.get(key) else { return Ok(None) };
     if value.is_null() { return Ok(None); }
@@ -187,7 +191,7 @@ async fn get_source(state: &AppState, opts: &synapsedx::RequestOptions, id: &str
 
 async fn create_source(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -203,7 +207,7 @@ async fn create_source(
     let key = text(body, "client_request_id", 200)?.filter(|value| !value.is_empty());
     let id = key.as_deref().map(|key| deterministic_id("source", org, key))
         .unwrap_or_else(|| format!("source-{}", uuid::Uuid::new_v4()));
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     if key.is_some() {
         if let Ok((existing, _)) = get_source(state, &opts, &id).await {
             if existing.organization_id != org {
@@ -250,11 +254,11 @@ async fn create_source(
 
 async fn list_sources(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     org: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::INFORMATION_SOURCES, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -273,11 +277,11 @@ async fn list_sources(
 
 async fn get_source_route(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let (source, _) = get_source(state, &opts, id).await?;
     if source.organization_id != org {
         return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));
@@ -324,11 +328,11 @@ fn health(source: &Source, now: chrono::DateTime<chrono::Utc>) -> Value {
 
 async fn source_health(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let (source, _) = get_source(state, &opts, id).await?;
     if source.organization_id != org {
         return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));
@@ -354,7 +358,7 @@ async fn report_health(
     }
     let expected = body.get("expected_version").and_then(Value::as_i64)
         .or(tier2::requested_version(headers, Some(body))?);
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (mut source, _) = get_source(state, &opts, id).await?;
     if source.organization_id != org {
         return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));
@@ -395,7 +399,7 @@ async fn report_health(
 
 async fn ingest_observation(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -405,7 +409,7 @@ async fn ingest_observation(
     if !auth::has_permission(claims, "emergency:write") {
         return Err(ApiError::forbidden("sources_write_required", "Ingesting an observation requires emergency:write."));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (source, _) = get_source(state, &opts, source_id).await?;
     if source.organization_id != org {
         return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));
@@ -499,11 +503,11 @@ async fn ingest_observation(
 
 async fn list_observations(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     org: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -529,11 +533,11 @@ async fn list_observations(
 
 async fn get_observation_route(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let row = tier2::get(&state.tier2, &opts, tier2::OBSERVATIONS, id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("observation_not_found", "Observation was not found.")
@@ -617,7 +621,7 @@ async fn crawl(
             "Crawling a source requires emergency:write or emergency:eop.",
         ));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (source, source_version) = get_source(state, &opts, id).await?;
     if source.organization_id != org {
         return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));

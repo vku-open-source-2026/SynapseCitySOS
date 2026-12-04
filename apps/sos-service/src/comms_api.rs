@@ -111,6 +111,10 @@ struct Period {
     history: Vec<Value>,
 }
 
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> synapsedx::RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.communication.write")
+}
+
 fn text(body: &Map<String, Value>, key: &str, max: usize) -> Result<Option<String>, ApiError> {
     let Some(value) = body.get(key) else { return Ok(None) };
     if value.is_null() { return Ok(None); }
@@ -294,7 +298,7 @@ fn member_from(input: &Value) -> Result<Member, ApiError> {
 
 async fn create_group(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -304,7 +308,7 @@ async fn create_group(
         return Err(ApiError::forbidden("communications_write_required", "Creating a group requires emergency:write."));
     }
     let event_id = required(body, "emergency_event_id", 160)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     tier2::get(&state.tier2, &opts, tier2::EVENTS, &event_id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
@@ -371,7 +375,7 @@ async fn create_group(
 
 async fn list_groups(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     session: Option<&Claims>,
     org: &str,
@@ -380,7 +384,7 @@ async fn list_groups(
     if !auth::has_permission(claims, "emergency:read") {
         return Err(ApiError::forbidden("communications_read_required", "Reading groups requires emergency:read."));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::COMMUNICATION_GROUPS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -408,13 +412,13 @@ async fn list_groups(
 
 async fn get_group_route(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     session: Option<&Claims>,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (group, _) = get_group(state, &opts, id).await?;
     ensure_group_org(&group, org)?;
     require_group_read(&group, claims)?;
@@ -432,7 +436,7 @@ async fn mutate_member(
 ) -> ApiResult<Response> {
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let expected = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (mut group, _current_version) = get_group(state, &opts, id).await?;
     ensure_group_org(&group, org)?;
     if !manages_communication(claims) && group.created_by != claims.username {
@@ -462,7 +466,7 @@ async fn mutate_member(
 
 async fn post_message(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -472,7 +476,7 @@ async fn post_message(
     if !auth::has_permission(claims, "emergency:write") {
         return Err(ApiError::forbidden("communications_write_required", "Posting an operational message requires emergency:write."));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (group, _) = get_group(state, &opts, group_id).await?;
     ensure_group_org(&group, org)?;
     require_group_read(&group, claims)?;
@@ -538,14 +542,14 @@ async fn post_message(
 
 async fn list_messages(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     session: Option<&Claims>,
     org: &str,
     group_id: &str,
 ) -> ApiResult<Response> {
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (group, _) = get_group(state, &opts, group_id).await?;
     ensure_group_org(&group, org)?;
     require_group_read(&group, claims)?;
@@ -576,7 +580,7 @@ async fn acknowledge_message(
 ) -> ApiResult<Response> {
     let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let expected = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (group, _) = get_group(state, &opts, group_id).await?;
     ensure_group_org(&group, org)?;
     require_group_read(&group, claims)?;
@@ -619,7 +623,7 @@ async fn message_to_ticket(
         return Err(ApiError::forbidden("communications_write_required", "Creating work from a message requires emergency:write."));
     }
     let expected = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (group, _) = get_group(state, &opts, group_id).await?;
     ensure_group_org(&group, org)?;
     require_group_read(&group, claims)?;
@@ -687,7 +691,7 @@ async fn message_to_ticket(
 
 async fn create_period(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -697,7 +701,7 @@ async fn create_period(
         return Err(ApiError::forbidden("periods_write_required", "Creating an operational period requires emergency:write."));
     }
     let event_id = required(body, "emergency_event_id", 160)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     tier2::get(&state.tier2, &opts, tier2::EVENTS, &event_id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
@@ -781,11 +785,11 @@ async fn get_period(state: &AppState, opts: &synapsedx::RequestOptions, id: &str
 
 async fn list_periods(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     org: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::OPERATIONAL_PERIODS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -809,11 +813,11 @@ async fn list_periods(
 
 async fn get_period_route(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     org: &str,
     id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let (period, _) = get_period(state, &opts, id).await?;
     if period.organization_id != org {
         return Err(ApiError::not_found("operational_period_not_found", "Operational period was not found."));
@@ -834,7 +838,7 @@ async fn handover_period(
         return Err(ApiError::forbidden("periods_handover_required", "Closing an operational period requires emergency:dispatch."));
     }
     let expected = version(headers, body)?;
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (mut period, _) = get_period(state, &opts, id).await?;
     if period.organization_id != org {
         return Err(ApiError::not_found("operational_period_not_found", "Operational period was not found."));

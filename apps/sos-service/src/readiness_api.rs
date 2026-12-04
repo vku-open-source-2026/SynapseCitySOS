@@ -17,8 +17,8 @@ use crate::state::AppState;
 use crate::tier2;
 use crate::web;
 
-fn options(state: &AppState, _headers: &HeaderMap) -> RequestOptions {
-    tier2::data_request_options(&state.config)
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.readiness.write")
 }
 
 fn actor(session: Option<&Claims>) -> Actor<'_> {
@@ -137,7 +137,7 @@ async fn create(
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .ok_or_else(|| ApiError::bad_request("emergency_event_id_required", "emergency_event_id is required."))?;
-    let opts = options(state, headers);
+    let opts = options(state, headers, session);
     tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id)
         .await
         .map_err(|error| {
@@ -188,7 +188,7 @@ async fn list(
     query: &HashMap<String, String>,
     organization_id: &str,
 ) -> ApiResult<Response> {
-    let opts = options(state, headers);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::READINESS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -211,7 +211,7 @@ async fn list(
 }
 
 async fn summary(state: &AppState, headers: &HeaderMap, organization_id: &str) -> ApiResult<Response> {
-    let opts = options(state, headers);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::READINESS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -237,7 +237,7 @@ async fn update(
         return Err(ApiError::forbidden("readiness_write_required", "Updating readiness requires emergency:write."));
     }
     let version = expected_version(headers, body)?;
-    let opts = options(state, headers);
+    let opts = options(state, headers, session);
     let current = parse(&get_raw(state, &opts, id).await?)?;
     ensure_org(&current, organization_id)?;
     let updated = readiness::update_item(&current, body, &actor(session), &crate::now_iso()).map_err(ApiError::from)?;
@@ -261,7 +261,7 @@ async fn verify(
     id: &str,
 ) -> ApiResult<Response> {
     let version = expected_version(headers, &Map::new())?;
-    let opts = options(state, headers);
+    let opts = options(state, headers, session);
     let current = parse(&get_raw(state, &opts, id).await?)?;
     ensure_org(&current, organization_id)?;
     let updated = readiness::verify_item(&current, &actor(session), &crate::now_iso()).map_err(ApiError::from)?;
@@ -286,7 +286,7 @@ async fn waive(
     id: &str,
 ) -> ApiResult<Response> {
     let version = expected_version(headers, body)?;
-    let opts = options(state, headers);
+    let opts = options(state, headers, session);
     let current = parse(&get_raw(state, &opts, id).await?)?;
     ensure_org(&current, organization_id)?;
     let updated = readiness::waive_item(&current, body, &actor(session), &crate::now_iso()).map_err(ApiError::from)?;
@@ -318,7 +318,7 @@ async fn corrective_ticket(
         ));
     }
     let version = expected_version(headers, body)?;
-    let opts = options(state, headers);
+    let opts = options(state, headers, session);
     let current = parse(&get_raw(state, &opts, id).await?)?;
     ensure_org(&current, organization_id)?;
     if matches!(current.status.as_str(), "verified" | "waived") {
@@ -460,7 +460,7 @@ pub async fn handle(
         ("POST", ["v1", "emergency", "preparedness", "readiness"]) => create(state, headers, body, session, org).await,
         ("GET", ["v1", "emergency", "preparedness", "readiness", "summary"]) => summary(state, headers, org).await,
         ("GET", ["v1", "emergency", "preparedness", "readiness", id]) => {
-            let opts = options(state, headers);
+            let opts = options(state, headers, session);
             let item = parse(&get_raw(state, &opts, id).await?)?;
             ensure_org(&item, org)?;
             Ok(web::json_response(json!(item)))

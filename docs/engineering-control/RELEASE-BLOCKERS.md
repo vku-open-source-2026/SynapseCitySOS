@@ -14,8 +14,9 @@
    exposes trusted HTTP/SDK methods, and returns the committed outcome for
    identical retries. Real PostgreSQL tests cover concurrent create/update,
    conflicting fingerprints, restart replay, audit rollback and chain
-   verification. SOS generic domain writes and the resource lifecycle use the
-   protected path; remaining dedicated-module migrations continue.
+   verification. SOS generic routes, tickets, damage, readiness, alerts,
+   communications, corrective actions, scenarios, sources, recovery and the
+   resource lifecycle use the protected path.
 3. **Dynamic resource registration** — PARTIAL. Tier-2 resources are a reviewed
    static allowlist; the bridge is generic in behavior, not self-service.
 4. **Browser E2E** — PARTIAL. Public navigation, map and the persisted

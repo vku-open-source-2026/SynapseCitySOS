@@ -120,8 +120,8 @@ fn owned_actor(session: Option<&Claims>) -> OwnedActor {
     }
 }
 
-fn options(state: &AppState, _headers: &HeaderMap, _session: Option<&Claims>) -> RequestOptions {
-    tier2::data_request_options(&state.config)
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.damage.write")
 }
 
 fn expected_version(headers: &HeaderMap, body: &Map<String, Value>) -> ApiResult<i64> {

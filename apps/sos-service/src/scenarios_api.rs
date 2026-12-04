@@ -54,6 +54,10 @@ struct Scenario {
     history: Vec<Value>,
 }
 
+fn options(state: &AppState, headers: &HeaderMap, session: Option<&Claims>) -> synapsedx::RequestOptions {
+    tier2::protected_request_options(&state.config, headers, session, "sos.scenario.write")
+}
+
 fn text(body: &Map<String, Value>, key: &str, max: usize) -> Result<Option<String>, ApiError> {
     let Some(value) = body.get(key) else { return Ok(None) };
     if value.is_null() { return Ok(None); }
@@ -119,7 +123,7 @@ async fn get(state: &AppState, opts: &synapsedx::RequestOptions, id: &str) -> Ap
 
 async fn create(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     body: &Map<String, Value>,
     session: Option<&Claims>,
     org: &str,
@@ -129,7 +133,7 @@ async fn create(
     if !auth::has_permission(claims, "emergency:write") {
         return Err(ApiError::forbidden("scenarios_write_required", "Creating an impact scenario requires emergency:write."));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
@@ -194,12 +198,12 @@ async fn create(
 
 async fn list_scenarios(
     state: &AppState,
-    _headers: &HeaderMap,
+    headers: &HeaderMap,
     query: &HashMap<String, String>,
     org: &str,
     event_id: &str,
 ) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, None);
     let rows = tier2::list_all(&state.tier2, &opts, tier2::IMPACT_SCENARIOS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
@@ -216,8 +220,8 @@ async fn list_scenarios(
     Ok(web::json_response(json!({"items":page,"total":total,"limit":limit,"offset":offset,"truncated":rows.truncated})))
 }
 
-async fn get_route(state: &AppState, _headers: &HeaderMap, org: &str, id: &str) -> ApiResult<Response> {
-    let opts = tier2::data_request_options(&state.config);
+async fn get_route(state: &AppState, headers: &HeaderMap, org: &str, id: &str) -> ApiResult<Response> {
+    let opts = options(state, headers, None);
     let (_, scenario) = get(state, &opts, id).await?;
     if scenario.organization_id != org {
         return Err(ApiError::not_found("impact_scenario_not_found", "Impact scenario was not found."));
@@ -244,7 +248,7 @@ async fn review(
     if !["approve", "reject", "supersede"].contains(&decision.as_str()) {
         return Err(ApiError::bad_request("scenarios_decision_invalid", "decision must be approve, reject or supersede."));
     }
-    let opts = tier2::data_request_options(&state.config);
+    let opts = options(state, headers, session);
     let (_, mut scenario) = get(state, &opts, id).await?;
     if scenario.organization_id != org {
         return Err(ApiError::not_found("impact_scenario_not_found", "Impact scenario was not found."));
