@@ -11,6 +11,7 @@ mod alerts_api;
 mod auth;
 mod comms_api;
 mod config;
+mod corrective_api;
 mod damage_api;
 mod demobilization_api;
 mod domain;

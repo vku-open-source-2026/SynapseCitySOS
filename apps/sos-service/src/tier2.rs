@@ -194,7 +194,15 @@ pub const OBSERVATIONS: DatasetSpec = DatasetSpec {
     public: false,
 };
 
-pub const DATASETS: [DatasetSpec; 24] = [
+pub const CORRECTIVE_ACTIONS: DatasetSpec = DatasetSpec {
+    id: "sos-corrective-actions",
+    name: "SynapseCitySOS corrective actions",
+    entity_type: "CorrectiveAction",
+    description: "Accepted lessons, owners, deadlines and verification evidence",
+    public: false,
+};
+
+pub const DATASETS: [DatasetSpec; 25] = [
     EVENTS,
     EOP,
     DISPATCH,
@@ -219,6 +227,7 @@ pub const DATASETS: [DatasetSpec; 24] = [
     INCIDENT_CLUSTERS,
     INFORMATION_SOURCES,
     OBSERVATIONS,
+    CORRECTIVE_ACTIONS,
 ];
 
 /// Product-boundary invariant: SOS may only ever touch `sos-*` datasets. A
