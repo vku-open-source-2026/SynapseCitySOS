@@ -211,7 +211,15 @@ pub const IMPACT_SCENARIOS: DatasetSpec = DatasetSpec {
     public: false,
 };
 
-pub const DATASETS: [DatasetSpec; 26] = [
+pub const RESOURCE_RECONCILIATIONS: DatasetSpec = DatasetSpec {
+    id: "sos-resource-reconciliations",
+    name: "SynapseCitySOS resource reconciliation obligations",
+    entity_type: "ResourceReconciliation",
+    description: "Durable repair obligations for failed resource compensation or stale allocation cleanup",
+    public: false,
+};
+
+pub const DATASETS: [DatasetSpec; 27] = [
     EVENTS,
     EOP,
     DISPATCH,
@@ -238,6 +246,7 @@ pub const DATASETS: [DatasetSpec; 26] = [
     OBSERVATIONS,
     CORRECTIVE_ACTIONS,
     IMPACT_SCENARIOS,
+    RESOURCE_RECONCILIATIONS,
 ];
 
 /// Product-boundary invariant: SOS may only ever touch `sos-*` datasets. A
@@ -280,6 +289,43 @@ pub fn data_request_options(config: &Config) -> RequestOptions {
     {
         opts = opts.token(token);
     }
+    opts
+}
+
+/// Data credentials plus the trusted actor/org context used by the generic
+/// protected mutation path. Modules that do not have a `Ctx` can use this to
+/// keep their writes on the same protected contract.
+pub fn protected_request_options(
+    config: &Config,
+    headers: &HeaderMap,
+    session: Option<&Claims>,
+    action: &str,
+) -> RequestOptions {
+    let mut opts = data_request_options(config);
+    if !config.protected_mutations {
+        return opts;
+    }
+    let Some(session) = session else {
+        return opts;
+    };
+    let Some(organization) = session
+        .organization_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return opts;
+    };
+    for (name, value) in [
+        ("x-sos-protected-actor", session.sub.as_str()),
+        ("x-sos-protected-org", organization),
+        ("x-sos-protected-action", action),
+    ] {
+        if let Ok(value) = axum::http::HeaderValue::from_str(value) {
+            opts = opts.header(axum::http::HeaderName::from_static(name), value);
+        }
+    }
+    let _ = headers;
     opts
 }
 
@@ -423,7 +469,14 @@ pub fn record_value(item: &RecordItem) -> Value {
 
 pub fn stored_payload(input: &Map<String, Value>) -> Map<String, Value> {
     let mut data = input.clone();
-    for key in ["record_version", "if_version", "ifVersion", "if_match"] {
+    for key in [
+        "record_version",
+        "if_version",
+        "ifVersion",
+        "if_match",
+        "expected_version",
+        "expectedVersion",
+    ] {
         data.remove(key);
     }
     data
@@ -812,6 +865,59 @@ pub async fn get(
     Ok(record_data(&item))
 }
 
+fn protected_from_opts(
+    opts: &RequestOptions,
+    default_action: &str,
+    target: &str,
+    expected_version: i64,
+    payload: &Map<String, Value>,
+) -> Option<ProtectedMutation> {
+    let actor = opts
+        .headers
+        .get("x-sos-protected-actor")?
+        .to_str()
+        .ok()?
+        .trim()
+        .to_string();
+    let organization = opts
+        .headers
+        .get("x-sos-protected-org")?
+        .to_str()
+        .ok()?
+        .trim()
+        .to_string();
+    if actor.is_empty() || organization.is_empty() {
+        return None;
+    }
+    let action = opts
+        .headers
+        .get("x-sos-protected-action")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or(default_action)
+        .to_string();
+    let fingerprint = protected_fingerprint(&action, target, expected_version, payload);
+    let operation_id = opts
+        .idempotency_key
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && value.len() <= 200)
+        .map(str::to_string)
+        .unwrap_or_else(|| {
+            format!("{action}:{target}:{expected_version}:{fingerprint}")
+        });
+    Some(ProtectedMutation {
+        operation_id,
+        request_fingerprint: fingerprint,
+        action,
+        reason: None,
+        actor,
+        organization,
+        product: "synapsecitysos".into(),
+    })
+}
+
 pub async fn write(
     client: &Client,
     opts: &RequestOptions,
@@ -829,6 +935,15 @@ pub async fn write(
     data.entry("created_at".to_string())
         .or_insert_with(|| Value::String(timestamp.clone()));
     data.insert("updated_at".into(), Value::String(timestamp));
+    if let Some(envelope) = protected_from_opts(
+        opts,
+        "sos.record.create",
+        &record_id,
+        0,
+        &data,
+    ) {
+        return protected_create(client, opts, spec, &record_id, data, &envelope).await;
+    }
     match client
         .records()
         .create(
@@ -881,6 +996,36 @@ pub async fn update(
             .with_details(json!({ "current_version": current_version })));
         }
     }
+    let expected = if_version.unwrap_or(current_version);
+    if let Some(envelope) = protected_from_opts(
+        opts,
+        "sos.record.update",
+        id,
+        expected,
+        &patch,
+    ) {
+        if expected <= 0 {
+            return Err(ApiError::new(
+                axum::http::StatusCode::PRECONDITION_REQUIRED,
+                "record_version_required",
+                "A protected mutation requires a positive authoritative record version.",
+            ));
+        }
+        let mut protected_record = current.clone();
+        for (key, value) in stored_payload(&patch) {
+            protected_record.insert(key, value);
+        }
+        return protected_update(
+            client,
+            opts,
+            spec,
+            id,
+            protected_record,
+            expected,
+            &envelope,
+        )
+        .await;
+    }
     let mut merged = current;
     for (key, value) in stored_payload(&patch) {
         merged.insert(key, value);
@@ -888,7 +1033,6 @@ pub async fn update(
     merged.insert("id".into(), Value::String(id.to_string()));
     merged.insert("updated_at".into(), Value::String(now_iso()));
     merged.remove("record_version");
-    let expected = if_version.unwrap_or(current_version);
     let mut update_opts = opts.clone();
     if expected > 0 {
         update_opts = update_opts.if_version(expected);

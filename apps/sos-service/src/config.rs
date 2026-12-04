@@ -42,9 +42,16 @@ pub struct Config {
     /// Opt-in append-only business audit delivery through the Tier-2 business
     /// audit intake. Pending obligations remain on the record if delivery fails.
     pub audit_enabled: bool,
+    /// Route ordinary domain writes through the Tier-2 protected mutation
+    /// contract. Enabled by default; tests can disable it to exercise the
+    /// legacy transport doubles.
+    pub protected_mutations: bool,
     /// Bounded automatic reconciliation interval for durable notification and
     /// audit obligations. Zero disables the background task.
     pub reconcile_interval_seconds: u64,
+    /// Bounded background interval for crawling due official sources. Zero
+    /// disables the worker; each cycle is limited to a small source batch.
+    pub source_crawl_interval_seconds: u64,
     pub cors_origin: String,
     pub stream_poll_ms: u64,
     pub max_scan_records: usize,
@@ -75,6 +82,12 @@ fn env_bool(name: &str) -> bool {
         env(name).unwrap_or_default().to_ascii_lowercase().as_str(),
         "true" | "1" | "yes" | "on"
     )
+}
+
+fn env_bool_default(name: &str, fallback: bool) -> bool {
+    env(name)
+        .map(|value| matches!(value.to_ascii_lowercase().as_str(), "true" | "1" | "yes" | "on"))
+        .unwrap_or(fallback)
 }
 
 fn env_u64(name: &str, fallback: u64) -> u64 {
@@ -322,7 +335,10 @@ impl Config {
                 .clamp(30, 300) as i64,
             notifications_enabled: env_bool("SOS_NOTIFICATIONS_ENABLED"),
             audit_enabled: env_bool("SOS_AUDIT_ENABLED"),
+            protected_mutations: env_bool_default("SOS_PROTECTED_MUTATIONS", true),
             reconcile_interval_seconds: env_u64("SOS_RECONCILE_INTERVAL_SECONDS", 60)
+                .clamp(0, 3_600),
+            source_crawl_interval_seconds: env_u64("SOS_SOURCE_CRAWL_INTERVAL_SECONDS", 60)
                 .clamp(0, 3_600),
             cors_origin: env("CORS_ORIGIN").unwrap_or_else(|| "https://sos.synapsecity.sbs".into()),
             stream_poll_ms: env_u64("SOS_STREAM_EVENT_POLL_MS", 30_000).clamp(5_000, 300_000),
@@ -392,7 +408,9 @@ impl Config {
             delegation_max_ttl_seconds: 120,
             notifications_enabled: false,
             audit_enabled: false,
+            protected_mutations: false,
             reconcile_interval_seconds: 0,
+            source_crawl_interval_seconds: 0,
             cors_origin: "http://localhost".into(),
             stream_poll_ms: 1_000,
             max_scan_records: 5_000,

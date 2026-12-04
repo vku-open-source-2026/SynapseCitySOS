@@ -354,7 +354,7 @@ try {
     "sos-ticket-graphs","sos-strategy-activations","sos-recovery-projects","sos-readiness-items",
     "sos-needs-assessments","sos-recovery-activations","sos-communication-groups",
     "sos-operational-messages","sos-operational-periods","sos-alerts","sos-incident-clusters",
-    "sos-information-sources","sos-observations","sos-corrective-actions","sos-impact-scenarios",
+    "sos-information-sources","sos-observations","sos-corrective-actions","sos-impact-scenarios","sos-resource-reconciliations",
   ]) store.ensureDataset({ slug:id, name:id, entityType:"Record", description:"", public:false });
   store.seed("sos-emergency-events", "event-a", {
     id: "event-a", organization_id: "org-exercise", title: "Bão ven biển (synthetic)",

@@ -548,6 +548,227 @@ async fn get_observation_route(
     Ok(web::json_response(json!(observation)))
 }
 
+
+fn validate_source_url(raw: &str, allow_local: bool) -> ApiResult<reqwest::Url> {
+    let url = reqwest::Url::parse(raw).map_err(|_| {
+        ApiError::bad_request("source_endpoint_invalid", "The source endpoint is not a valid URL.")
+    })?;
+    if !matches!(url.scheme(), "http" | "https") {
+        return Err(ApiError::bad_request(
+            "source_endpoint_scheme_invalid",
+            "Only http and https source endpoints are accepted.",
+        ));
+    }
+    if !allow_local {
+        let host = url.host_str().unwrap_or("");
+        let private_name = host.eq_ignore_ascii_case("localhost")
+            || host.ends_with(".localhost")
+            || host.ends_with(".local");
+        let private_ip = host
+            .parse::<std::net::IpAddr>()
+            .map(|ip| match ip {
+                std::net::IpAddr::V4(v4) => v4.is_private() || v4.is_loopback() || v4.is_link_local() || v4.is_unspecified(),
+                std::net::IpAddr::V6(v6) => v6.is_loopback() || v6.is_unspecified(),
+            })
+            .unwrap_or(false);
+        if private_name || private_ip {
+            return Err(ApiError::bad_request(
+                "source_endpoint_private",
+                "A public source endpoint is required.",
+            ));
+        }
+    }
+    Ok(url)
+}
+
+fn crawl_items(payload: &Value) -> Vec<Value> {
+    if let Some(items) = payload.as_array() {
+        return items.clone();
+    }
+    for key in ["observations", "items", "data"] {
+        if let Some(items) = payload.get(key).and_then(Value::as_array) {
+            return items.clone();
+        }
+    }
+    Vec::new()
+}
+
+fn crawl_client_id(source_id: &str, item: &Value) -> String {
+    let canonical = serde_json::to_vec(item).unwrap_or_default();
+    let digest = Sha256::digest(&canonical);
+    format!(
+        "crawl:{source_id}:{}",
+        digest.iter().take(16).map(|byte| format!("{byte:02x}")).collect::<String>()
+    )
+}
+
+async fn crawl(
+    state: &AppState,
+    headers: &HeaderMap,
+    body: &Map<String, Value>,
+    session: Option<&Claims>,
+    org: &str,
+    id: &str,
+) -> ApiResult<Response> {
+    let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    if !auth::has_permission(claims, "emergency:write") && !auth::has_permission(claims, "emergency:eop") {
+        return Err(ApiError::forbidden(
+            "sources_crawl_forbidden",
+            "Crawling a source requires emergency:write or emergency:eop.",
+        ));
+    }
+    let opts = tier2::data_request_options(&state.config);
+    let (source, source_version) = get_source(state, &opts, id).await?;
+    if source.organization_id != org {
+        return Err(ApiError::not_found("information_source_not_found", "Information source was not found."));
+    }
+    if source.status != "active" {
+        return Err(ApiError::conflict(
+            "information_source_inactive",
+            format!("Source {id} is {}.", source.status),
+        ));
+    }
+    if source.rate_limited_until.as_deref().and_then(parse_timestamp)
+        .map(|until| until > chrono::Utc::now().timestamp_millis())
+        .unwrap_or(false)
+    {
+        return Err(ApiError::new(
+            StatusCode::TOO_MANY_REQUESTS,
+            "information_source_rate_limited",
+            "The source is rate limited; respect retry_after.",
+        ));
+    }
+    let url = validate_source_url(&source.endpoint, state.config.allow_local_dependencies)?;
+    let limit = body.get("limit").and_then(Value::as_i64).unwrap_or(100).clamp(1, 100) as usize;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::limited(2))
+        .build()
+        .map_err(|_| ApiError::unavailable("source_crawler_unavailable", "The source crawler could not start."))?;
+    let fetched = match client.get(url).header("accept", "application/json").send().await {
+        Ok(response) if response.status().is_success() => response.json::<Value>().await.ok(),
+        Ok(response) => {
+            let reason = format!("source returned HTTP {}", response.status());
+            report_health(state, headers, &json!({
+                "outcome": "failure", "expected_version": source_version, "error": reason
+            }).as_object().cloned().unwrap_or_default(), Some(claims), org, id).await?;
+            return Err(ApiError::bad_gateway("source_fetch_failed", "The official source did not return success."));
+        }
+        Err(error) => {
+            report_health(state, headers, &json!({
+                "outcome": "failure", "expected_version": source_version, "error": error.to_string()
+            }).as_object().cloned().unwrap_or_default(), Some(claims), org, id).await?;
+            return Err(ApiError::bad_gateway("source_fetch_failed", "The official source could not be reached."));
+        }
+    };
+    let Some(payload) = fetched else {
+        report_health(state, headers, &json!({
+            "outcome": "failure", "expected_version": source_version, "error": "invalid_json"
+        }).as_object().cloned().unwrap_or_default(), Some(claims), org, id).await?;
+        return Err(ApiError::bad_gateway("source_payload_invalid", "The source payload was not valid JSON."));
+    };
+    let items = crawl_items(&payload);
+    if items.is_empty() {
+        report_health(state, headers, &json!({
+            "outcome": "failure", "expected_version": source_version, "error": "no_observations"
+        }).as_object().cloned().unwrap_or_default(), Some(claims), org, id).await?;
+        return Err(ApiError::bad_gateway("source_payload_empty", "The source payload contained no observations."));
+    }
+    let total = items.len().min(limit);
+    let mut ingested = 0usize;
+    let mut duplicates = 0usize;
+    let mut failures = 0usize;
+    for item in items.into_iter().take(total) {
+        let Some(mut object) = item.as_object().cloned() else {
+            failures += 1;
+            continue;
+        };
+        object.entry("client_request_id".to_string()).or_insert_with(|| Value::String(crawl_client_id(&source.id, &item)));
+        object.entry("raw_evidence".to_string()).or_insert_with(|| item.clone());
+        match ingest_observation(state, headers, &object, Some(claims), org, id).await {
+            Ok(response) if response.status().is_success() => {
+                let status = response.status();
+                let body = response.into_body();
+                let bytes = axum::body::to_bytes(body, 256 * 1024).await.unwrap_or_default();
+                let parsed: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+                if status == StatusCode::CREATED {
+                    ingested += 1;
+                } else if parsed.get("duplicate").and_then(Value::as_bool).unwrap_or(false) {
+                    duplicates += 1;
+                } else {
+                    ingested += 1;
+                }
+            }
+            _ => failures += 1,
+        }
+    }
+    let outcome = if failures > 0 && ingested == 0 && duplicates == 0 { "failure" } else { "success" };
+    let _ = report_health(state, headers, &json!({
+        "outcome": outcome,
+        "expected_version": source_version,
+        "error": if failures > 0 { Some(format!("{failures} item(s) failed")) } else { None }
+    }).as_object().cloned().unwrap_or_default(), Some(claims), org, id).await;
+    Ok(web::json_response(json!({
+        "source_id": source.id,
+        "fetched": total,
+        "ingested": ingested,
+        "duplicates": duplicates,
+        "failed": failures,
+        "outcome": outcome,
+        "checked_at": crate::now_iso(),
+    })))
+}
+
+/// Crawl due sources for the bounded background worker. A source is due when
+/// it is active, not rate limited, and its cadence has elapsed.
+pub async fn crawl_due(state: &AppState) -> ApiResult<usize> {
+    let opts = tier2::data_request_options(&state.config);
+    let rows = tier2::list_all(&state.tier2, &opts, tier2::INFORMATION_SOURCES, state.config.max_scan_records).await?;
+    if rows.truncated {
+        return Ok(0);
+    }
+    let now = chrono::Utc::now().timestamp_millis();
+    let mut crawled = 0usize;
+    for row in rows.items.iter().take(5) {
+        let Ok(source) = parse_source(row) else { continue };
+        if source.status != "active" { continue; }
+        if source.rate_limited_until.as_deref().and_then(parse_timestamp).map(|until| until > now).unwrap_or(false) { continue; }
+        let due = source.last_success_at.as_deref().and_then(parse_timestamp)
+            .map(|last| now - last >= source.cadence_seconds.max(60) * 1_000)
+            .unwrap_or(true);
+        if !due { continue; }
+        let Some(organization) = Some(source.organization_id.clone()).filter(|value| !value.is_empty()) else { continue };
+        let claims = Claims {
+            sub: "source-crawler".into(),
+            username: "source-crawler".into(),
+            email: "source-crawler@sos.synapsecity.sbs".into(),
+            full_name: "Source crawler".into(),
+            phone: None,
+            role: "system".into(),
+            status: "active".into(),
+            permissions: vec!["emergency:write".into()],
+            typ: "service".into(),
+            iat: chrono::Utc::now().timestamp(),
+            exp: chrono::Utc::now().timestamp() + 60,
+            jti: uuid::Uuid::new_v4().to_string(),
+            organization_id: Some(organization.clone()),
+            email_verified: true,
+            auth_version: None,
+            auth_source: Some("crawler".into()),
+            tier2_token: None,
+        };
+        let mut headers = HeaderMap::new();
+        if let Ok(value) = axum::http::HeaderValue::from_str("application/json") {
+            headers.insert("content-type", value);
+        }
+        let body = Map::new();
+        if crawl(state, &headers, &body, Some(&claims), &organization, &source.id).await.is_ok() {
+            crawled += 1;
+        }
+    }
+    Ok(crawled)
+}
+
 pub async fn handle(
     state: &AppState,
     headers: &HeaderMap,
@@ -570,6 +791,7 @@ pub async fn handle(
         ("GET", ["v1", "emergency", "sources", id, "health"]) => source_health(state, headers, org, id).await,
         ("POST", ["v1", "emergency", "sources", id, "health"]) => report_health(state, headers, body, session, org, id).await,
         ("POST", ["v1", "emergency", "sources", id, "observations"]) => ingest_observation(state, headers, body, session, org, id).await,
+        ("POST", ["v1", "emergency", "sources", id, "crawl"]) => crawl(state, headers, body, session, org, id).await,
         ("GET", ["v1", "emergency", "observations"]) => list_observations(state, headers, query, org).await,
         ("GET", ["v1", "emergency", "observations", id]) => get_observation_route(state, headers, org, id).await,
         _ => Ok(web::status_json(StatusCode::NOT_FOUND, json!({"error": "not_found"}))),
@@ -628,6 +850,103 @@ mod tests {
         assert_eq!(never["status"], "never_received");
         let stale = Source { last_success_at: Some((now - chrono::Duration::seconds(200)).to_rfc3339()), ..source };
         assert_eq!(health(&stale, now)["status"], "stale");
+    }
+
+    #[tokio::test]
+    async fn crawler_fetches_a_source_payload_and_ingests_normalized_observations() {
+        let server = MockServer::start().await;
+        let source_id = "source-crawl-1";
+        let feed_url = format!("{}/feed.json", server.uri());
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-information-sources"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(dataset(
+                "sos-information-sources",
+                "SynapseCitySOS information sources",
+                "InformationSource",
+                "Official sources, cadence, health and rate-limit state",
+            )))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(format!("/v1/capabilities/datasets/sos-information-sources/records/{source_id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(rec(source_id, 1, json!({
+                "id": source_id,
+                "organization_id": "org-a",
+                "name": "Official feed",
+                "kind": "official",
+                "authority": "national",
+                "endpoint": feed_url,
+                "parser": "json",
+                "cadence_seconds": 60,
+                "status": "active",
+                "consecutive_failures": 0,
+                "history": []
+            }))))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/feed.json"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "observations": [{
+                    "observed_at": "2026-12-04T10:00:00.000Z",
+                    "hazard_type": "flood",
+                    "title": "Ngập đường",
+                    "description": "Nước ngập sâu",
+                    "location": {"lat": 10.0, "lng": 106.0}
+                }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-observations"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(dataset(
+                "sos-observations",
+                "SynapseCitySOS observations",
+                "Observation",
+                "Normalized observations with provenance, dedupe and out-of-order state",
+            )))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-observations/records"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items": [], "total": 0, "limit": 500, "offset": 0, "nextCursor": null
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/capabilities/datasets/sos-observations/records"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(rec("observation-crawl-1", 1, json!({
+                "id": "observation-crawl-1", "organization_id": "org-a",
+                "source_id": source_id, "authoritative": true
+            }))))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path(format!("/v1/capabilities/datasets/sos-information-sources/records/{source_id}")))
+            .respond_with(ResponseTemplate::new(200).set_body_json(rec(source_id, 2, json!({
+                "id": source_id, "organization_id": "org-a", "status": "active",
+                "cadence_seconds": 60, "consecutive_failures": 0,
+                "last_success_at": "2026-12-04T10:01:00.000Z", "history": []
+            }))))
+            .mount(&server)
+            .await;
+        let app = Router::new().fallback(dispatch).with_state(AppState::new(
+            Config::for_test(&server.uri()),
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        ));
+        let (status, body) = call(
+            app,
+            axum::http::Method::POST,
+            &format!("/v1/emergency/sources/{source_id}/crawl"),
+            Some(json!({"limit": 10})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["fetched"], 1);
+        assert_eq!(body["ingested"], 1);
     }
 
     #[tokio::test]

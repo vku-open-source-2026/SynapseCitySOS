@@ -8,13 +8,14 @@
    conflicting fingerprint → release and reads the authoritative history from
    Base. Production was not mutated. Remaining domains still need the same live
    migration.
-2. **Atomic mutation + protected audit** — IMPLEMENTED FOR THE RESOURCE SLICE.
+2. **Atomic mutation + protected audit** — VERIFIED FOR THE PROTECTED PATH.
    Base commits a validated protected-audit row and a durable operation outcome
-   in the same transaction, exposes trusted HTTP/SDK methods, and returns the
-   committed outcome for identical retries. Real PostgreSQL tests cover
-   concurrent create/update, conflicting fingerprints, restart replay and audit
-   rollback. SOS reserve/allocate/assign/release/compensate/demobilize use the
-   protected path. Remaining domains still need migration.
+   in the same transaction, seals each row into a per-collection SHA-256 chain,
+   exposes trusted HTTP/SDK methods, and returns the committed outcome for
+   identical retries. Real PostgreSQL tests cover concurrent create/update,
+   conflicting fingerprints, restart replay, audit rollback and chain
+   verification. SOS generic domain writes and the resource lifecycle use the
+   protected path; remaining dedicated-module migrations continue.
 3. **Dynamic resource registration** — PARTIAL. Tier-2 resources are a reviewed
    static allowlist; the bridge is generic in behavior, not self-service.
 4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
@@ -32,19 +33,22 @@
    idempotent compensation, plus source dedupe/out-of-order, demobilization,
    manager revision impact, restart idempotency and read-only replay. Unexecuted
    groups remain in `master-scenario/coverage.json`.
-8. **Append-only/tamper-evident storage** — NOT_IMPLEMENTED. A storage
-   administrator can still rewrite Tier-1 data.
-9. **Legacy raw-record workflow bundles** — PARTIAL. The resource lifecycle
-   workflow now uses the protected route with a stable operation id and trusted
-   actor header. Remaining dispatch/event/EOP/SITREP/AAR bundles still write
-   Tier-2 records directly and must not be activated for ownership/transfer/
-   closure semantics.
+8. **Append-only/tamper-evident storage** — IMPLEMENTED. Every protected audit
+   row carries a per-collection SHA-256 `previous_hash`/`entry_hash`, and the
+   privileged verify endpoint detects rewritten, reordered or deleted entries.
+   A database superuser can still delete an entire chain; that trust assumption
+   is documented.
+9. **Legacy raw-record workflow bundles** — PARTIAL. Resource lifecycle and the
+   generic workspace update workflow now use the protected route with stable
+   operation ids and trusted actor headers. Direct domain handlers still have
+   some legacy paths; dedicated-module migration continues.
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
-11. **Knowledge-base ingestion** — PARTIAL or NOT_STARTED for the live slice;
-    impact scenarios and AAR corrective actions are now implemented and tested.
+11. **Knowledge-base ingestion** — PARTIAL. Impact scenarios, corrective
+    actions and the official-source crawler are implemented; incremental
+    retrieval/RAG provenance remains tied to the DX knowledge pipeline.
 12. **Demobilization cross-event scan, compensation retries and historical
-    analytics** — PARTIAL; primary demobilization, cross-event contention and
-    idempotent compensation are tested, but durable retry of a failed
-    compensation and analytics remain (see `HARDENING-BACKLOG.md`).
+    analytics** — PARTIAL. Cross-event contention, stale-holder fencing and
+    durable compensation obligations with bounded reconciliation are tested;
+    historical analytics remains open.

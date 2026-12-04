@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use futures::StreamExt;
 use serde_json::{json, Map, Value};
@@ -43,7 +43,28 @@ impl<'a> Ctx<'a> {
     }
 
     pub(crate) fn opts(&self) -> RequestOptions {
-        tier2::data_request_options(self.config())
+        let mut opts = tier2::data_request_options(self.config());
+        if self.config().protected_mutations {
+            if let Some(session) = self.session {
+                if let Some(organization) = session
+                    .organization_id
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                {
+                    for (name, value) in [
+                        ("x-sos-protected-actor", session.sub.as_str()),
+                        ("x-sos-protected-org", organization),
+                        ("x-sos-protected-action", "sos.record.write"),
+                    ] {
+                        if let Ok(value) = HeaderValue::from_str(value) {
+                            opts = opts.header(HeaderName::from_static(name), value);
+                        }
+                    }
+                }
+            }
+        }
+        opts
     }
 
     pub(crate) fn user_opts(&self) -> RequestOptions {
@@ -7914,6 +7935,109 @@ mod route_tests {
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
         assert_eq!(body["error"], "forbidden");
+    }
+
+    #[tokio::test]
+    async fn generic_domain_writes_use_the_protected_contract_when_enabled() {
+        let mut config = Config::for_test("http://127.0.0.1:1");
+        config.protected_mutations = true;
+        let token = admin_token(&config);
+        let server = MockServer::start().await;
+        mount_dataset(
+            &server,
+            "sos-emergency-events",
+            "SynapseCitySOS emergency events",
+            "EmergencyEvent",
+            "Emergency event command records",
+            true,
+        )
+        .await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-emergency-events/records/event-protected/protected",
+            ))
+            .and(body_partial_json(json!({"ifVersion": 0})))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "event-protected",
+                "version": 1,
+                "created": true,
+                "replayed": false,
+                "audit": {
+                    "operation_id": "sos.record.write:event-protected:0:create",
+                    "audit_id": "a-create",
+                    "committed": true,
+                    "replayed": false
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-emergency-events/records/event-protected",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "event-protected",
+                "version": 2,
+                "createdAt": "2026-12-04T00:00:00.000Z",
+                "updatedAt": "2026-12-04T00:00:00.000Z",
+                "data": {
+                    "id": "event-protected", "title": "Flood",
+                    "status": "monitoring", "organization_id": "org-a"
+                }
+            })))
+            .expect(2)
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-emergency-events/records/event-protected/protected",
+            ))
+            .and(body_partial_json(json!({
+                "audit_action": "sos.record.write",
+                "ifVersion": 2
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "event-protected",
+                "version": 3,
+                "created": false,
+                "replayed": false,
+                "audit": {
+                    "operation_id": "sos.record.write:event-protected:2:update",
+                    "audit_id": "a-update",
+                    "committed": true,
+                    "replayed": false
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state.clone()),
+            Method::POST,
+            "/v1/emergency",
+            Some(&token),
+            Some(json!({"id": "event-protected", "title": "Flood", "event_type": "flood"})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+        assert_eq!(body["id"], "event-protected");
+
+        let (status, _, body) = call(
+            app(state),
+            Method::PUT,
+            "/v1/emergency/event-protected",
+            Some(&token),
+            Some(json!({"title": "Flood update", "expected_version": 2})),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["title"], "Flood update");
+        assert_eq!(body["record_version"], 3);
     }
 
     #[tokio::test]

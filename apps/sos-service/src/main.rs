@@ -157,6 +157,35 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                         "recovery activation reconciliation cycle failed; durable state remains"
                     ),
                 }
+                match resources_api::reconcile_obligations(&task_state).await {
+                    Ok(count) if count > 0 => tracing::info!(count, "resolved durable resource compensation obligations"),
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(
+                        error = %error.message,
+                        "resource compensation reconciliation cycle failed; durable obligations remain"
+                    ),
+                }
+            }
+        });
+    }
+    if config.source_crawl_interval_seconds > 0 {
+        let task_state = state.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(
+                task_state.config.source_crawl_interval_seconds,
+            ));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            interval.tick().await;
+            loop {
+                interval.tick().await;
+                match sources_api::crawl_due(&task_state).await {
+                    Ok(count) if count > 0 => tracing::info!(count, "crawled due official information sources"),
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(
+                        error = %error.message,
+                        "official source crawl cycle failed; the next cycle will retry"
+                    ),
+                }
             }
         });
     }

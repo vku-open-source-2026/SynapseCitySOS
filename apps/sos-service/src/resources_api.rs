@@ -100,6 +100,243 @@ fn session_actor(ctx: &Ctx<'_>) -> ApiResult<String> {
         .ok_or_else(|| ApiError::unauthorized("A session is required."))
 }
 
+async fn record_compensation_obligation(
+    ctx: &Ctx<'_>,
+    resource_id: &str,
+    organization: &str,
+    actor: &str,
+    reason: &str,
+    error: &ApiError,
+    expected_reservation: Option<&str>,
+) -> ApiResult<()> {
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    let id = format!("resource-reconcile-{}", uuid::Uuid::new_v4());
+    let now = crate::now_iso();
+    let record = json!({
+        "id": id,
+        "organization_id": organization,
+        "resource_id": resource_id,
+        "status": "pending",
+        "attempts": 0,
+        "reason": reason,
+        "last_error": error.message,
+        "reservation_operation_id": expected_reservation,
+        "requested_by": actor,
+        "created_at": now,
+        "updated_at": now,
+        "history": [{
+            "action": "compensation_failed",
+            "at": now,
+            "by": actor,
+            "error": error.message,
+        }],
+    });
+    let body = record.as_object().cloned().unwrap_or_default();
+    let envelope = tier2::protected_mutation(
+        session,
+        ctx.headers,
+        "resource.compensation_obligation",
+        &id,
+        0,
+        &body,
+    )?;
+    tier2::protected_create(
+        ctx.client(),
+        &ctx.opts(),
+        tier2::RESOURCE_RECONCILIATIONS,
+        &id,
+        body,
+        &envelope,
+    )
+    .await?;
+    Ok(())
+}
+
+
+fn reconciler_claims(organization: &str) -> crate::auth::Claims {
+    crate::auth::Claims {
+        sub: "resource-reconciler".into(),
+        username: "resource-reconciler".into(),
+        email: "resource-reconciler@sos.synapsecity.sbs".into(),
+        full_name: "Resource reconciler".into(),
+        phone: None,
+        role: "system".into(),
+        status: "active".into(),
+        permissions: vec!["emergency:dispatch".into(), "emergency:resources".into()],
+        typ: "service".into(),
+        iat: chrono::Utc::now().timestamp(),
+        exp: chrono::Utc::now().timestamp() + 60,
+        jti: uuid::Uuid::new_v4().to_string(),
+        organization_id: Some(organization.to_string()),
+        email_verified: true,
+        auth_version: None,
+        auth_source: Some("reconciler".into()),
+        tier2_token: None,
+    }
+}
+
+async fn resolve_obligation(
+    state: &crate::state::AppState,
+    opts: &synapsedx::RequestOptions,
+    row: &Map<String, Value>,
+    organization: &str,
+    status: &str,
+    error: Option<&str>,
+) -> ApiResult<()> {
+    let id = row.get("id").and_then(Value::as_str).unwrap_or("");
+    let version = row.get("record_version").and_then(Value::as_i64).unwrap_or(0);
+    if id.is_empty() || version <= 0 {
+        return Err(ApiError::unavailable(
+            "reconciliation_version_missing",
+            "A reconciliation record is missing its authoritative version.",
+        ));
+    }
+    let claims = reconciler_claims(organization);
+    let headers = axum::http::HeaderMap::new();
+    let body = Map::new();
+    let envelope = tier2::protected_mutation(
+        &claims,
+        &headers,
+        "resource.reconciliation.resolve",
+        id,
+        version,
+        &body,
+    )?;
+    let now = crate::now_iso();
+    let mut merged = row.clone();
+    merged.insert("status".into(), json!(status));
+    merged.insert("updated_at".into(), json!(now));
+    merged.insert("last_error".into(), json!(error));
+    let mut history = merged
+        .get("history")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    history.push(json!({
+        "action": if status == "resolved" { "reconciled" } else { "reconciliation_failed" },
+        "at": now,
+        "by": "resource-reconciler",
+        "error": error,
+    }));
+    merged.insert("history".into(), Value::Array(history));
+    tier2::protected_update(
+        &state.tier2,
+        opts,
+        tier2::RESOURCE_RECONCILIATIONS,
+        id,
+        merged,
+        version,
+        &envelope,
+    )
+    .await?;
+    Ok(())
+}
+
+/// Bounded retry of durable resource compensation obligations. It only
+/// releases a unit when the reservation operation still matches the failed
+/// compensation intent; a newer holder is never displaced.
+pub async fn reconcile_obligations(state: &crate::state::AppState) -> ApiResult<usize> {
+    let opts = tier2::data_request_options(&state.config);
+    let rows = tier2::list_all(
+        &state.tier2,
+        &opts,
+        tier2::RESOURCE_RECONCILIATIONS,
+        state.config.max_scan_records,
+    )
+    .await?;
+    if rows.truncated {
+        return Ok(0);
+    }
+    let mut resolved = 0usize;
+    for row in rows.items.iter().take(20) {
+        if row.get("status").and_then(Value::as_str) != Some("pending") {
+            continue;
+        }
+        let Some(resource_id) = row.get("resource_id").and_then(Value::as_str) else { continue };
+        let Some(organization) = row.get("organization_id").and_then(Value::as_str) else { continue };
+        let attempts = row.get("attempts").and_then(Value::as_i64).unwrap_or(0);
+        if attempts >= 5 {
+            let _ = resolve_obligation(state, &opts, row, organization, "failed", Some("bounded retry exhausted")).await;
+            continue;
+        }
+        let resource = match tier2::get(&state.tier2, &opts, tier2::RESOURCES, resource_id).await {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let status = resource.get("status").and_then(Value::as_str).unwrap_or("available");
+        if status == "available" {
+            if resolve_obligation(state, &opts, row, organization, "resolved", None).await.is_ok() {
+                resolved += 1;
+            }
+            continue;
+        }
+        let expected = row.get("reservation_operation_id").and_then(Value::as_str);
+        let current_operation = resource
+            .get("reservation")
+            .and_then(|value| value.get("operation_id"))
+            .and_then(Value::as_str);
+        if expected.is_some() && expected != current_operation {
+            let _ = resolve_obligation(state, &opts, row, organization, "resolved", Some("reservation superseded by a newer holder")).await;
+            continue;
+        }
+        let version = resource.get("record_version").and_then(Value::as_i64).unwrap_or(0);
+        if version <= 0 {
+            continue;
+        }
+        let claims = reconciler_claims(organization);
+        let headers = axum::http::HeaderMap::new();
+        let body = Map::new();
+        let envelope = match tier2::protected_mutation(
+            &claims,
+            &headers,
+            "resource.compensate",
+            resource_id,
+            version,
+            &body,
+        ) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let now = crate::now_iso();
+        let mut merged = resource.clone();
+        merged.insert("status".into(), json!("available"));
+        merged.insert("compensated_at".into(), json!(now));
+        merged.insert("compensated_by".into(), json!("resource-reconciler"));
+        merged.insert("reservation".into(), Value::Null);
+        merged.insert("reserved_for_event_id".into(), Value::Null);
+        merged.insert("assigned_dispatch_order_id".into(), Value::Null);
+        merged.insert("assigned_at".into(), Value::Null);
+        merged.insert("assigned_by".into(), Value::Null);
+        match tier2::protected_update(
+            &state.tier2,
+            &opts,
+            tier2::RESOURCES,
+            resource_id,
+            merged,
+            version,
+            &envelope,
+        )
+        .await
+        {
+            Ok(_) => {
+                if resolve_obligation(state, &opts, row, organization, "resolved", None).await.is_ok() {
+                    resolved += 1;
+                }
+            }
+            Err(error) => {
+                let mut bump = row.clone();
+                bump.insert("attempts".into(), json!(attempts + 1));
+                bump.insert("last_error".into(), json!(error.message));
+                bump.insert("updated_at".into(), json!(crate::now_iso()));
+                let _ = resolve_obligation(state, &opts, &bump, organization, "pending", Some(&error.message)).await;
+            }
+        }
+    }
+    Ok(resolved)
+}
+
 /// Reserve an available resource for one event and optional dispatch order.
 /// The order reservation is a second protected mutation; if it fails, the
 /// resource reservation is compensated instead of being left stranded.
@@ -525,7 +762,7 @@ pub async fn compensate(
         status_history(&current, status, "available", "compensate", actor, reason),
     );
     let merged = apply_patch(&current, patch);
-    let row = tier2::protected_update(
+    let row = match tier2::protected_update(
         ctx.client(),
         &opts,
         tier2::RESOURCES,
@@ -534,7 +771,35 @@ pub async fn compensate(
         version,
         &envelope,
     )
-    .await?;
+    .await
+    {
+        Ok(row) => row,
+        Err(error) => {
+            if let Err(obligation_error) =
+                record_compensation_obligation(
+                    ctx,
+                    id,
+                    organization,
+                    actor,
+                    reason,
+                    &error,
+                    current
+                        .get("reservation")
+                        .and_then(|value| value.get("operation_id"))
+                        .and_then(Value::as_str),
+                )
+                .await
+            {
+                tracing::error!(
+                    resource_unit = %id,
+                    error = %error.message,
+                    obligation_error = %obligation_error.message,
+                    "resource compensation failed and the durable repair obligation could not be recorded"
+                );
+            }
+            return Err(error);
+        }
+    };
     Ok(web::json_response(json!({
         "resource": row,
         "status": "available",
