@@ -1300,6 +1300,41 @@ async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
                 _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated observation action {}.", delegation.action))),
             }
         }
+        "scenarios" => {
+            let base = vec!["v1".to_string(), "emergency".to_string(), "scenarios".to_string()];
+            match delegation.action.as_str() {
+                "create" => {
+                    let event = delegated_target(target)?;
+                    ("POST".into(), vec!["v1".into(), "emergency".into(), "events".into(), event, "scenarios".into()])
+                }
+                "list" => {
+                    let event = delegated_target(target)?;
+                    ("GET".into(), vec!["v1".into(), "emergency".into(), "events".into(), event, "scenarios".into()])
+                }
+                "get" => ("GET".into(), [base, vec![delegated_target(target)?]].concat()),
+                "review" => ("POST".into(), [base, vec![delegated_target(target)?, "review".into()]].concat()),
+                _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated scenario action {}.", delegation.action))),
+            }
+        }
+        "corrective-actions" => {
+            match delegation.action.as_str() {
+                "create" => {
+                    let report = delegated_target(target)?;
+                    ("POST".into(), vec!["v1".into(), "emergency".into(), "after-action".into(), report, "corrective-actions".into()])
+                }
+                "list" => {
+                    let report = delegated_target(target)?;
+                    ("GET".into(), vec!["v1".into(), "emergency".into(), "after-action".into(), report, "corrective-actions".into()])
+                }
+                "get" => ("GET".into(), vec!["v1".into(), "emergency".into(), "corrective-actions".into(), delegated_target(target)?]),
+                "transition" => ("POST".into(), vec!["v1".into(), "emergency".into(), "corrective-actions".into(), delegated_target(target)?, "transition".into()]),
+                _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated corrective action {}.", delegation.action))),
+            }
+        }
+        "events" if delegation.action == "replay" => (
+            "GET".into(),
+            vec!["v1".into(), "emergency".into(), "events".into(), delegated_target(target)?, "replay".into()],
+        ),
         "resources" if delegation.action == "demobilize" => (
             "POST".into(),
             vec![
