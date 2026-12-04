@@ -173,6 +173,60 @@ pub async fn replay(
     })))
 }
 
+
+/// Read-only historical analytics derived from the same reconstruction as
+/// replay. It does not mutate records or create work.
+pub async fn analytics(
+    state: &AppState,
+    headers: &HeaderMap,
+    session: Option<&Claims>,
+    event_id: &str,
+) -> ApiResult<Response> {
+    let mut query = HashMap::new();
+    query.insert("limit".to_string(), "500".to_string());
+    let replay_response = replay(state, headers, &query, session, event_id).await?;
+    let body = axum::body::to_bytes(replay_response.into_body(), 4 * 1024 * 1024)
+        .await
+        .map_err(|_| ApiError::unavailable("replay_analytics_failed", "Could not read the replay timeline."))?;
+    let replay: Value = serde_json::from_slice(&body)
+        .map_err(|_| ApiError::unavailable("replay_analytics_failed", "The replay timeline was not valid JSON."))?;
+    let items = replay.get("items").and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut entity_counts: HashMap<String, usize> = HashMap::new();
+    let mut status_counts: HashMap<String, usize> = HashMap::new();
+    let mut first_at: Option<String> = None;
+    let mut last_at: Option<String> = None;
+    for item in &items {
+        if let Some(kind) = item.get("entity_type").and_then(Value::as_str) {
+            *entity_counts.entry(kind.to_string()).or_default() += 1;
+        }
+        if let Some(status) = item.get("status").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+            *status_counts.entry(status.to_string()).or_default() += 1;
+        }
+        if let Some(at) = item.get("at").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+            if first_at.as_deref().map(|current| at < current).unwrap_or(true) {
+                first_at = Some(at.to_string());
+            }
+            if last_at.as_deref().map(|current| at > current).unwrap_or(true) {
+                last_at = Some(at.to_string());
+            }
+        }
+    }
+    Ok(web::json_response(json!({
+        "event_id": event_id,
+        "mode": "historical_analytics",
+        "read_only": true,
+        "side_effects": "none",
+        "total_entries": items.len(),
+        "entity_counts": entity_counts,
+        "status_counts": status_counts,
+        "first_entry_at": first_at,
+        "last_entry_at": last_at,
+        "replay_total": replay.get("total").cloned().unwrap_or(Value::Null),
+        "truncated": replay.get("truncated").cloned().unwrap_or(Value::Bool(false)),
+        "note": "Derived only from authoritative replay records; no live rows are changed.",
+    })))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,7 +283,7 @@ mod tests {
         }
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-emergency-events/records/event-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("event-1",1,json!({"id":"event-1","organization_id":"org-a","title":"Storm","status":"active","description":"Synthetic storm","created_at":"2026-12-04T00:00:00.000Z"})))).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
-        let (status, body) = call(app, "/v1/emergency/events/event-1/replay").await;
+        let (status, body) = call(app.clone(), "/v1/emergency/events/event-1/replay").await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["read_only"], true);
         assert_eq!(body["side_effects"], "none");
@@ -241,5 +295,11 @@ mod tests {
         assert_eq!(times, sorted);
         assert!(items.iter().any(|item| item["entity_type"] == "alert"));
         assert!(items.iter().any(|item| item["entity_type"] == "recovery_project" || item["entity_type"] == "ticket"));
+
+        let (status, analytics) = call(app, "/v1/emergency/events/event-1/analytics").await;
+        assert_eq!(status, StatusCode::OK, "{analytics}");
+        assert_eq!(analytics["read_only"], true);
+        assert!(analytics["total_entries"].as_u64().unwrap_or(0) >= 4);
+        assert!(analytics["entity_counts"]["alert"].as_u64().unwrap_or(0) >= 1);
     }
 }

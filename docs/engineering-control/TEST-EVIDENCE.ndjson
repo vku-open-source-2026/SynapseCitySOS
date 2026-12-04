@@ -35,3 +35,4 @@
 {"suite":"sos-console-about-i18n","command":"npm run build --workspace=@synapsecity/sos-console","passed":1,"failed":0,"ignored":0,"level":"typecheck+vite build","at":"2026-12-04"}
 {"suite":"master-exercise-j","command":"node scripts/master-exercise.mjs","passed":57,"failed":0,"ignored":0,"level":"stateful Tier-2 double + real SOS service + restart","at":"2026-12-04","notes":"adds J01-J06/J12/J15/J16 third disaster and overlapping-phase injects"}
 {"suite":"sos-console-browser","command":"npm run test:browser --workspace=@synapsecity/sos-console","passed":9,"failed":0,"ignored":0,"level":"real Chromium browser + public navigation/map/language switch","at":"2026-12-04"}
+{"suite":"sos-historical-analytics","command":"cargo test replay_is_sorted","passed":1,"failed":0,"ignored":0,"level":"wiremock read-only analytics","at":"2026-12-04","notes":"entity/status counts derived from the replay timeline"}

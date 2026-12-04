@@ -667,6 +667,9 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "emergency", "events", id, "replay"]) => {
             crate::replay_api::replay(ctx.state, ctx.headers, ctx.query, ctx.session, id).await
         }
+        ("GET", ["v1", "emergency", "events", id, "analytics"]) => {
+            crate::replay_api::analytics(ctx.state, ctx.headers, ctx.session, id).await
+        }
         ("POST", ["v1", "emergency"]) => create_event(ctx).await,
         ("GET", ["v1", "emergency", "eop"]) => list_collection(ctx, tier2::EOP, Some(100)).await,
         ("POST", ["v1", "emergency", "eop"]) => eop_create(ctx).await,
@@ -1361,9 +1364,9 @@ async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
                 _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated corrective action {}.", delegation.action))),
             }
         }
-        "events" if delegation.action == "replay" => (
+        "events" if matches!(delegation.action.as_str(), "replay" | "analytics") => (
             "GET".into(),
-            vec!["v1".into(), "emergency".into(), "events".into(), delegated_target(target)?, "replay".into()],
+            vec!["v1".into(), "emergency".into(), "events".into(), delegated_target(target)?, delegation.action.clone()],
         ),
         "resources" if matches!(
             delegation.action.as_str(),
