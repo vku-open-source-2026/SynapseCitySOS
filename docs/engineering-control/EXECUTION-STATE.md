@@ -13,15 +13,15 @@
 
 ## Current verification (2026-12-04)
 
-- SynapseOne Base Rust: **61 passed**, 0 failed, including HTTP replay/history and
+- SynapseOne Base Rust: **63 passed**, 0 failed, including HTTP replay/history and
   real PostgreSQL durable idempotency/concurrency/rollback coverage.
 - SynapseOne JS SDK: **66 passed**, 0 failed (build + named protected write helper).
 - DX capabilities: **281 passed**, 0 failed (including protected record route and
   signed SOS product-action bridge).
-- SOS Rust: **243 passed**, 0 failed, 1 ignored.
-- Master exercise: **49/49 executed injects PASS**, including F01/F02/F16/F17/F19
+- SOS Rust: **245 passed**, 0 failed, 1 ignored.
+- Master exercise: **57/57 executed injects PASS**, including F01/F02/F16/F17/F19
   resource reservation, contention, release and idempotent compensation.
-- Public console: 46 unit tests and production build pass. Mobile: 14 unit tests
+- Public console: 46 unit tests, 9 Chromium browser tests and production build pass. Mobile: 14 unit tests
   and typecheck pass. Gateway: 10 tests pass. Workflows/plugins: 18 validators pass.
 - Live three-tier slice: real Base + real DX + real SOS against isolated
   PostgreSQL passed protected create, reserve, release, audit, replay, conflict
