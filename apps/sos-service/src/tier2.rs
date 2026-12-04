@@ -87,8 +87,99 @@ pub const MUTUAL_AID: DatasetSpec = DatasetSpec {
     description: "Cross-agency resource requests, accepts and handoffs",
     public: false,
 };
+pub const TICKETS: DatasetSpec = DatasetSpec {
+    id: "sos-operational-tickets",
+    name: "SynapseCitySOS operational tickets",
+    entity_type: "OperationalTicket",
+    description: "Event-linked operational work, ownership and handoff history",
+    public: false,
+};
+pub const DAMAGE: DatasetSpec = DatasetSpec {
+    id: "sos-damage-assessments",
+    name: "SynapseCitySOS damage assessments",
+    entity_type: "DamageAssessment",
+    description: "Versioned provisional, verified and disputed damage assessments",
+    public: false,
+};
+pub const TICKET_GRAPHS: DatasetSpec = DatasetSpec {
+    id: "sos-ticket-graphs",
+    name: "SynapseCitySOS ticket dependency graphs",
+    entity_type: "TicketDependencyGraph",
+    description: "Bounded per-event dependency graph used for serialized cycle validation",
+    public: false,
+};
+pub const STRATEGY_ACTIVATIONS: DatasetSpec = DatasetSpec {
+    id: "sos-strategy-activations",
+    name: "SynapseCitySOS strategy activations",
+    entity_type: "StrategyActivation",
+    description: "Durable activation state for an exact approved EOP version",
+    public: false,
+};
+pub const RECOVERY_PROJECTS: DatasetSpec = DatasetSpec {
+    id: "sos-recovery-projects",
+    name: "SynapseCitySOS recovery projects",
+    entity_type: "RecoveryProject",
+    description: "Recovery objectives, restoration dependencies, linked operational work and status",
+    public: false,
+};
+pub const READINESS: DatasetSpec = DatasetSpec {
+    id: "sos-readiness-items",
+    name: "SynapseCitySOS preparedness readiness items",
+    entity_type: "ReadinessItem",
+    description: "Four-on-the-spot preparedness requirements, gaps and verification",
+    public: false,
+};
+pub const NEEDS: DatasetSpec = DatasetSpec {
+    id: "sos-needs-assessments",
+    name: "SynapseCitySOS needs assessments",
+    entity_type: "NeedsAssessment",
+    description: "Recovery needs linked to verified damage, affected populations and assistance gaps",
+    public: false,
+};
+pub const RECOVERY_ACTIVATIONS: DatasetSpec = DatasetSpec {
+    id: "sos-recovery-activations",
+    name: "SynapseCitySOS recovery strategy activations",
+    entity_type: "RecoveryActivation",
+    description: "Durable activation of an exact approved recovery strategy version",
+    public: false,
+};
+pub const COMMUNICATION_GROUPS: DatasetSpec = DatasetSpec {
+    id: "sos-communication-groups",
+    name: "SynapseCitySOS communication groups",
+    entity_type: "CommunicationGroup",
+    description: "Event-scoped operational communication groups and membership",
+    public: false,
+};
+pub const OPERATIONAL_MESSAGES: DatasetSpec = DatasetSpec {
+    id: "sos-operational-messages",
+    name: "SynapseCitySOS operational messages",
+    entity_type: "OperationalMessage",
+    description: "Event-scoped messages, announcements, structured decisions and acknowledgments",
+    public: false,
+};
+pub const OPERATIONAL_PERIODS: DatasetSpec = DatasetSpec {
+    id: "sos-operational-periods",
+    name: "SynapseCitySOS operational periods",
+    entity_type: "OperationalPeriod",
+    description: "Shift periods, handover obligations and command instructions",
+    public: false,
+};
+pub const ALERTS: DatasetSpec = DatasetSpec {
+    id: "sos-alerts",
+    name: "SynapseCitySOS alerts",
+    entity_type: "Alert",
+    description: "Independent urgency, severity, certainty, exposure and verification state",
+    public: false,
+};
+pub const INCIDENT_CLUSTERS: DatasetSpec = DatasetSpec {
+    id: "sos-incident-clusters",
+    name: "SynapseCitySOS incident clusters",
+    entity_type: "IncidentCluster",
+    description: "Deterministic fusion proposals linking related observations without destroying originals",
+    public: false,
+};
 
-pub const DATASETS: [DatasetSpec; 9] = [
+pub const DATASETS: [DatasetSpec; 22] = [
     EVENTS,
     EOP,
     DISPATCH,
@@ -98,6 +189,19 @@ pub const DATASETS: [DatasetSpec; 9] = [
     AFTER_ACTION,
     HAZARD_RUNS,
     MUTUAL_AID,
+    TICKETS,
+    DAMAGE,
+    TICKET_GRAPHS,
+    STRATEGY_ACTIVATIONS,
+    RECOVERY_PROJECTS,
+    READINESS,
+    NEEDS,
+    RECOVERY_ACTIVATIONS,
+    COMMUNICATION_GROUPS,
+    OPERATIONAL_MESSAGES,
+    OPERATIONAL_PERIODS,
+    ALERTS,
+    INCIDENT_CLUSTERS,
 ];
 
 /// Product-boundary invariant: SOS may only ever touch `sos-*` datasets. A
@@ -120,43 +224,57 @@ pub fn now_iso() -> String {
     Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-pub fn request_options_from(
-    config_key: Option<&str>,
-    config_token: Option<&str>,
-    header_key: Option<&str>,
-    session_token: Option<&str>,
-) -> RequestOptions {
+/// Credentials for Tier-2 product-data operations. A browser-supplied
+/// `X-API-Key` is never trusted here. Exactly one server-side credential is
+/// selected: the configured API key, or the configured service token.
+pub fn data_request_options(config: &Config) -> RequestOptions {
     let mut opts = RequestOptions::new();
-    if let Some(token) = session_token
-        .filter(|value| !value.is_empty())
-        .or(config_token.filter(|value| !value.is_empty()))
-    {
-        opts = opts.token(token);
-    }
-    if let Some(key) = header_key
+    if let Some(key) = config
+        .tier2_api_key
+        .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .or_else(|| config_key.map(str::trim).filter(|value| !value.is_empty()))
     {
         opts = opts.api_key(key);
+    } else if let Some(token) = config
+        .tier2_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        opts = opts.token(token);
     }
     opts
 }
 
+/// Credentials for user-scoped Tier-2 operations such as approvals and audit
+/// attribution. The bearer is the SOS session's verified Tier-2 token; no
+/// machine key is attached.
+pub fn user_request_options(session: Option<&Claims>) -> RequestOptions {
+    let mut opts = RequestOptions::new();
+    if let Some(token) = session
+        .and_then(|claims| claims.tier2_token.as_deref())
+        .filter(|value| !value.is_empty())
+    {
+        opts = opts.token(token);
+    }
+    opts
+}
+
+/// Identity-only credential for `/auth/me`. The caller is a user bearer; no
+/// machine key is attached.
+pub fn identity_request_options(token: &str) -> RequestOptions {
+    RequestOptions::new().token(token)
+}
+
+/// Backwards-compatible alias for product data. Do not use it for identity or
+/// approvals; those have explicit selectors above.
 pub fn request_options(
     config: &Config,
-    headers: &HeaderMap,
-    session: Option<&Claims>,
+    _headers: &HeaderMap,
+    _session: Option<&Claims>,
 ) -> RequestOptions {
-    let header_key = headers
-        .get("x-api-key")
-        .and_then(|value| value.to_str().ok());
-    request_options_from(
-        config.tier2_api_key.as_deref(),
-        config.tier2_token.as_deref(),
-        header_key,
-        session.and_then(|claims| claims.tier2_token.as_deref()),
-    )
+    data_request_options(config)
 }
 
 pub fn client_for(
@@ -469,6 +587,48 @@ pub async fn update(
     }
 }
 
+/// CAS update when the caller already holds the full merged record and the
+/// authoritative version. This avoids the pre-read in [`update`], which would
+/// otherwise observe a version that is stale relative to the caller's own
+/// durable intent/lock write in a two-step operation.
+pub async fn update_known(
+    client: &Client,
+    opts: &RequestOptions,
+    spec: DatasetSpec,
+    id: &str,
+    record: Map<String, Value>,
+    if_version: i64,
+) -> Result<Map<String, Value>, ApiError> {
+    let dataset = ensure_dataset(client, opts, spec).await?;
+    let mut merged = stored_payload(&record);
+    merged.insert("id".into(), Value::String(id.to_string()));
+    merged.insert("updated_at".into(), Value::String(now_iso()));
+    merged.remove("record_version");
+    let mut update_opts = opts.clone();
+    if if_version > 0 {
+        update_opts = update_opts.if_version(if_version);
+    }
+    match client
+        .records()
+        .update(
+            dataset.id.as_str(),
+            id,
+            Value::Object(merged),
+            Some(spec.public),
+            &update_opts,
+        )
+        .await
+    {
+        Ok(updated) => Ok(record_data(&updated)),
+        Err(error) if error.is_conflict() => Err(ApiError::conflict(
+            "record_version_conflict",
+            format!("record {id} was modified by another request"),
+        )
+        .with_details(json!({ "current_version": if_version }))),
+        Err(error) => Err(ApiError::from(error)),
+    }
+}
+
 pub struct PublicRows {
     pub items: Vec<Map<String, Value>>,
     pub truncated: bool,
@@ -682,7 +842,7 @@ pub fn session_of(headers: &HeaderMap, config: &Config) -> Option<Claims> {
 
 #[cfg(test)]
 mod tests {
-    use super::{assert_dataset_prefixes, request_options, request_options_from, DATASETS};
+    use super::{assert_dataset_prefixes, data_request_options, request_options, DATASETS};
     use serde_json::json;
     use synapsedx::{Client, Credentials, RecordListQuery, RequestOptions};
     use wiremock::matchers::{header, method, path, query_param};
@@ -698,22 +858,18 @@ mod tests {
     }
 
     #[test]
-    fn credential_precedence_session_then_config_and_header_then_config() {
-        let opts = request_options_from(
-            Some("config-key"),
-            Some("config-token"),
-            Some("header-key"),
-            Some("session-token"),
-        );
-        assert_eq!(opts.token.as_deref(), Some("session-token"));
-        assert_eq!(opts.api_key.as_deref(), Some("header-key"));
+    fn data_credentials_are_selected_explicitly_and_never_from_a_header() {
+        let mut config = crate::config::Config::for_test("http://127.0.0.1:1");
+        config.tier2_api_key = Some("config-key".into());
+        config.tier2_token = Some("config-token".into());
+        let opts = data_request_options(&config);
+        assert_eq!(opts.api_key.as_deref(), Some("config-key"));
+        assert!(opts.token.is_none());
 
-        let opts = request_options_from(Some("config-key"), Some("config-token"), None, None);
+        config.tier2_api_key = None;
+        let opts = data_request_options(&config);
         assert_eq!(opts.token.as_deref(), Some("config-token"));
-        assert_eq!(opts.api_key.as_deref(), Some("config-key"));
-
-        let opts = request_options_from(Some("config-key"), None, Some("  "), None);
-        assert_eq!(opts.api_key.as_deref(), Some("config-key"));
+        assert!(opts.api_key.is_none());
     }
 
     #[tokio::test]

@@ -7,13 +7,19 @@
 //! are signed locally and the metrics/rate-limit state is process-local.
 
 mod ai;
+mod alerts_api;
 mod auth;
+mod comms_api;
 mod config;
+mod damage_api;
 mod domain;
 mod error;
+mod readiness_api;
+mod recovery_api;
 mod routes;
 mod state;
 mod tier2;
+mod tickets_api;
 mod web;
 
 use std::net::SocketAddr;
@@ -89,8 +95,39 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         port = config.port,
         tier2 = %config.tier2_url,
         auth_mode = %config.auth_mode,
+        reconcile_interval_seconds = config.reconcile_interval_seconds,
         "starting SynapseCitySOS Rust service"
     );
+    if config.reconcile_interval_seconds > 0 {
+        let task_state = state.clone();
+        tokio::spawn(async move {
+            let mut interval = tokio::time::interval(Duration::from_secs(
+                task_state.config.reconcile_interval_seconds,
+            ));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            interval.tick().await;
+            loop {
+                interval.tick().await;
+                match tickets_api::reconcile_once(&task_state).await {
+                    Ok(report) if report.claims > 0 => tracing::info!(
+                        scanned = report.tickets_scanned,
+                        claims = report.claims,
+                        notifications_submitted = report.notifications_submitted,
+                        notifications_failed = report.notifications_failed,
+                        audit_submitted = report.audit_submitted,
+                        audit_failed = report.audit_failed,
+                        conflicts = report.conflicts,
+                        "reconciled durable ticket obligations"
+                    ),
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(
+                        error = %error.message,
+                        "ticket obligation reconciliation cycle failed; durable obligations remain"
+                    ),
+                }
+            }
+        });
+    }
     let app = Router::new()
         .fallback(routes::dispatch)
         .layer(middleware::from_fn_with_state(

@@ -43,11 +43,34 @@ impl<'a> Ctx<'a> {
     }
 
     fn opts(&self) -> RequestOptions {
-        tier2::request_options(self.config(), self.headers, self.session)
+        tier2::data_request_options(self.config())
+    }
+
+    fn user_opts(&self) -> RequestOptions {
+        tier2::user_request_options(self.session)
     }
 
     fn client(&self) -> &synapsedx::Client {
         &self.state.tier2
+    }
+
+    fn identity_client(&self) -> &synapsedx::Client {
+        &self.state.identity_tier2
+    }
+
+    fn organization_id(&self) -> Option<&str> {
+        self.session
+            .and_then(|claims| claims.organization_id.as_deref())
+            .filter(|value| !value.is_empty())
+    }
+
+    fn require_organization(&self) -> ApiResult<&str> {
+        self.organization_id().ok_or_else(|| {
+            ApiError::forbidden(
+                "organization_context_required",
+                "This session has no verified organization context.",
+            )
+        })
     }
 
     fn actor(&self) -> Option<String> {
@@ -178,10 +201,16 @@ fn is_public(path: &str) -> bool {
 }
 
 fn required_permission(path: &str, method: &str) -> Option<&'static str> {
+    let path = path.to_ascii_lowercase();
+    // The HITL queue and decisions are command-level surfaces, including the
+    // read path. A responder with emergency:write must not enumerate or decide
+    // dispatch/EOP approvals.
+    if path.starts_with("/v1/emergency/hitl") {
+        return Some("emergency:dispatch");
+    }
     if method == "GET" || method == "HEAD" {
         return Some("emergency:read");
     }
-    let path = path.to_ascii_lowercase();
     if path.starts_with("/v1/hazards") {
         return Some("emergency:dispatch");
     }
@@ -189,6 +218,15 @@ fn required_permission(path: &str, method: &str) -> Option<&'static str> {
         if path.ends_with("/approve") || path.ends_with("/publish") || path.ends_with("/submit") {
             return Some("emergency:eop");
         }
+        return Some("emergency:write");
+    }
+    if path == "/v1/emergency/tickets/from-eop" {
+        return Some("emergency:eop");
+    }
+    if path.starts_with("/v1/emergency/tickets") {
+        // Ordinary ticket collaboration is available to every writer; the
+        // ticket handler applies owner/dispatcher checks for routing, verify,
+        // close and reopen.
         return Some("emergency:write");
     }
     if path.starts_with("/v1/emergency/dispatch") || path.starts_with("/v1/emergency/resources") {
@@ -237,6 +275,101 @@ fn rate_limit(state: &AppState, name: &str, headers: &HeaderMap, max: u32) -> Re
     Ok(())
 }
 
+/// Revalidate a signed SOS session against the authoritative identity provider
+/// at a bounded interval. This is deliberately not a per-request upstream call:
+/// the cache is bounded and keyed by the session id, and a changed org, auth
+/// version or local role invalidates the session immediately.
+async fn revalidate_session(state: &AppState, claims: &Claims) -> ApiResult<()> {
+    if state.config.session_revalidate_seconds == 0
+        || claims.auth_source.as_deref() != Some("tier2")
+    {
+        return Ok(());
+    }
+    let key = if claims.jti.is_empty() {
+        format!("{}:{}", claims.username, claims.organization_id.as_deref().unwrap_or(""))
+    } else {
+        claims.jti.clone()
+    };
+    let now = std::time::Instant::now();
+    {
+        let cache = state
+            .session_checks
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        if let Some((checked_at, org, auth_version)) = cache.get(&key) {
+            if now.duration_since(*checked_at)
+                < Duration::from_secs(state.config.session_revalidate_seconds)
+            {
+                if claims.organization_id.as_deref() != Some(org.as_str())
+                    || (auth_version.is_some() && claims.auth_version.is_some() && auth_version != &claims.auth_version)
+                {
+                    return Err(ApiError::new(
+                        StatusCode::UNAUTHORIZED,
+                        "session_revoked",
+                        "The session no longer matches its verified organization or version.",
+                    ));
+                }
+                return Ok(());
+            }
+        }
+    }
+
+    let token = claims.tier2_token.as_deref().filter(|value| !value.is_empty()).ok_or_else(|| {
+        ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "session_revalidation_unavailable",
+            "The session has no upstream identity token to revalidate.",
+        )
+    })?;
+    let me = state
+        .identity_tier2
+        .auth()
+        .me(&tier2::identity_request_options(token))
+        .await
+        .map_err(auth::identity_error)?;
+    let identity = auth::identity_from_me(&me)?;
+    if identity.organization_id.as_deref() != claims.organization_id.as_deref() {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "session_organization_changed",
+            "The verified organization no longer matches this session.",
+        ));
+    }
+    if let (Some(upstream), Some(session)) = (identity.auth_version, claims.auth_version) {
+        if upstream != session {
+            return Err(ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "session_revoked",
+                "The upstream session was revoked or reissued.",
+            ));
+        }
+    }
+    let expected_role = auth::role_for_identity(&state.config, &identity);
+    if expected_role != claims.role {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "session_role_changed",
+            "The authenticated role changed; exchange the Tier-2 token again.",
+        ));
+    }
+    let mut cache = state
+        .session_checks
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner());
+    if cache.len() >= 1_000 {
+        cache.clear();
+    }
+    cache.insert(
+        key,
+        (
+            now,
+            identity.organization_id.unwrap_or_default(),
+            identity.auth_version,
+        ),
+    );
+    Ok(())
+}
+
 pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<Response> {
     let method = method_name(req.method());
     let headers = req.headers().clone();
@@ -259,6 +392,8 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         rate_limit(&state, "ai", &headers, state.config.ai_rate_max)?;
     } else if path.starts_with("/v1/auth") {
         rate_limit(&state, "auth", &headers, state.config.auth_rate_max)?;
+    } else if path == "/v1/domain/actions" {
+        rate_limit(&state, "delegated-action", &headers, state.config.auth_rate_max)?;
     } else if is_public(&path) {
         rate_limit(&state, "public", &headers, state.config.public_rate_max)?;
     }
@@ -274,8 +409,14 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     if session.is_none() && path == "/v1/hazards/ingest" {
         session = auth::service_principal_from_headers(&state.config, &headers);
     }
+    if let Some(claims) = session.as_ref() {
+        if path.starts_with("/v1") && !is_public(&path) {
+            revalidate_session(&state, claims).await?;
+        }
+    }
     if path.starts_with("/v1")
         && !path.starts_with("/v1/auth")
+        && path != "/v1/domain/actions"
         && !is_public(&path)
         && session.is_none()
     {
@@ -287,6 +428,7 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     }
     if path.starts_with("/v1")
         && !path.starts_with("/v1/auth")
+        && path != "/v1/domain/actions"
         && !is_public(&path)
     {
         if let Some(claims) = session.as_ref() {
@@ -325,6 +467,101 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         .collect();
     let key_refs: Vec<&str> = keys.iter().map(String::as_str).collect();
 
+    if keys.len() >= 3
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
+        && (keys[2] == "alerts" || keys[2] == "incidents")
+    {
+        return crate::alerts_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 3
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
+        && (keys[2] == "communications" || keys[2] == "periods")
+    {
+        return crate::comms_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 4
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
+        && keys[2] == "recovery"
+        && matches!(keys[3].as_str(), "projects" | "needs" | "strategies" | "activations")
+    {
+        return crate::recovery_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 4
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
+        && keys[2] == "preparedness"
+        && keys[3] == "readiness"
+    {
+        return crate::readiness_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 3 && keys[0] == "v1" && keys[1] == "emergency" && keys[2] == "tickets" {
+        return crate::tickets_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 3
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
+        && keys[2] == "damage-assessments"
+    {
+        return crate::damage_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+
     match (method, key_refs.as_slice()) {
         ("GET", ["health"]) => health(ctx, false).await,
         ("GET", ["ready"]) => health(ctx, true).await,
@@ -337,6 +574,7 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         // exchanged for a short-lived SOS session. Password login/registration
         // stay retired in the DX workspace.
         ("POST", ["v1", "auth", "exchange"]) => auth_exchange(ctx).await,
+        ("POST", ["v1", "domain", "actions"]) => delegated_action(ctx).await,
         // Every legacy auth path is retired, including the read/session paths
         // that used to answer 401/404. Clients must use the DX workspace
         // login; the workspace_moved() contract is covered above.
@@ -482,7 +720,8 @@ fn sos_metadata(ctx: &Ctx<'_>) -> Value {
         "publicUrl": "https://sos.synapsecity.sbs",
         "features": [
             "hazards", "mutual aid", "emergency events", "public emergency projection",
-            "EOP", "dispatch", "resource units", "SITREP", "AAR", "live hazard stream",
+            "EOP", "dispatch", "resource units", "operational tickets",
+            "ticket collaboration", "damage assessments", "SITREP", "AAR", "live hazard stream",
             "command centre", "phase boards", "rescue operations", "public hazard map",
             "map", "geocoding", "ai", "tier-2-spatial-reads", "workspace-login-retired"
         ],
@@ -570,6 +809,9 @@ fn user_from_identity(identity: &auth::VerifiedIdentity, role: &str) -> AuthUser
         permissions: auth::role_permissions(role),
         status: "active".into(),
         language: "vi".into(),
+        organization_id: identity.organization_id.clone(),
+        email_verified: identity.email_verified,
+        auth_version: identity.auth_version,
         created_at: timestamp.clone(),
         updated_at: timestamp,
     }
@@ -592,6 +834,285 @@ fn workspace_moved() -> Response {
 /// and registration surfaces were retired. The Tier-2 token is verified with
 /// the identity capability (`auth/me`), never trusted from the body, and the
 /// SOS role is derived from local policy (bootstrap admin or default role).
+fn delegated_token(headers: &HeaderMap) -> ApiResult<String> {
+    if let Some(value) = headers
+        .get("x-sos-delegation")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return Ok(value.to_string());
+    }
+    let authorization = headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "delegation_required",
+                "A delegated workspace action token is required.",
+            )
+        })?;
+    let token = authorization
+        .strip_prefix("Bearer ")
+        .or_else(|| authorization.strip_prefix("bearer "))
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::UNAUTHORIZED,
+                "delegation_required",
+                "A delegated workspace action token is required.",
+            )
+        })?;
+    Ok(token.to_string())
+}
+
+fn delegated_target(value: &str) -> ApiResult<String> {
+    let value = value.trim();
+    if value.is_empty()
+        || value.len() > 200
+        || !value
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | ':'))
+    {
+        return Err(ApiError::bad_request(
+            "delegation_target_invalid",
+            "target_id is required and must contain only letters, digits, '-', '_', '.' or ':'.",
+        ));
+    }
+    Ok(value.to_string())
+}
+
+fn delegated_ticket_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    if action == "create" {
+        return Ok((
+            "POST".into(),
+            vec!["v1".into(), "emergency".into(), "tickets".into()],
+        ));
+    }
+    let target = delegated_target(target)?;
+    let base = vec![
+        "v1".to_string(),
+        "emergency".to_string(),
+        "tickets".to_string(),
+        target,
+    ];
+    let route = match action {
+        "get" => ("GET", base),
+        "history" => ("GET", [base, vec!["history".into()]].concat()),
+        "children_list" => ("GET", [base, vec!["children".into()]].concat()),
+        "children_create" => ("POST", [base, vec!["children".into()]].concat()),
+        "dependencies_add" => ("POST", [base, vec!["dependencies".into()]].concat()),
+        "relationships_list" => ("GET", [base, vec!["relationships".into()]].concat()),
+        "relationships_add" => ("POST", [base, vec!["relationships".into()]].concat()),
+        "transfer_request" => ("POST", [base, vec!["transfer".into()]].concat()),
+        "transfer_accept" => {
+            ("POST", [base, vec!["transfer".into(), "accept".into()]].concat())
+        }
+        "transfer_decline" => {
+            ("POST", [base, vec!["transfer".into(), "decline".into()]].concat())
+        }
+        "comment" | "comment_post" => ("POST", [base, vec!["comments".into()]].concat()),
+        "comments_list" => ("GET", [base, vec!["comments".into()]].concat()),
+        "triage" | "assign" | "acknowledge" | "accept" | "decline" | "start" | "block"
+        | "unblock" | "progress" | "resolve" | "verify" | "close" | "reopen" | "cancel"
+        | "escalate" => (
+            "POST",
+            [base, vec!["actions".into(), action.to_string()]].concat(),
+        ),
+        _ => {
+            return Err(ApiError::bad_request(
+                "delegation_action_invalid",
+                format!("Unsupported delegated ticket action {action}."),
+            ))
+        }
+    };
+    Ok((route.0.into(), route.1))
+}
+
+fn delegated_damage_route(action: &str, target: &str) -> ApiResult<(String, Vec<String>)> {
+    if matches!(action, "create" | "list" | "summary") {
+        let mut segments = vec![
+            "v1".to_string(),
+            "emergency".to_string(),
+            "damage-assessments".to_string(),
+        ];
+        if action == "summary" {
+            segments.push("summary".into());
+        }
+        return Ok((
+            if action == "create" { "POST" } else { "GET" }.into(),
+            segments,
+        ));
+    }
+    let target = delegated_target(target)?;
+    let base = vec![
+        "v1".to_string(),
+        "emergency".to_string(),
+        "damage-assessments".to_string(),
+        target,
+    ];
+    let route = match action {
+        "get" => ("GET", base),
+        "history" => ("GET", [base, vec!["history".into()]].concat()),
+        "verify" | "dispute" | "correct" => (
+            "POST",
+            [base, vec![action.to_string()]].concat(),
+        ),
+        _ => {
+            return Err(ApiError::bad_request(
+                "delegation_action_invalid",
+                format!("Unsupported delegated damage action {action}."),
+            ))
+        }
+    };
+    Ok((route.0.into(), route.1))
+}
+
+async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
+    let token = delegated_token(ctx.headers)?;
+    let (claims, delegation) = auth::verify_delegation(&ctx.state.config, &token)?;
+    let body_resource = ctx
+        .body
+        .get("resource")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let body_action = ctx
+        .body
+        .get("action")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let Some(resource) = body_resource {
+        if resource != delegation.resource {
+            return Err(ApiError::forbidden(
+                "delegation_scope_mismatch",
+                "The delegated action resource does not match the token.",
+            ));
+        }
+    }
+    if let Some(action) = body_action {
+        if action != delegation.action {
+            return Err(ApiError::forbidden(
+                "delegation_scope_mismatch",
+                "The delegated action does not match the token.",
+            ));
+        }
+    }
+    let target = ctx
+        .body
+        .get("target_id")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let mut input = match ctx.body.get("input") {
+        None | Some(Value::Null) => Map::new(),
+        Some(Value::Object(map)) => map.clone(),
+        Some(_) => {
+            return Err(ApiError::bad_request(
+                "delegation_input_invalid",
+                "input must be an object.",
+            ))
+        }
+    };
+    if let Some(version) = ctx.body.get("expected_version") {
+        input
+            .entry("expected_version".to_string())
+            .or_insert_with(|| version.clone());
+    }
+    if delegation.resource == "tickets" && delegation.action == "dependencies_add" {
+        if let Some(value) = input.remove("depends_on_id") {
+            input.entry("target_id".to_string()).or_insert(value);
+        }
+    }
+    if delegation.resource == "tickets" && delegation.action == "transfer_request" {
+        if !input.contains_key("to_owner") {
+            if let Some(id) = input.remove("to_id") {
+                let kind = input
+                    .remove("to_kind")
+                    .and_then(|value| value.as_str().map(str::to_string))
+                    .unwrap_or_else(|| "person".into());
+                input.insert(
+                    "to_owner".into(),
+                    json!({ "kind": kind, "id": id, "members": [] }),
+                );
+            }
+        }
+    }
+    if delegation.resource == "tickets" && delegation.action == "relationships_add" {
+        if let Some(value) = input.remove("related_target_id") {
+            input.entry("target_id".to_string()).or_insert(value);
+        }
+    }
+    if let Some(key) = ctx
+        .body
+        .get("idempotency_key")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        input
+            .entry("client_request_id".to_string())
+            .or_insert_with(|| json!(key));
+    }
+    let mut headers = HeaderMap::new();
+    if let Some(key) = input
+        .get("client_request_id")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+    {
+        if let Ok(value) = axum::http::HeaderValue::from_str(key) {
+            headers.insert("idempotency-key", value);
+        }
+    }
+    if let Some(version) = input.get("expected_version").and_then(Value::as_i64) {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&format!("\"{version}\"")) {
+            headers.insert("if-match", value);
+        }
+    }
+    let query = HashMap::new();
+    let (method, segments) = match delegation.resource.as_str() {
+        "tickets" => delegated_ticket_route(&delegation.action, target)?,
+        "damage" | "damage-assessments" => {
+            delegated_damage_route(&delegation.action, target)?
+        }
+        other => {
+            return Err(ApiError::bad_request(
+                "delegation_resource_invalid",
+                format!("Unsupported delegated product resource {other}."),
+            ))
+        }
+    };
+    match delegation.resource.as_str() {
+        "tickets" => {
+            crate::tickets_api::handle(
+                ctx.state,
+                &headers,
+                &query,
+                &input,
+                Some(&claims),
+                &segments,
+                &method,
+            )
+            .await
+        }
+        _ => {
+            crate::damage_api::handle(
+                ctx.state,
+                &headers,
+                &query,
+                &input,
+                Some(&claims),
+                &segments,
+                &method,
+            )
+            .await
+        }
+    }
+}
+
 async fn auth_exchange(ctx: Ctx<'_>) -> ApiResult<Response> {
     let token = auth::bearer_token(ctx.headers).ok_or_else(|| {
         ApiError::new(
@@ -606,24 +1127,33 @@ async fn auth_exchange(ctx: Ctx<'_>) -> ApiResult<Response> {
             "The exchange endpoint expects a Tier-2 access token, not an SOS session.",
         ));
     }
-    let header_key = ctx
-        .headers
-        .get("x-api-key")
-        .and_then(|value| value.to_str().ok());
-    let opts = tier2::request_options_from(
-        ctx.config().tier2_api_key.as_deref(),
-        ctx.config().tier2_token.as_deref(),
-        header_key,
-        Some(&token),
-    );
+    // Identity exchange uses the user bearer only. A machine key must never be
+    // sent alongside it, otherwise Tier-2 would have two ambiguous principals.
+    let opts = tier2::identity_request_options(&token);
     let me = ctx
-        .client()
+        .identity_client()
         .auth()
         .me(&opts)
         .await
         .map_err(auth::identity_error)?;
     let identity = auth::identity_from_me(&me)?;
-    let role = auth::role_for_identity(ctx.config(), &identity.email);
+    let organization_id = identity.organization_id.clone().ok_or_else(|| {
+        ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "identity_organization_missing",
+            "The identity provider did not return an authoritative organization id.",
+        )
+    })?;
+    if let Some(configured) = ctx.config().organization_id.as_deref() {
+        if configured != organization_id {
+            return Err(ApiError::forbidden(
+                "organization_not_allowed",
+                "This identity belongs to a different organization than this SOS deployment.",
+            )
+            .with_details(json!({ "configured": configured })));
+        }
+    }
+    let role = auth::role_for_identity(ctx.config(), &identity);
     let user = user_from_identity(&identity, &role);
     let issued = auth::issue_session(
         ctx.config(),
@@ -631,7 +1161,7 @@ async fn auth_exchange(ctx: Ctx<'_>) -> ApiResult<Response> {
         SessionExtras {
             auth_source: Some("tier2".into()),
             tier2_token: Some(token),
-            tier2_refresh_token: None,
+            organization_id: Some(organization_id),
         },
     )?;
     Ok(web::json_response(issued.json()))
@@ -2397,7 +2927,7 @@ async fn create_approval(
             .checked_add_signed(chrono::Duration::minutes(ctx.config().approval_sla_minutes as i64))
             .map(|value| value.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)),
     });
-    let opts = ctx.opts();
+    let opts = ctx.user_opts();
     let response = ctx
         .client()
         .post("/v1/capabilities/approvals", body, &opts)
@@ -2407,7 +2937,7 @@ async fn create_approval(
 }
 
 async fn get_approval(ctx: &Ctx<'_>, id: &str) -> ApiResult<Value> {
-    let opts = ctx.opts();
+    let opts = ctx.user_opts();
     let response = ctx
         .client()
         .get(format!("/v1/capabilities/approvals/{id}"), &opts)
@@ -2465,7 +2995,7 @@ async fn list_pending_approvals(ctx: &Ctx<'_>, module: Option<&str>) -> ApiResul
         path.push_str("&module=");
         path.push_str(&url::form_urlencoded::byte_serialize(module.as_bytes()).collect::<String>());
     }
-    let opts = ctx.opts();
+    let opts = ctx.user_opts();
     let response = ctx
         .client()
         .get(path, &opts)
@@ -2622,6 +3152,86 @@ async fn aar_generate(ctx: Ctx<'_>) -> ApiResult<Response> {
     ))
 }
 
+/// Ticket routing/ownership metrics for the AAR. Every number is derived from
+/// stored ticket records; when a timestamp is missing the average is omitted
+/// instead of being replaced with zero.
+fn ticket_metrics(tickets: &[Map<String, Value>]) -> Value {
+    let mut closed = 0usize;
+    let mut cancelled = 0usize;
+    let mut unresolved = 0usize;
+    let mut reopened = 0usize;
+    let mut transfer_requests = 0usize;
+    let mut transfer_accepts = 0usize;
+    let mut transfer_declines = 0usize;
+    let mut resolution_minutes = Vec::new();
+    for ticket in tickets {
+        let status = ticket.get("status").and_then(Value::as_str).unwrap_or("");
+        match status {
+            "closed" => closed += 1,
+            "cancelled" => cancelled += 1,
+            _ if !matches!(status, "closed" | "cancelled") => unresolved += 1,
+            _ => {}
+        }
+        if let Some(routing) = ticket.get("routing_history").and_then(Value::as_array) {
+            for entry in routing {
+                match entry.get("event").and_then(Value::as_str) {
+                    Some("transfer_requested") => transfer_requests += 1,
+                    Some("transfer_accepted") => transfer_accepts += 1,
+                    Some("transfer_declined") => transfer_declines += 1,
+                    _ => {}
+                }
+            }
+        }
+        let history_reopened = ticket
+            .get("history")
+            .and_then(Value::as_array)
+            .map(|history| {
+                history
+                    .iter()
+                    .any(|entry| entry.get("action").and_then(Value::as_str) == Some("reopen"))
+            })
+            .unwrap_or(false);
+        if status == "reopened" || history_reopened {
+            reopened += 1;
+        }
+        if let (Some(created), Some(resolved)) = (
+            ticket
+                .get("created_at")
+                .and_then(Value::as_str)
+                .and_then(domain::filters::parse_timestamp),
+            ticket
+                .get("resolved_at")
+                .and_then(Value::as_str)
+                .and_then(domain::filters::parse_timestamp),
+        ) {
+            if resolved >= created {
+                resolution_minutes.push((resolved - created) as f64 / 60_000.0);
+            }
+        }
+    }
+    let average_resolution_minutes = if resolution_minutes.is_empty() {
+        Value::Null
+    } else {
+        json!(
+            ((resolution_minutes.iter().sum::<f64>() / resolution_minutes.len() as f64) * 100.0)
+                .round()
+                / 100.0
+        )
+    };
+    json!({
+        "created": tickets.len(),
+        "closed": closed,
+        "cancelled": cancelled,
+        "unresolved": unresolved,
+        "reopened": reopened,
+        "transfer_requests": transfer_requests,
+        "transfer_accepts": transfer_accepts,
+        "transfer_declines": transfer_declines,
+        "average_resolution_minutes": average_resolution_minutes,
+        "source_records": tickets.len(),
+    })
+}
+
 async fn generate_aar(
     ctx: &Ctx<'_>,
     event: &Map<String, Value>,
@@ -2705,6 +3315,19 @@ async fn generate_aar(
         .map(to_data)
         .collect();
     let resources: Vec<Map<String, Value>> = resources.items.iter().map(to_data).collect();
+    let ticket_rows = dataset_rows_if_present(ctx, tier2::TICKETS).await?;
+    let ticket_scan_truncated = ticket_rows
+        .as_ref()
+        .map(|rows| rows.truncated)
+        .unwrap_or(false);
+    let tickets: Vec<Map<String, Value>> = ticket_rows
+        .map(|rows| rows.items)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|ticket| event_id_of(ticket) == event_id)
+        .collect();
+    let mut ticket_metrics = ticket_metrics(&tickets);
+    ticket_metrics["scan_truncated"] = json!(ticket_scan_truncated);
     let event_data = to_data(event);
     let computed = domain::after_action::compute_after_action(
         &domain::after_action::AfterActionInput::new(&event_data)
@@ -2732,6 +3355,7 @@ async fn generate_aar(
         "generated_by_user".into(),
         actor.map(Value::String).unwrap_or(Value::Null),
     );
+    metadata.insert("ticket_metrics".into(), ticket_metrics);
     let record = json!({
         "id": id,
         "emergency_event_id": event_id,
@@ -2786,6 +3410,89 @@ async fn aar_publish(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
     Ok(web::json_response(Value::Object(row)))
 }
 
+async fn dataset_rows_if_present(
+    ctx: &Ctx<'_>,
+    spec: DatasetSpec,
+) -> ApiResult<Option<AllRows>> {
+    let opts = ctx.opts();
+    match ctx.client().datasets().get(spec.id, &opts).await {
+        Ok(_) => {
+            let rows = tier2::list_all(
+                ctx.client(),
+                &opts,
+                spec,
+                ctx.config().max_scan_records,
+            )
+            .await?;
+            Ok(Some(rows))
+        }
+        Err(error) if error.is_not_found() => Ok(None),
+        Err(error) => Err(ApiError::from(error)),
+    }
+}
+
+fn unresolved_event_work(
+    rows: &[Map<String, Value>],
+    event_id: &str,
+    terminal: &[&str],
+) -> Vec<Value> {
+    rows.iter()
+        .filter(|row| event_id_of(row) == event_id)
+        .filter(|row| {
+            !terminal
+                .contains(&row.get("status").and_then(Value::as_str).unwrap_or(""))
+        })
+        .take(20)
+        .map(|row| {
+            json!({
+                "id": row.get("id"),
+                "status": row.get("status"),
+                "title": row.get("title").or_else(|| row.get("task_title")),
+                "priority": row.get("priority"),
+            })
+        })
+        .collect()
+}
+
+async fn unresolved_work_for_event(
+    ctx: &Ctx<'_>,
+    event_id: &str,
+) -> ApiResult<Value> {
+    let tickets = dataset_rows_if_present(ctx, tier2::TICKETS).await?;
+    let dispatch = dataset_rows_if_present(ctx, tier2::DISPATCH).await?;
+    if tickets.as_ref().map(|rows| rows.truncated).unwrap_or(false)
+        || dispatch
+            .as_ref()
+            .map(|rows| rows.truncated)
+            .unwrap_or(false)
+    {
+        return Err(ApiError::unavailable(
+            "event_work_scan_truncated",
+            "The unresolved-work scan exceeded its record budget; refusing to resolve the event on an incomplete check.",
+        ));
+    }
+    let open_tickets = tickets
+        .as_ref()
+        .map(|rows| unresolved_event_work(&rows.items, event_id, &["closed", "cancelled"]))
+        .unwrap_or_default();
+    let open_dispatch = dispatch
+        .as_ref()
+        .map(|rows| {
+            unresolved_event_work(
+                &rows.items,
+                event_id,
+                &["completed", "canceled", "rejected"],
+            )
+        })
+        .unwrap_or_default();
+    Ok(json!({
+        "tickets": open_tickets,
+        "dispatch_orders": open_dispatch,
+        "ticket_dataset_present": tickets.is_some(),
+        "dispatch_dataset_present": dispatch.is_some(),
+    }))
+}
+
 async fn event_resolve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
     let opts = ctx.opts();
     let event = tier2::get(ctx.client(), &opts, tier2::EVENTS, id).await?;
@@ -2818,6 +3525,55 @@ async fn event_resolve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
         response.insert("idempotent".into(), json!(true));
         return Ok(web::json_response(Value::Object(response)));
     }
+
+    // Phase 3 and archival must not erase unresolved obligations. The event
+    // cannot resolve over active tickets or dispatch orders unless an
+    // authorized dispatcher explicitly records an override with a reason.
+    let unresolved = unresolved_work_for_event(&ctx, &event_id).await?;
+    let has_open = unresolved
+        .get("tickets")
+        .and_then(Value::as_array)
+        .map(|rows| !rows.is_empty())
+        .unwrap_or(false)
+        || unresolved
+            .get("dispatch_orders")
+            .and_then(Value::as_array)
+            .map(|rows| !rows.is_empty())
+            .unwrap_or(false);
+    let force = web::bool_value(ctx.body.get("force")).unwrap_or(false);
+    let mut override_record = Value::Null;
+    if has_open {
+        let authorized = ctx
+            .session
+            .map(|claims| auth::has_permission(claims, "emergency:dispatch"))
+            .unwrap_or(false);
+        if !force {
+            return Err(ApiError::conflict(
+                "event_unresolved_work",
+                "The event still has unresolved tickets or dispatch orders; close them or supply force:true with a reason.",
+            )
+            .with_details(unresolved));
+        }
+        if !authorized {
+            return Err(ApiError::forbidden(
+                "event_force_forbidden",
+                "Forcing event resolution over unresolved work requires emergency:dispatch.",
+            ));
+        }
+        let reason = web::string_value(ctx.body.get("reason")).ok_or_else(|| {
+            ApiError::bad_request(
+                "event_force_reason_required",
+                "force:true requires a documented reason.",
+            )
+        })?;
+        override_record = json!({
+            "at": crate::now_iso(),
+            "by": ctx.actor(),
+            "reason": reason,
+            "evidence": ctx.body.get("evidence").cloned().unwrap_or(Value::Null),
+            "unresolved": unresolved,
+        });
+    }
     let ended_at = web::string_value(ctx.body.get("ended_at")).unwrap_or_else(crate::now_iso);
     let mut preview = event.clone();
     preview.insert("status".into(), json!("resolved"));
@@ -2834,6 +3590,7 @@ async fn event_resolve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
         "resolved_by".into(),
         ctx.actor().map(Value::String).unwrap_or(Value::Null),
     );
+    preview.insert("resolution_override".into(), override_record.clone());
     let report = generate_aar(&ctx, &preview, false, None, ctx.actor()).await?;
     let report_id = report.get("id").cloned().unwrap_or(Value::Null);
     let mut patch = Map::new();
@@ -2851,6 +3608,7 @@ async fn event_resolve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
         "resolved_by".into(),
         ctx.actor().map(Value::String).unwrap_or(Value::Null),
     );
+    patch.insert("resolution_override".into(), override_record);
     let version = event.get("record_version").and_then(Value::as_i64);
     let mut resolved =
         tier2::update(ctx.client(), &opts, tier2::EVENTS, id, patch, version).await?;
@@ -3916,12 +4674,7 @@ async fn watch_tier2_hazard_events(state: AppState, tx: tokio::sync::broadcast::
             .store(false, std::sync::atomic::Ordering::SeqCst);
         return;
     };
-    let opts = tier2::request_options_from(
-        state.config.tier2_api_key.as_deref(),
-        state.config.tier2_token.as_deref(),
-        None,
-        None,
-    );
+    let opts = tier2::data_request_options(&state.config);
     let url = format!(
         "{}/v1/capabilities/events/stream",
         state.config.tier2_url.trim_end_matches('/')
@@ -5957,7 +6710,7 @@ mod route_tests {
     #[tokio::test]
     async fn hitl_decide_allows_a_second_operator() {
         let config = Config::for_test("http://127.0.0.1:1");
-        let approver = responder_token(&config);
+        let approver = officer_token(&config, "approver-2");
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/v1/capabilities/approvals/ap1"))
@@ -6507,6 +7260,239 @@ mod route_tests {
         .await;
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(body["error"], "invalid_dispatch_transition");
+    }
+
+    #[test]
+    fn aar_ticket_metrics_count_each_reopen_once() {
+        let rows = vec![
+            json!({
+                "id": "t1", "status": "reopened",
+                "routing_history": [
+                    {"event": "transfer_requested"},
+                    {"event": "transfer_declined"}
+                ],
+                "history": [{"action": "reopen"}]
+            }),
+            json!({
+                "id": "t2", "status": "closed",
+                "created_at": "2026-12-03T00:00:00.000Z",
+                "resolved_at": "2026-12-03T01:00:00.000Z",
+                "routing_history": [
+                    {"event": "transfer_requested"},
+                    {"event": "transfer_accepted"}
+                ],
+                "history": []
+            }),
+            json!({"id": "t3", "status": "in_progress"}),
+        ]
+        .into_iter()
+        .filter_map(|value| value.as_object().cloned())
+        .collect::<Vec<_>>();
+        let metrics = ticket_metrics(&rows);
+        assert_eq!(metrics["created"], 3);
+        assert_eq!(metrics["closed"], 1);
+        assert_eq!(metrics["unresolved"], 2);
+        assert_eq!(metrics["reopened"], 1);
+        assert_eq!(metrics["transfer_requests"], 2);
+        assert_eq!(metrics["transfer_accepts"], 1);
+        assert_eq!(metrics["transfer_declines"], 1);
+        assert_eq!(metrics["average_resolution_minutes"], 60.0);
+    }
+
+    #[tokio::test]
+    async fn a_changed_organization_revokes_a_cached_session() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/auth/me"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "user": {
+                    "id": "u1",
+                    "email": "duty@example.com",
+                    "org_id": "org-b",
+                    "email_verified": true,
+                    "auth_version": 1
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let mut config = Config::for_test(&server.uri());
+        config.session_revalidate_seconds = 60;
+        let user = auth::shell_user(
+            "duty@example.com",
+            Some("duty@example.com"),
+            Some("Duty"),
+            None,
+            auth::ROLE_OPERATOR,
+        );
+        let token = auth::issue_session(
+            &config,
+            &user,
+            auth::SessionExtras {
+                auth_source: Some("tier2".into()),
+                tier2_token: Some("upstream-user-token".into()),
+                organization_id: Some("org-a".into()),
+            },
+        )
+        .unwrap()
+        .access_token;
+        let app = app(AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        ));
+        let (status, _, body) = call(
+            app,
+            Method::GET,
+            "/v1/emergency/tickets",
+            Some(&token),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{body}");
+        assert_eq!(body["error"], "session_organization_changed");
+    }
+
+    #[tokio::test]
+    async fn responders_cannot_enumerate_or_decide_the_hitl_queue() {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let responder = responder_token(&config);
+        let app = app(AppState::new(
+            config,
+            Client::new("http://127.0.0.1:1", Credentials::none()).unwrap(),
+        ));
+        let (status, _, body) = call(
+            app.clone(),
+            Method::GET,
+            "/v1/emergency/hitl/approvals",
+            Some(&responder),
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        let (status, _, body) = call(
+            app,
+            Method::POST,
+            "/v1/emergency/hitl/approvals/a-1/decide",
+            Some(&responder),
+            Some(json!({ "decision": "approve" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+        assert_eq!(body["error"], "forbidden");
+    }
+
+    #[tokio::test]
+    async fn event_resolution_refuses_open_tickets_without_a_forced_override() {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let token = officer_token(&config, "dispatch-1");
+        let server = MockServer::start().await;
+        mount_dataset(
+            &server,
+            "sos-emergency-events",
+            "SynapseCitySOS emergency events",
+            "EmergencyEvent",
+            "Emergency event command records",
+            true,
+        )
+        .await;
+        mount_dataset(
+            &server,
+            "sos-operational-tickets",
+            "SynapseCitySOS operational tickets",
+            "OperationalTicket",
+            "Event-linked operational work, ownership and handoff history",
+            false,
+        )
+        .await;
+        mount_dataset(
+            &server,
+            "sos-dispatch-orders",
+            "SynapseCitySOS dispatch orders",
+            "DispatchOrder",
+            "Emergency dispatch orders",
+            false,
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-emergency-events/records/event-1",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "event-1",
+                "version": 3,
+                "createdAt": "2026-12-03T00:00:00.000Z",
+                "updatedAt": "2026-12-03T00:00:00.000Z",
+                "data": {
+                    "id": "event-1",
+                    "title": "Flood",
+                    "status": "response",
+                    "event_code": "EV-1"
+                }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-operational-tickets/records",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items": [{
+                    "id": "ticket-1",
+                    "version": 2,
+                    "createdAt": "2026-12-03T00:00:00.000Z",
+                    "updatedAt": "2026-12-03T00:00:00.000Z",
+                    "data": {
+                        "id": "ticket-1",
+                        "emergency_event_id": "event-1",
+                        "title": "Rescue stranded family",
+                        "status": "in_progress",
+                        "priority": "critical",
+                        "owner": {"kind": "person", "id": "team-a", "members": []}
+                    }
+                }],
+                "total": 1,
+                "limit": 500,
+                "offset": 0,
+                "nextCursor": null
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-dispatch-orders/records",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items": [],
+                "total": 0,
+                "limit": 500,
+                "offset": 0,
+                "nextCursor": null
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-emergency-events/records/event-1",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state),
+            Method::POST,
+            "/v1/emergency/event-1/resolve",
+            Some(&token),
+            Some(json!({ "resolution_note": "done" })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT, "{body}");
+        assert_eq!(body["error"], "event_unresolved_work");
+        assert_eq!(body["details"]["tickets"][0]["id"], "ticket-1");
     }
 
     #[tokio::test]
@@ -7213,7 +8199,7 @@ mod route_tests {
         Mock::given(method("GET"))
             .and(path("/v1/capabilities/auth/me"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "user": { "id": "u1", "email": "duty@example.com", "displayName": "Duty" }
+                "user": { "id": "u1", "email": "duty@example.com", "displayName": "Duty", "org_id": "org-a", "email_verified": true, "auth_version": 1 }
             })))
             .expect(1)
             .mount(&server)

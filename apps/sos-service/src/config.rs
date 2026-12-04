@@ -20,8 +20,31 @@ pub struct Config {
     pub is_production: bool,
     pub auth_mode: String,
     pub allow_demo_auth: bool,
-    pub bootstrap_admins: HashSet<String>,
+    /// Authoritative organization for this SOS deployment. Production must
+    /// configure it; identities and records outside it are rejected.
+    pub organization_id: Option<String>,
+    /// Verified `org_id:user_id` pairs allowed to bootstrap an SOS admin.
+    /// Email addresses alone are never administrative.
+    pub bootstrap_admin_subjects: HashSet<String>,
     pub default_role: String,
+    /// Revalidate a signed session against Tier-2 auth/me at most this often.
+    /// Zero disables revalidation (tests/dev only).
+    pub session_revalidate_seconds: u64,
+    /// Shared secret used to verify short-lived delegated action tokens minted
+    /// by SynapseDX for a verified workspace actor. Disabled when unset.
+    pub delegation_secret: Option<String>,
+    /// Maximum accepted delegated-token lifetime in seconds.
+    pub delegation_max_ttl_seconds: i64,
+    /// Opt-in ticket notification delivery through the existing Tier-2
+    /// notification capability. Disabled by default so a deployment cannot
+    /// accidentally contact recipients before its allowlist/provider is ready.
+    pub notifications_enabled: bool,
+    /// Opt-in append-only business audit delivery through the Tier-2 business
+    /// audit intake. Pending obligations remain on the record if delivery fails.
+    pub audit_enabled: bool,
+    /// Bounded automatic reconciliation interval for durable notification and
+    /// audit obligations. Zero disables the background task.
+    pub reconcile_interval_seconds: u64,
     pub cors_origin: String,
     pub stream_poll_ms: u64,
     pub max_scan_records: usize,
@@ -232,11 +255,36 @@ impl Config {
             (configured_secret, false)
         };
 
-        let bootstrap_admins = env("SOS_BOOTSTRAP_ADMIN_EMAILS")
+        let organization_id = env("SOS_ORGANIZATION_ID").filter(|value| !value.is_empty());
+        if is_production && organization_id.is_none() {
+            return Err(
+                "SOS_ORGANIZATION_ID must be set in production; SOS cannot enforce tenant isolation without an authoritative organization"
+                    .into(),
+            );
+        }
+        let delegation_secret = env("SOS_DELEGATION_SECRET").filter(|value| !value.is_empty());
+        if let Some(secret) = delegation_secret.as_deref() {
+            if secret.len() < 32 {
+                return Err(
+                    "SOS_DELEGATION_SECRET must be at least 32 characters when configured".into(),
+                );
+            }
+        }
+        if env("SOS_BOOTSTRAP_ADMIN_EMAILS").is_some() {
+            tracing::warn!(
+                "[synapsecity-sos] SOS_BOOTSTRAP_ADMIN_EMAILS is deprecated and ignored; use SOS_BOOTSTRAP_ADMIN_SUBJECTS=org_id:user_id"
+            );
+        }
+        let bootstrap_admin_subjects = env("SOS_BOOTSTRAP_ADMIN_SUBJECTS")
             .unwrap_or_default()
             .split(',')
-            .map(|entry| entry.trim().to_ascii_lowercase())
-            .filter(|entry| !entry.is_empty())
+            .map(|entry| entry.trim().to_string())
+            .filter(|entry| {
+                let mut parts = entry.splitn(2, ':');
+                let org = parts.next().unwrap_or("").trim();
+                let subject = parts.next().unwrap_or("").trim();
+                !org.is_empty() && !subject.is_empty()
+            })
             .collect();
 
         let demo_allowed = auth_mode == "demo" && env_bool("ALLOW_DEMO_AUTH") && !is_production;
@@ -262,10 +310,20 @@ impl Config {
             is_production,
             auth_mode,
             allow_demo_auth: demo_allowed,
-            bootstrap_admins,
+            organization_id,
+            bootstrap_admin_subjects,
             default_role: env("SOS_AUTH_DEFAULT_ROLE")
-                .unwrap_or_else(|| "responder".into())
+                .unwrap_or_else(|| "volunteer".into())
                 .to_ascii_lowercase(),
+            session_revalidate_seconds: env_u64("SOS_SESSION_REVALIDATE_SECONDS", 60)
+                .clamp(0, 3600),
+            delegation_secret,
+            delegation_max_ttl_seconds: env_u64("SOS_DELEGATION_MAX_TTL_SECONDS", 120)
+                .clamp(30, 300) as i64,
+            notifications_enabled: env_bool("SOS_NOTIFICATIONS_ENABLED"),
+            audit_enabled: env_bool("SOS_AUDIT_ENABLED"),
+            reconcile_interval_seconds: env_u64("SOS_RECONCILE_INTERVAL_SECONDS", 60)
+                .clamp(0, 3_600),
             cors_origin: env("CORS_ORIGIN").unwrap_or_else(|| "https://sos.synapsecity.sbs".into()),
             stream_poll_ms: env_u64("SOS_STREAM_EVENT_POLL_MS", 30_000).clamp(5_000, 300_000),
             max_scan_records: env_u64("SOS_MAX_SCAN_RECORDS", 5_000) as usize,
@@ -300,15 +358,10 @@ impl Config {
     }
 
     pub fn tier2_client(&self) -> Result<synapsedx::Client, String> {
-        let mut credentials = synapsedx::Credentials::none();
-        if let Some(token) = &self.tier2_token {
-            credentials = credentials.with_token(token.clone());
-        }
-        if let Some(key) = &self.tier2_api_key {
-            credentials = credentials.with_api_key(key.clone());
-        }
+        // Credentials are attached explicitly per operation. The base client
+        // must never carry both a user token and a machine key implicitly.
         synapsedx::Client::builder(self.tier2_url.clone())
-            .credentials(credentials)
+            .credentials(synapsedx::Credentials::none())
             .timeout(self.tier2_timeout)
             .retries(1)
             .build()
@@ -331,8 +384,15 @@ impl Config {
             is_production: false,
             auth_mode: "demo".into(),
             allow_demo_auth: true,
-            bootstrap_admins: HashSet::new(),
-            default_role: "responder".into(),
+            organization_id: Some("org-a".into()),
+            bootstrap_admin_subjects: HashSet::new(),
+            default_role: "volunteer".into(),
+            session_revalidate_seconds: 0,
+            delegation_secret: None,
+            delegation_max_ttl_seconds: 120,
+            notifications_enabled: false,
+            audit_enabled: false,
+            reconcile_interval_seconds: 0,
             cors_origin: "http://localhost".into(),
             stream_poll_ms: 1_000,
             max_scan_records: 5_000,

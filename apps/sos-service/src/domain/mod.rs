@@ -8,6 +8,8 @@
 //! pass them in as [`serde_json::Map`] values.
 
 pub mod after_action;
+pub mod alerts;
+pub mod damage;
 pub mod eop;
 pub mod error;
 pub mod filters;
@@ -15,7 +17,9 @@ pub mod geo;
 pub mod hazards;
 pub mod mutual_aid;
 pub mod optimizer;
+pub mod readiness;
 pub mod sitrep;
+pub mod tickets;
 pub mod vndms;
 
 pub use error::DomainError;
