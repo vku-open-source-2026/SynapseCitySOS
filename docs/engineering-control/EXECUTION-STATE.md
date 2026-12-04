@@ -49,3 +49,24 @@
 5. Implement the atomic Tier-1 audit contract if safe generic work is available.
 6. Implement demobilization and read-only historical replay.
 7. Re-run all suites and complete the final release report.
+
+## Session handoff (2026-12-04)
+
+This context ended without claiming completion. No supervisor is running and no
+task-owned process or container is left behind. The next worker should start
+from this file, `AUTONOMOUS-MASTER.md` and `RELEASE-BLOCKERS.md`.
+
+Highest-value next tasks:
+
+1. Public SOS console vi/en presentation for `/`, `/about`, `/docs`, `/map`
+   (workspace is complete at 828/828 keys).
+2. Mobile vi/en presentation layer across Home, Map, Alerts, Shelters, Emergency,
+   Event detail, Hazard detail, Settings and Account.
+3. Browser acceptance once an isolated target is available.
+4. Remaining MSEL groups in `master-scenario/coverage.json` (resource contention,
+   compensation, damage-correction restart, overlapping phases, replay).
+5. Optional atomic Tier-1 audit contract and dynamic resource registration.
+
+Do not start a detached unattended worker until worker termination and permission
+isolation are demonstrated. The supervisor at `scripts/autonomous-supervisor.mjs`
+is fake-worker tested but intentionally not running.
