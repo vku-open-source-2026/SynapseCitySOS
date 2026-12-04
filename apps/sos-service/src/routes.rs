@@ -8360,6 +8360,65 @@ mod route_tests {
     }
 
     #[tokio::test]
+    async fn stale_compensation_cannot_release_a_newer_reservation() {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let token = admin_token(&config);
+        let server = MockServer::start().await;
+        mount_dataset(
+            &server,
+            "sos-resource-units",
+            "SynapseCitySOS resource units",
+            "ResourceUnit",
+            "Emergency response resources",
+            false,
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "u1",
+                "version": 4,
+                "createdAt": "2026-11-01T00:00:00.000Z",
+                "updatedAt": "2026-11-01T00:00:00.000Z",
+                "data": {
+                    "id": "u1", "name": "Team", "resource_type": "personnel",
+                    "status": "reserved", "status_history": [],
+                    "reservation": { "operation_id": "new-holder-op" }
+                }
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state),
+            Method::POST,
+            "/v1/emergency/resources/u1/compensate",
+            Some(&token),
+            Some(json!({
+                "expected_version": 4,
+                "reservation_operation_id": "stale-op",
+                "reason": "late compensation"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["error"], "stale_compensation");
+    }
+
+    #[tokio::test]
     async fn resource_status_rejects_transition_table_violations() {
         let config = Config::for_test("http://127.0.0.1:1");
         let token = admin_token(&config);

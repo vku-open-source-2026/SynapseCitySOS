@@ -170,13 +170,21 @@ const server = createServer(async (req, res) => {
       if (existing.fingerprint !== fingerprint) return json(res, 409, { error: "protected_operation_conflict" });
       return json(res, 200, { ...existing.result, replayed: true });
     }
-    const result = store.update(datasetId, recordId, body.data ?? {}, body.ifVersion);
-    if (result.missing) return json(res, 404, { error: "record_not_found" });
-    if (result.conflict) return json(res, 409, { error: "record_version_conflict", current_version: result.current });
+    let result;
+    let created = false;
+    if (Number(body.ifVersion) === 0 && !store.get(datasetId, recordId)) {
+      result = store.create(datasetId, recordId, body.data ?? {});
+      if (result.conflict) return json(res, 409, { error: "record_exists" });
+      created = true;
+    } else {
+      result = store.update(datasetId, recordId, body.data ?? {}, body.ifVersion);
+      if (result.missing) return json(res, 404, { error: "record_not_found" });
+      if (result.conflict) return json(res, 409, { error: "record_version_conflict", current_version: result.current });
+    }
     const committed = {
       id: recordId,
       version: result.version,
-      created: false,
+      created,
       replayed: false,
       audit: { operation_id: operationId, audit_id: `audit-${operationId}`, committed: true, replayed: false },
     };
@@ -670,6 +678,7 @@ try {
   });
   const compensated = await api("POST", `/v1/emergency/resources/${reservableId}/compensate`, {
     expected_version: reservedB.resource.record_version,
+    reservation_operation_id: reservedB.operation_id,
     reason: "F17 downstream allocation failed; compensate the stale reservation",
     idempotency_key: "F17-compensate",
   });
@@ -679,6 +688,7 @@ try {
 
   const compensatedReplay = await api("POST", `/v1/emergency/resources/${reservableId}/compensate`, {
     expected_version: reservedB.resource.record_version,
+    reservation_operation_id: reservedB.operation_id,
     reason: "F17 downstream allocation failed; compensate the stale reservation",
     idempotency_key: "F17-compensate",
   });

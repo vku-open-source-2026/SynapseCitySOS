@@ -224,6 +224,7 @@ pub async fn reserve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
                     &organization,
                     &actor,
                     "dispatch reservation was not accessible",
+                    None,
                 )
                 .await;
                 return Err(ApiError::not_found(
@@ -243,6 +244,7 @@ pub async fn reserve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
                 &organization,
                 &actor,
                 "dispatch order is terminal",
+                None,
             )
             .await;
             return Err(ApiError::conflict(
@@ -262,6 +264,7 @@ pub async fn reserve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
                 &organization,
                 &actor,
                 "dispatch order already has another resource",
+                None,
             )
             .await;
             return Err(ApiError::conflict(
@@ -311,7 +314,15 @@ pub async fn reserve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
             Ok(updated) => order_result = Value::Object(updated),
             Err(mut error) => {
                 if let Err(compensation) =
-                    compensate(&ctx, id, &organization, &actor, "dispatch reservation failed").await
+                    compensate(
+                        &ctx,
+                        id,
+                        &organization,
+                        &actor,
+                        "dispatch reservation failed",
+                        None,
+                    )
+                    .await
                 {
                     error.message = format!(
                         "{} (compensation_failed: {}; manual reconciliation needed)",
@@ -428,6 +439,7 @@ pub async fn compensate(
     organization: &str,
     actor: &str,
     reason: &str,
+    expected_reservation_operation: Option<&str>,
 ) -> ApiResult<Response> {
     let opts = ctx.opts();
     let current = tier2::get(ctx.client(), &opts, tier2::RESOURCES, id).await?;
@@ -452,6 +464,22 @@ pub async fn compensate(
             "status": "available",
             "operation_id": Value::Null,
         })));
+    }
+    if let Some(expected) = expected_reservation_operation {
+        let current_operation = current
+            .get("reservation")
+            .and_then(|value| value.get("operation_id"))
+            .and_then(Value::as_str);
+        if current_operation != Some(expected) {
+            return Err(ApiError::conflict(
+                "stale_compensation",
+                "The reservation changed after this compensation intent; refusing to release the current holder.",
+            )
+            .with_details(json!({
+                "expected_operation_id": expected,
+                "current_operation_id": current_operation,
+            })));
+        }
     }
     let version = current
         .get("record_version")
@@ -529,5 +557,41 @@ pub async fn compensate_endpoint(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> 
     let organization = ctx.require_organization()?.to_string();
     let actor = session_actor(&ctx)?;
     let reason = required_string(ctx.body, "reason", 2_000)?;
-    compensate(&ctx, id, &organization, &actor, &reason).await
+    let expected_reservation = ctx
+        .body
+        .get("reservation_operation_id")
+        .or_else(|| ctx.body.get("allocation_operation_id"))
+        .or_else(|| ctx.body.get("operation_id"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if expected_reservation.is_none() {
+        let current = tier2::get(
+            ctx.client(),
+            &ctx.opts(),
+            tier2::RESOURCES,
+            id,
+        )
+        .await?;
+        let status = current
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("available");
+        if status != "available" {
+            return Err(ApiError::bad_request(
+                "reservation_operation_required",
+                "A compensation of a reserved or assigned unit must identify the reservation operation it intends to revert.",
+            ));
+        }
+    }
+    compensate(
+        &ctx,
+        id,
+        &organization,
+        &actor,
+        &reason,
+        expected_reservation.as_deref(),
+    )
+    .await
 }
