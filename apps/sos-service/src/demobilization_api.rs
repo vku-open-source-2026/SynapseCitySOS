@@ -87,7 +87,12 @@ async fn active_ticket_references(
     }
     let mut matches = Vec::new();
     for row in &rows.items {
-        let Ok(ticket) = serde_json::from_value::<tickets::Ticket>(Value::Object(row.clone())) else { continue };
+        let ticket = serde_json::from_value::<tickets::Ticket>(Value::Object(row.clone())).map_err(|_| {
+            ApiError::unavailable(
+                "demobilization_scan_malformed",
+                "An operational ticket is unreadable; refusing to prove this resource is unassigned.",
+            )
+        })?;
         if ticket.organization_id != organization_id {
             continue;
         }
@@ -113,6 +118,17 @@ async fn active_dispatch_references(
         let status = row.get("status").and_then(Value::as_str).unwrap_or("");
         if ["completed", "canceled", "rejected"].contains(&status) {
             continue;
+        }
+        match row.get("assigned_resource_unit_id") {
+            None | Some(Value::Null) => {}
+            Some(Value::String(value)) if value == resource_id => {}
+            Some(Value::String(_)) => continue,
+            Some(_) => {
+                return Err(ApiError::unavailable(
+                    "demobilization_scan_malformed",
+                    "An active dispatch order has an unreadable assignment; refusing to prove release safety.",
+                ));
+            }
         }
         if row.get("assigned_resource_unit_id").and_then(Value::as_str) != Some(resource_id) {
             continue;
@@ -322,6 +338,20 @@ mod tests {
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":2,"reason":"Hull damaged","condition":"damaged"}))).await;
         assert_eq!(status, StatusCode::OK, "{body}");
         assert_eq!(body["status"], "maintenance");
+    }
+
+    #[tokio::test]
+    async fn malformed_active_ticket_blocks_demobilization() {
+        let server = MockServer::start().await;
+        mount_common(&server).await;
+        Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"assigned"})))).mount(&server).await;
+        Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-dispatch-orders/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
+        Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-operational-tickets/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[rec("bad-ticket",1,json!({"id":"bad-ticket","organization_id":"org-a","priority":{"unexpected":true}}))],"total":1,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
+        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
+        let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
+        let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":3,"reason":"Task complete"}))).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
+        assert_eq!(body["error"], "demobilization_scan_malformed");
     }
 
     #[tokio::test]
