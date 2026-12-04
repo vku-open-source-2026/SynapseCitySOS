@@ -89,6 +89,17 @@ impl IntoResponse for ApiError {
     }
 }
 
+impl From<crate::domain::DomainError> for ApiError {
+    fn from(error: crate::domain::DomainError) -> Self {
+        Self {
+            status: StatusCode::from_u16(error.status).unwrap_or(StatusCode::BAD_REQUEST),
+            code: error.code,
+            message: error.message,
+            details: error.details,
+        }
+    }
+}
+
 impl From<synapsedx::Error> for ApiError {
     fn from(error: synapsedx::Error) -> Self {
         match error.status() {

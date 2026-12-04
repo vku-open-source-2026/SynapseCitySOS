@@ -41,12 +41,142 @@ pub struct Claims {
     pub iat: i64,
     pub exp: i64,
     pub jti: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organization_id: Option<String>,
+    #[serde(default)]
+    pub email_verified: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth_version: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub auth_source: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tier2_token: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub tier2_refresh_token: Option<String>,
+}
+
+/// Short-lived actor assertion minted by SynapseDX for a verified workspace
+/// user. The token is scoped to one product resource/action pair; SOS still
+/// applies its own role mapping and domain validation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DelegationClaims {
+    pub iss: String,
+    pub aud: String,
+    pub sub: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub email: String,
+    pub org: String,
+    pub role: String,
+    pub resource: String,
+    pub action: String,
+    pub iat: i64,
+    pub exp: i64,
+    pub jti: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plugin_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub widget_id: Option<String>,
+}
+
+pub const DELEGATION_ISSUER: &str = "synapsedx";
+pub const DELEGATION_AUDIENCE: &str = "synapsecity-sos";
+
+/// Verify a delegated workspace action token. The token carries the actor,
+/// organization, role and the exact resource/action it may invoke. It never
+/// carries a Tier-2 bearer or a machine credential.
+pub fn verify_delegation(config: &Config, token: &str) -> Result<(Claims, DelegationClaims), ApiError> {
+    let secret = config.delegation_secret.as_deref().ok_or_else(|| {
+        ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "delegated_actions_disabled",
+            "Delegated workspace actions are not configured for this SOS deployment.",
+        )
+    })?;
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.set_audience(&[DELEGATION_AUDIENCE]);
+    validation.set_issuer(&[DELEGATION_ISSUER]);
+    validation.leeway = 5;
+    validation.validate_exp = true;
+    validation.required_spec_claims = ["exp", "iss", "aud", "sub"]
+        .iter()
+        .map(|value| value.to_string())
+        .collect();
+    let decoded = decode::<DelegationClaims>(
+        token,
+        &DecodingKey::from_secret(secret.as_bytes()),
+        &validation,
+    )
+    .map_err(|_| {
+        ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "delegation_invalid",
+            "The delegated workspace action token is invalid or expired.",
+        )
+    })?;
+    let token = decoded.claims;
+    let now = Utc::now().timestamp();
+    if token.exp <= now
+        || token.iat > now + 30
+        || token.exp.saturating_sub(token.iat) > config.delegation_max_ttl_seconds
+    {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "delegation_invalid",
+            "The delegated workspace action token is expired or exceeds the accepted lifetime.",
+        ));
+    }
+    if token.org.trim().is_empty() {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "delegation_organization_missing",
+            "The delegated workspace action token has no verified organization.",
+        ));
+    }
+    if let Some(expected) = config.organization_id.as_deref() {
+        if token.org != expected {
+            return Err(ApiError::forbidden(
+                "delegation_organization_mismatch",
+                "The delegated workspace action belongs to another organization.",
+            ));
+        }
+    }
+    if !is_auth_role(&token.role) {
+        return Err(ApiError::forbidden(
+            "delegation_role_invalid",
+            "The delegated workspace action carries an unsupported SOS role.",
+        ));
+    }
+    if token.resource.trim().is_empty() || token.action.trim().is_empty() {
+        return Err(ApiError::forbidden(
+            "delegation_scope_missing",
+            "The delegated workspace action token has no resource/action scope.",
+        ));
+    }
+    let username = if token.username.trim().is_empty() {
+        token.sub.clone()
+    } else {
+        token.username.clone()
+    };
+    let claims = Claims {
+        sub: token.sub.clone(),
+        username,
+        email: token.email.clone(),
+        full_name: token.email.clone(),
+        phone: None,
+        role: token.role.clone(),
+        status: "active".into(),
+        permissions: role_permissions(&token.role),
+        typ: "access".into(),
+        iat: token.iat,
+        exp: token.exp,
+        jti: token.jti.clone(),
+        organization_id: Some(token.org.clone()),
+        email_verified: true,
+        auth_version: None,
+        auth_source: Some("dx-delegation".into()),
+        tier2_token: None,
+    };
+    Ok((claims, token))
 }
 
 #[derive(Debug, Clone)]
@@ -60,6 +190,9 @@ pub struct AuthUser {
     pub permissions: Vec<String>,
     pub status: String,
     pub language: String,
+    pub organization_id: Option<String>,
+    pub email_verified: bool,
+    pub auth_version: Option<i64>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -68,7 +201,7 @@ pub struct AuthUser {
 pub struct SessionExtras {
     pub auth_source: Option<String>,
     pub tier2_token: Option<String>,
-    pub tier2_refresh_token: Option<String>,
+    pub organization_id: Option<String>,
 }
 
 impl Default for SessionExtras {
@@ -76,7 +209,7 @@ impl Default for SessionExtras {
         Self {
             auth_source: None,
             tier2_token: None,
-            tier2_refresh_token: None,
+            organization_id: None,
         }
     }
 }
@@ -111,6 +244,8 @@ pub fn user_json(user: &AuthUser) -> Value {
         "status": user.status,
         "permissions": user.permissions,
         "language": user.language,
+        "organization_id": user.organization_id,
+        "email_verified": user.email_verified,
         "created_at": user.created_at,
         "updated_at": user.updated_at,
     })
@@ -179,10 +314,20 @@ pub fn demo_session_role(kind: &str) -> String {
     requested
 }
 
-pub fn role_for_identity(config: &Config, email: &str) -> String {
-    let email = email.trim().to_ascii_lowercase();
-    if !email.is_empty() && config.bootstrap_admins.contains(&email) {
-        return ROLE_ADMIN.into();
+pub fn role_for_identity(config: &Config, identity: &VerifiedIdentity) -> String {
+    // Administrative bootstrap is bound to a verified subject and the
+    // deployment's authoritative organization. An email address alone is not
+    // proof of identity and never grants admin.
+    if identity.email_verified {
+        if let Some(org) = identity.organization_id.as_deref() {
+            if config.organization_id.as_deref() == Some(org)
+                && config
+                    .bootstrap_admin_subjects
+                    .contains(&format!("{org}:{}", identity.user_id))
+            {
+                return ROLE_ADMIN.into();
+            }
+        }
     }
     let allowed = [
         ROLE_RESPONDER,
@@ -194,7 +339,7 @@ pub fn role_for_identity(config: &Config, email: &str) -> String {
     if allowed.contains(&config.default_role.as_str()) {
         config.default_role.clone()
     } else {
-        ROLE_RESPONDER.into()
+        ROLE_VOLUNTEER.into()
     }
 }
 
@@ -234,6 +379,9 @@ pub fn shell_user(
         permissions: role_permissions(role),
         status: "active".into(),
         language: "vi".into(),
+        organization_id: None,
+        email_verified: false,
+        auth_version: None,
         created_at: timestamp.clone(),
         updated_at: timestamp,
     }
@@ -259,9 +407,14 @@ fn claims_for(user: &AuthUser, typ: &str, extras: &SessionExtras) -> Claims {
         iat: now,
         exp: now + ttl,
         jti: Uuid::new_v4().to_string(),
+        organization_id: extras
+            .organization_id
+            .clone()
+            .or_else(|| user.organization_id.clone()),
+        email_verified: user.email_verified,
+        auth_version: user.auth_version,
         auth_source: extras.auth_source.clone(),
         tier2_token: extras.tier2_token.clone(),
-        tier2_refresh_token: extras.tier2_refresh_token.clone(),
     }
 }
 
@@ -277,8 +430,14 @@ fn encode_token(config: &Config, claims: &Claims) -> Result<String, ApiError> {
 pub fn issue_session(
     config: &Config,
     user: &AuthUser,
-    extras: SessionExtras,
+    mut extras: SessionExtras,
 ) -> Result<AuthResponse, ApiError> {
+    if extras.organization_id.is_none() {
+        extras.organization_id = user
+            .organization_id
+            .clone()
+            .or_else(|| config.organization_id.clone());
+    }
     let access = claims_for(user, "access", &extras);
     let refresh = claims_for(user, "refresh", &extras);
     Ok(AuthResponse {
@@ -306,6 +465,15 @@ pub fn verify_token(config: &Config, token: &str, expected_type: &str) -> Option
         return None;
     }
     if claims.auth_source.as_deref() != Some("tier2") && !config.demo_auth_allowed() {
+        return None;
+    }
+    if claims.auth_source.as_deref() != Some("service")
+        && claims
+            .organization_id
+            .as_deref()
+            .unwrap_or("")
+            .is_empty()
+    {
         return None;
     }
     Some(claims)
@@ -356,9 +524,11 @@ pub fn service_principal_from_headers(config: &Config, headers: &HeaderMap) -> O
         iat: now,
         exp: now + 60,
         jti: Uuid::new_v4().to_string(),
+        organization_id: config.organization_id.clone(),
+        email_verified: false,
+        auth_version: None,
         auth_source: Some("service".into()),
         tier2_token: None,
-        tier2_refresh_token: None,
     })
 }
 
@@ -399,6 +569,9 @@ pub fn user_from_claims(claims: &Claims) -> AuthUser {
         permissions: claims.permissions.clone(),
         status: claims.status.clone(),
         language: "vi".into(),
+        organization_id: claims.organization_id.clone(),
+        email_verified: claims.email_verified,
+        auth_version: claims.auth_version,
         created_at: crate::now_iso(),
         updated_at: crate::now_iso(),
     }
@@ -413,6 +586,10 @@ pub struct VerifiedIdentity {
     pub user_id: String,
     pub email: String,
     pub display_name: String,
+    pub organization_id: Option<String>,
+    pub email_verified: bool,
+    pub auth_version: Option<i64>,
+    pub kind: String,
     pub access_token: Option<String>,
     pub refresh_token: Option<String>,
     pub expires_in: Option<i64>,
@@ -496,6 +673,14 @@ pub fn identity_from_session(session: &Value) -> Result<VerifiedIdentity, ApiErr
         .and_then(Value::as_i64);
     let mut scopes = scopes_of(session);
     scopes.extend(scopes_of(&user));
+    let organization_id = first_string(&[
+        user.get("org_id"),
+        user.get("organization_id"),
+        user.get("orgId"),
+        session.get("org_id"),
+        session.get("organization_id"),
+        session.get("orgId"),
+    ]);
     Ok(VerifiedIdentity {
         user_id: if user_id.is_empty() {
             format!("user-{email}")
@@ -504,6 +689,13 @@ pub fn identity_from_session(session: &Value) -> Result<VerifiedIdentity, ApiErr
         },
         email,
         display_name,
+        organization_id: (!organization_id.is_empty()).then_some(organization_id),
+        email_verified: user
+            .get("email_verified")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        auth_version: user.get("auth_version").and_then(Value::as_i64),
+        kind: first_string(&[session.get("kind"), user.get("kind")]),
         access_token: (!access_token.is_empty()).then_some(access_token),
         refresh_token: (!refresh_token.is_empty()).then_some(refresh_token),
         expires_in,
@@ -546,6 +738,22 @@ pub fn identity_from_me(raw: &Value) -> Result<VerifiedIdentity, ApiError> {
     } else {
         display_name
     };
+    let organization_id = first_string(&[
+        user.get("org_id"),
+        user.get("organization_id"),
+        user.get("orgId"),
+        raw.get("org_id"),
+        raw.get("organization_id"),
+        raw.get("orgId"),
+        raw.get("org"),
+    ]);
+    if organization_id.is_empty() {
+        return Err(ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "identity_organization_missing",
+            "The identity provider did not return an authoritative organization id.",
+        ));
+    }
     let mut scopes = scopes_of(raw);
     scopes.extend(scopes_of(user));
     Ok(VerifiedIdentity {
@@ -556,6 +764,13 @@ pub fn identity_from_me(raw: &Value) -> Result<VerifiedIdentity, ApiError> {
         },
         email,
         display_name,
+        organization_id: Some(organization_id),
+        email_verified: user
+            .get("email_verified")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        auth_version: user.get("auth_version").and_then(Value::as_i64),
+        kind: first_string(&[raw.get("kind"), user.get("kind")]),
         access_token: None,
         refresh_token: None,
         expires_in: None,
@@ -645,17 +860,54 @@ mod tests {
     }
 
     #[test]
+    fn bootstrap_admin_requires_verified_subject_and_matching_org() {
+        let mut config = Config::for_test("http://127.0.0.1:1");
+        config
+            .bootstrap_admin_subjects
+            .insert("org-a:user-1".into());
+        let mut identity = VerifiedIdentity {
+            user_id: "user-1".into(),
+            email: "ops@example.com".into(),
+            display_name: "Ops".into(),
+            organization_id: Some("org-a".into()),
+            email_verified: true,
+            auth_version: Some(1),
+            kind: "user".into(),
+            access_token: None,
+            refresh_token: None,
+            expires_in: None,
+            scopes: vec![],
+        };
+        assert_eq!(role_for_identity(&config, &identity), ROLE_ADMIN);
+        identity.email_verified = false;
+        assert_ne!(role_for_identity(&config, &identity), ROLE_ADMIN);
+        identity.email_verified = true;
+        identity.organization_id = Some("org-b".into());
+        assert_ne!(role_for_identity(&config, &identity), ROLE_ADMIN);
+        identity.organization_id = Some("org-a".into());
+        identity.user_id = "different-user".into();
+        assert_eq!(role_for_identity(&config, &identity), ROLE_VOLUNTEER);
+        assert_eq!(config.default_role, ROLE_VOLUNTEER);
+    }
+
+    #[test]
     fn tier2_me_projection_accepts_nested_and_flat_user_objects() {
         let nested = identity_from_me(&json!({
-            "user": { "id": "u1", "email": "Duty@Example.com", "displayName": "Duty" }
+            "user": { "id": "u1", "email": "Duty@Example.com", "displayName": "Duty", "org_id": "org-a", "email_verified": true, "auth_version": 1 }
         }))
         .expect("nested user");
         assert_eq!(nested.user_id, "u1");
         assert_eq!(nested.email, "duty@example.com");
         assert_eq!(nested.display_name, "Duty");
-        let flat = identity_from_me(&json!({ "sub": "u2", "email": "ops@example.com" }))
+        let flat = identity_from_me(&json!({ "sub": "u2", "email": "ops@example.com", "org_id": "org-a" }))
             .expect("flat user");
         assert_eq!(flat.user_id, "u2");
         assert!(identity_from_me(&json!({})).is_err());
+        assert_eq!(
+            identity_from_me(&json!({ "user": { "id": "u3", "email": "x@example.com" } }))
+                .unwrap_err()
+                .code,
+            "identity_organization_missing"
+        );
     }
 }

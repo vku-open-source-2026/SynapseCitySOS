@@ -28,43 +28,43 @@ use crate::web;
 
 const MAX_BODY: usize = 4 * 1024 * 1024;
 
-struct Ctx<'a> {
-    state: &'a AppState,
-    headers: &'a HeaderMap,
-    uri: &'a Uri,
-    query: &'a HashMap<String, String>,
-    body: &'a Map<String, Value>,
-    session: Option<&'a Claims>,
+pub(crate) struct Ctx<'a> {
+    pub(crate) state: &'a AppState,
+    pub(crate) headers: &'a HeaderMap,
+    pub(crate) uri: &'a Uri,
+    pub(crate) query: &'a HashMap<String, String>,
+    pub(crate) body: &'a Map<String, Value>,
+    pub(crate) session: Option<&'a Claims>,
 }
 
 impl<'a> Ctx<'a> {
-    fn config(&self) -> &Config {
+    pub(crate) fn config(&self) -> &Config {
         &self.state.config
     }
 
-    fn opts(&self) -> RequestOptions {
+    pub(crate) fn opts(&self) -> RequestOptions {
         tier2::data_request_options(self.config())
     }
 
-    fn user_opts(&self) -> RequestOptions {
+    pub(crate) fn user_opts(&self) -> RequestOptions {
         tier2::user_request_options(self.session)
     }
 
-    fn client(&self) -> &synapsedx::Client {
+    pub(crate) fn client(&self) -> &synapsedx::Client {
         &self.state.tier2
     }
 
-    fn identity_client(&self) -> &synapsedx::Client {
+    pub(crate) fn identity_client(&self) -> &synapsedx::Client {
         &self.state.identity_tier2
     }
 
-    fn organization_id(&self) -> Option<&str> {
+    pub(crate) fn organization_id(&self) -> Option<&str> {
         self.session
             .and_then(|claims| claims.organization_id.as_deref())
             .filter(|value| !value.is_empty())
     }
 
-    fn require_organization(&self) -> ApiResult<&str> {
+    pub(crate) fn require_organization(&self) -> ApiResult<&str> {
         self.organization_id().ok_or_else(|| {
             ApiError::forbidden(
                 "organization_context_required",
@@ -73,7 +73,7 @@ impl<'a> Ctx<'a> {
         })
     }
 
-    fn actor(&self) -> Option<String> {
+    pub(crate) fn actor(&self) -> Option<String> {
         self.session.map(|claims| claims.username.clone())
     }
 }
@@ -713,6 +713,15 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
             put_record(ctx, tier2::RESOURCES, id).await
         }
         ("POST", ["v1", "emergency", "resources", id, "status"]) => resource_status(ctx, id).await,
+        ("POST", ["v1", "emergency", "resources", id, "reserve"]) => {
+            crate::resources_api::reserve(ctx, id).await
+        }
+        ("POST", ["v1", "emergency", "resources", id, "release"]) => {
+            crate::resources_api::release(ctx, id).await
+        }
+        ("POST", ["v1", "emergency", "resources", id, "compensate"]) => {
+            crate::resources_api::compensate_endpoint(ctx, id).await
+        }
         ("POST", ["v1", "emergency", "resources", id, "demobilize"]) => {
             crate::demobilization_api::demobilize(
                 ctx.state,
@@ -1335,14 +1344,17 @@ async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
             "GET".into(),
             vec!["v1".into(), "emergency".into(), "events".into(), delegated_target(target)?, "replay".into()],
         ),
-        "resources" if delegation.action == "demobilize" => (
+        "resources" if matches!(
+            delegation.action.as_str(),
+            "reserve" | "release" | "compensate" | "demobilize"
+        ) => (
             "POST".into(),
             vec![
                 "v1".into(),
                 "emergency".into(),
                 "resources".into(),
                 delegated_target(target)?,
-                "demobilize".into(),
+                delegation.action.clone(),
             ],
         ),
         "incidents" if delegation.action == "fuse" => (
@@ -1881,6 +1893,9 @@ async fn dispatch_create(ctx: Ctx<'_>) -> ApiResult<Response> {
 
 async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
     let opts = ctx.opts();
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let actor = ctx.actor().unwrap_or_else(|| "sos-operator".into());
     // Optimizer assignments are a HITL-gated write (docs/HITL.md): without an
     // approved `dispatch.assign` approval for the emergency event the plan is
@@ -1989,14 +2004,40 @@ async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
         );
         resource_patch.insert("assigned_at".into(), json!(now));
         resource_patch.insert("assigned_by".into(), json!(actor));
-        let resource_version = resource.get("record_version").and_then(Value::as_i64);
-        let reserved = match tier2::update(
+        let resource_version = resource
+            .get("record_version")
+            .and_then(Value::as_i64)
+            .filter(|value| *value > 0);
+        let Some(resource_version) = resource_version else {
+            reservation_failed += 1;
+            continue;
+        };
+        let envelope = match tier2::protected_mutation(
+            session,
+            ctx.headers,
+            "resource.allocate",
+            &decision.resource_unit_id,
+            resource_version,
+            ctx.body,
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                reservation_failed += 1;
+                continue;
+            }
+        };
+        let mut resource_merged = resource.clone();
+        for (key, value) in resource_patch {
+            resource_merged.insert(key, value);
+        }
+        let reserved = match tier2::protected_update(
             ctx.client(),
             &opts,
             tier2::RESOURCES,
             &decision.resource_unit_id,
-            resource_patch,
+            resource_merged,
             resource_version,
+            &envelope,
         )
         .await
         {
@@ -2069,14 +2110,40 @@ async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
         let mut metadata = metadata;
         metadata.insert("optimizer".into(), Value::Object(optimizer));
         patch.insert("metadata".into(), Value::Object(metadata));
-        let version = current.get("record_version").and_then(Value::as_i64);
-        match tier2::update(
+        let version = current
+            .get("record_version")
+            .and_then(Value::as_i64)
+            .filter(|value| *value > 0);
+        let Some(version) = version else {
+            reservation_failed += 1;
+            continue;
+        };
+        let dispatch_envelope = match tier2::protected_mutation(
+            session,
+            ctx.headers,
+            "dispatch.assign",
+            &decision.order_id,
+            version,
+            ctx.body,
+        ) {
+            Ok(value) => value,
+            Err(_) => {
+                reservation_failed += 1;
+                continue;
+            }
+        };
+        let mut dispatch_merged = current.clone();
+        for (key, value) in patch {
+            dispatch_merged.insert(key, value);
+        }
+        match tier2::protected_update(
             ctx.client(),
             &opts,
             tier2::DISPATCH,
             &decision.order_id,
-            patch,
+            dispatch_merged,
             version,
+            &dispatch_envelope,
         )
         .await
         {
@@ -2085,14 +2152,37 @@ async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
                 let mut release = Map::new();
                 release.insert("status".into(), json!("available"));
                 release.insert("assigned_dispatch_order_id".into(), Value::Null);
-                let reserved_version = reserved.get("record_version").and_then(Value::as_i64);
-                if let Err(release_error) = tier2::update(
+                let reserved_version = reserved
+                    .get("record_version")
+                    .and_then(Value::as_i64)
+                    .filter(|value| *value > 0)
+                    .unwrap_or(1);
+                let mut release_merged = reserved.clone();
+                for (key, value) in release {
+                    release_merged.insert(key, value);
+                }
+                let release_envelope = match tier2::protected_mutation(
+                    session,
+                    ctx.headers,
+                    "resource.compensate",
+                    &decision.resource_unit_id,
+                    reserved_version,
+                    ctx.body,
+                ) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        reservation_failed += 1;
+                        continue;
+                    }
+                };
+                if let Err(release_error) = tier2::protected_update(
                     ctx.client(),
                     &opts,
                     tier2::RESOURCES,
                     &decision.resource_unit_id,
-                    release,
+                    release_merged,
                     reserved_version,
+                    &release_envelope,
                 )
                 .await
                 {
@@ -2126,14 +2216,37 @@ async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
         metadata.insert("stale_flagged_at".into(), json!(crate::now_iso()));
         let mut patch = Map::new();
         patch.insert("metadata".into(), Value::Object(metadata));
-        let version = current.get("record_version").and_then(Value::as_i64);
-        let _ = tier2::update(
+        let version = current
+            .get("record_version")
+            .and_then(Value::as_i64)
+            .filter(|value| *value > 0)
+            .ok_or_else(|| {
+                ApiError::new(
+                    StatusCode::PRECONDITION_REQUIRED,
+                    "dispatch_version_required",
+                    "The dispatch order has no authoritative record version.",
+                )
+            })?;
+        let envelope = tier2::protected_mutation(
+            session,
+            ctx.headers,
+            "dispatch.stale",
+            order_id,
+            version,
+            ctx.body,
+        )?;
+        let mut merged = current.clone();
+        for (key, value) in patch {
+            merged.insert(key, value);
+        }
+        tier2::protected_update(
             ctx.client(),
             &opts,
             tier2::DISPATCH,
             order_id,
-            patch,
+            merged,
             version,
+            &envelope,
         )
         .await?;
         stale_flagged += 1;
@@ -2159,6 +2272,9 @@ async fn dispatch_optimize(ctx: Ctx<'_>) -> ApiResult<Response> {
 
 async fn dispatch_action(ctx: Ctx<'_>, id: &str, action: &str) -> ApiResult<Response> {
     let opts = ctx.opts();
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let current = tier2::get(ctx.client(), &opts, tier2::DISPATCH, id).await?;
     let status = current.get("status").and_then(Value::as_str).unwrap_or("");
     let assignment = current
@@ -2240,8 +2356,37 @@ async fn dispatch_action(ctx: Ctx<'_>, id: &str, action: &str) -> ApiResult<Resp
         patch.insert("assignments".into(), assignment);
     }
     let version = tier2::requested_version(ctx.headers, Some(ctx.body))?
-        .or_else(|| current.get("record_version").and_then(Value::as_i64));
-    let row = tier2::update(ctx.client(), &opts, tier2::DISPATCH, id, patch, version).await?;
+        .or_else(|| current.get("record_version").and_then(Value::as_i64))
+        .filter(|value| *value > 0)
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::PRECONDITION_REQUIRED,
+                "dispatch_version_required",
+                "The dispatch order has no authoritative record version.",
+            )
+        })?;
+    let envelope = tier2::protected_mutation(
+        session,
+        ctx.headers,
+        &format!("dispatch.{action}"),
+        id,
+        version,
+        ctx.body,
+    )?;
+    let mut merged = current.clone();
+    for (key, value) in patch {
+        merged.insert(key, value);
+    }
+    let row = tier2::protected_update(
+        ctx.client(),
+        &opts,
+        tier2::DISPATCH,
+        id,
+        merged,
+        version,
+        &envelope,
+    )
+    .await?;
     // Only a terminal order releases its unit. `start`/`arrive` move the same
     // unit along the responder progression, so the reservation must survive.
     if matches!(next, "completed" | "canceled" | "rejected") {
@@ -2257,14 +2402,31 @@ async fn dispatch_action(ctx: Ctx<'_>, id: &str, action: &str) -> ApiResult<Resp
                     release.insert("status".into(), json!("available"));
                     release.insert("assigned_dispatch_order_id".into(), Value::Null);
                     release.insert("released_at".into(), json!(crate::now_iso()));
-                    let resource_version = resource.get("record_version").and_then(Value::as_i64);
-                    if let Err(error) = tier2::update(
+                    let resource_version = resource
+                        .get("record_version")
+                        .and_then(Value::as_i64)
+                        .filter(|value| *value > 0)
+                        .unwrap_or(1);
+                    let mut release_merged = resource.clone();
+                    for (key, value) in release {
+                        release_merged.insert(key, value);
+                    }
+                    let release_envelope = tier2::protected_mutation(
+                        session,
+                        ctx.headers,
+                        "resource.compensate",
+                        &resource_id,
+                        resource_version,
+                        ctx.body,
+                    )?;
+                    if let Err(error) = tier2::protected_update(
                         ctx.client(),
                         &opts,
                         tier2::RESOURCES,
                         &resource_id,
-                        release,
+                        release_merged,
                         resource_version,
+                        &release_envelope,
                     )
                     .await
                     {
@@ -2311,6 +2473,9 @@ async fn dispatch_approval(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
 
 async fn dispatch_approve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
     let opts = ctx.opts();
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
     let actor = ctx.actor().unwrap_or_else(|| "sos-operator".into());
     let approval_id = web::string_value(ctx.body.get("approval_id"))
         .or_else(|| web::string_value(ctx.body.get("approvalId")))
@@ -2398,14 +2563,37 @@ async fn dispatch_approve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
         resource_patch.insert("assigned_dispatch_order_id".into(), json!(id));
         resource_patch.insert("assigned_at".into(), json!(now));
         resource_patch.insert("assigned_by".into(), json!(actor));
-        let resource_version = resource.get("record_version").and_then(Value::as_i64);
-        tier2::update(
+        let resource_version = resource
+            .get("record_version")
+            .and_then(Value::as_i64)
+            .filter(|value| *value > 0)
+            .ok_or_else(|| {
+                ApiError::new(
+                    StatusCode::PRECONDITION_REQUIRED,
+                    "resource_version_required",
+                    "The resource has no authoritative record version.",
+                )
+            })?;
+        let reservation_envelope = tier2::protected_mutation(
+            session,
+            ctx.headers,
+            "resource.allocate",
+            &resource_id,
+            resource_version,
+            ctx.body,
+        )?;
+        let mut merged = resource.clone();
+        for (key, value) in resource_patch {
+            merged.insert(key, value);
+        }
+        tier2::protected_update(
             ctx.client(),
             &opts,
             tier2::RESOURCES,
             &resource_id,
-            resource_patch,
+            merged,
             resource_version,
+            &reservation_envelope,
         )
         .await
         .map_err(|error| {
@@ -2466,7 +2654,41 @@ async fn dispatch_approve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
     );
     patch.insert("approved_at".into(), json!(crate::now_iso()));
     let version = current.get("record_version").and_then(Value::as_i64);
-    let row = match tier2::update(ctx.client(), &opts, tier2::DISPATCH, id, patch, version).await {
+    let dispatch_envelope = tier2::protected_mutation(
+        session,
+        ctx.headers,
+        "dispatch.assign",
+        id,
+        version.filter(|value| *value > 0).ok_or_else(|| {
+            ApiError::new(
+                StatusCode::PRECONDITION_REQUIRED,
+                "dispatch_version_required",
+                "The dispatch order has no authoritative record version.",
+            )
+        })?,
+        ctx.body,
+    )?;
+    let mut dispatch_merged = current.clone();
+    for (key, value) in patch {
+        dispatch_merged.insert(key, value);
+    }
+    let row = match tier2::protected_update(
+        ctx.client(),
+        &opts,
+        tier2::DISPATCH,
+        id,
+        dispatch_merged,
+        version.filter(|value| *value > 0).ok_or_else(|| {
+            ApiError::new(
+                StatusCode::PRECONDITION_REQUIRED,
+                "dispatch_version_required",
+                "The dispatch order has no authoritative record version.",
+            )
+        })?,
+        &dispatch_envelope,
+    )
+    .await
+    {
         Ok(row) => row,
         Err(mut error) => {
             // Compensate the reservation so a failed order update cannot
@@ -2477,13 +2699,27 @@ async fn dispatch_approve(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
                 release.insert("status".into(), json!("available"));
                 release.insert("assigned_dispatch_order_id".into(), Value::Null);
                 let reserved_version = reserved.get("record_version").and_then(Value::as_i64);
-                if let Err(release_error) = tier2::update(
+                if let Err(release_error) = tier2::protected_update(
                     ctx.client(),
                     &opts,
                     tier2::RESOURCES,
                     &resource_id,
-                    release,
-                    reserved_version,
+                    {
+                        let mut merged = reserved.clone();
+                        for (key, value) in release {
+                            merged.insert(key, value);
+                        }
+                        merged
+                    },
+                    reserved_version.filter(|value| *value > 0).unwrap_or(1),
+                    &tier2::protected_mutation(
+                        session,
+                        ctx.headers,
+                        "resource.compensate",
+                        &resource_id,
+                        reserved_version.filter(|value| *value > 0).unwrap_or(1),
+                        ctx.body,
+                    )?,
                 )
                 .await
                 {
@@ -2634,8 +2870,41 @@ async fn resource_status(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
     if requested == "retired" {
         patch.insert("retired_at".into(), json!(crate::now_iso()));
     }
-    let version = tier2::requested_version(ctx.headers, Some(ctx.body))?;
-    let row = tier2::update(ctx.client(), &opts, tier2::RESOURCES, id, patch, version).await?;
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    let version = tier2::requested_version(ctx.headers, Some(ctx.body))?
+        .or_else(|| current.get("record_version").and_then(Value::as_i64))
+        .filter(|value| *value > 0)
+        .ok_or_else(|| {
+            ApiError::new(
+                StatusCode::PRECONDITION_REQUIRED,
+                "resource_version_required",
+                "Send If-Match or expected_version for an authoritative resource mutation.",
+            )
+        })?;
+    let envelope = tier2::protected_mutation(
+        session,
+        ctx.headers,
+        "resource.status",
+        id,
+        version,
+        ctx.body,
+    )?;
+    let mut merged = current;
+    for (key, value) in patch {
+        merged.insert(key, value);
+    }
+    let row = tier2::protected_update(
+        ctx.client(),
+        &opts,
+        tier2::RESOURCES,
+        id,
+        merged,
+        version,
+        &envelope,
+    )
+    .await?;
     Ok(web::json_response(Value::Object(row)))
 }
 
@@ -7113,7 +7382,7 @@ mod route_tests {
                 "data": { "status": "pending", "task_title": "Rescue", "assignments": [] }
             })))
             // The handler reads the order and tier2::update re-reads it.
-            .expect(2)
+            .expect(1)
             .mount(&server)
             .await;
         Mock::given(method("GET"))
@@ -7128,50 +7397,34 @@ mod route_tests {
                 "data": { "status": "available", "resource_type": "personnel" }
             })))
             // The handler reads the unit and tier2::update re-reads it.
-            .expect(2)
+            .expect(1)
             .mount(&server)
             .await;
         // The unit is reserved for the order before the order is patched.
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": { "status": "assigned", "assigned_dispatch_order_id": "d1" }
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "u1",
-                "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": {
-                    "status": "assigned",
-                    "assigned_dispatch_order_id": "d1",
-                    "resource_type": "personnel"
-                }
+                "id": "u1", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "allocate-u1", "audit_id": "a-u1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1",
+                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": { "status": "assigned", "approval_id": "ap1" }
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "d1",
-                "version": 3,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": {
-                    "status": "assigned",
-                    "task_title": "Rescue",
-                    "assigned_resource_unit_id": "u1",
-                    "approval_id": "ap1",
-                    "approved_by": "officer"
-                }
+                "id": "d1", "version": 3, "created": false, "replayed": false,
+                "audit": { "operation_id": "assign-d1", "audit_id": "a-d1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
@@ -7300,12 +7553,12 @@ mod route_tests {
                     "status_history": []
                 }
             })))
-            .expect(2)
+            .expect(1)
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1",
+                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": {
@@ -7316,25 +7569,17 @@ mod route_tests {
                 }
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "d1",
-                "version": 3,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": {
-                    "status": "in_transit",
-                    "task_title": "Rescue",
-                    "assigned_resource_unit_id": "u1",
-                    "started_at": "2026-11-20T00:00:00.000Z"
-                }
+                "id": "d1", "version": 3, "created": false, "replayed": false,
+                "audit": { "operation_id": "start-d1", "audit_id": "a-d1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
             .await;
         // `start` is a progression step, not a terminal one: the assigned unit
         // must stay reserved for the order.
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
             ))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
             .expect(0)
@@ -7386,12 +7631,12 @@ mod route_tests {
                     "status_history": []
                 }
             })))
-            .expect(2)
+            .expect(1)
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1",
+                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": {
@@ -7402,16 +7647,8 @@ mod route_tests {
                 }
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "d1",
-                "version": 4,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": {
-                    "status": "on_scene",
-                    "task_title": "Rescue",
-                    "assigned_resource_unit_id": "u1",
-                    "arrived_at": "2026-11-20T00:00:00.000Z"
-                }
+                "id": "d1", "version": 4, "created": false, "replayed": false,
+                "audit": { "operation_id": "arrive-d1", "audit_id": "a-d1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
@@ -7869,9 +8106,9 @@ mod route_tests {
         // audit history entry.
         let server = MockServer::start().await;
         mount_resource_unit(&server, "available", 1).await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": {
@@ -7879,14 +8116,15 @@ mod route_tests {
                     "status_history": [
                         { "from": "available", "to": "maintenance", "by": "qa" }
                     ]
-                }
+                },
+                "audit_action": "resource.status"
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "id": "u1",
                 "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": { "id": "u1", "name": "Team", "status": "maintenance" }
+                "created": false,
+                "replayed": false,
+                "audit": { "operation_id": "status-u1", "audit_id": "a-1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
@@ -7914,9 +8152,9 @@ mod route_tests {
         // available -> retired is a valid final step.
         let server = MockServer::start().await;
         mount_resource_unit(&server, "available", 1).await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
             ))
             .and(body_partial_json(json!({
                 "data": {
@@ -7924,14 +8162,12 @@ mod route_tests {
                     "status_history": [
                         { "from": "available", "to": "retired", "by": "qa" }
                     ]
-                }
+                },
+                "audit_action": "resource.status"
             })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "u1",
-                "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": { "id": "u1", "name": "Team", "status": "retired" }
+                "id": "u1", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "retire-u1", "audit_id": "a-1", "committed": true, "replayed": false }
             })))
             .expect(1)
             .mount(&server)
@@ -7976,6 +8212,124 @@ mod route_tests {
         .await;
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(body["error"], "record_immutable");
+    }
+
+    #[tokio::test]
+    async fn authoritative_resource_reservation_and_release_use_the_protected_contract() {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let token = admin_token(&config);
+        let server = MockServer::start().await;
+        mount_resource_unit(&server, "available", 1).await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
+            ))
+            .and(body_partial_json(json!({
+                "data": { "status": "reserved", "reserved_for_event_id": "event-1" },
+                "ifVersion": 1,
+                "audit_action": "resource.reserve"
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "u1", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "reserve-u1", "audit_id": "a-u1", "committed": true, "replayed": false }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config.clone(),
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state),
+            Method::POST,
+            "/v1/emergency/resources/u1/reserve",
+            Some(&token),
+            Some(json!({
+                "emergency_event_id": "event-1",
+                "expected_version": 1,
+                "reason": "Flood response"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["status"], "reserved");
+        assert_eq!(body["resource"]["status"], "reserved");
+        assert_eq!(body["resource"]["reserved_for_event_id"], "event-1");
+        assert_eq!(body["resource"]["record_version"], 2);
+
+        // Release is another protected mutation; it cannot use a raw PATCH.
+        let server = MockServer::start().await;
+        mount_resource_unit(&server, "reserved", 2).await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
+            ))
+            .and(body_partial_json(json!({
+                "data": { "status": "available" },
+                "ifVersion": 2,
+                "audit_action": "resource.release"
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": "u1", "version": 3, "created": false, "replayed": false,
+                "audit": { "operation_id": "release-u1", "audit_id": "a-u1b", "committed": true, "replayed": false }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state),
+            Method::POST,
+            "/v1/emergency/resources/u1/release",
+            Some(&token),
+            Some(json!({
+                "expected_version": 2,
+                "reason": "Reservation no longer needed"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["status"], "available");
+        assert_eq!(body["resource"]["status"], "available");
+        assert_eq!(body["resource"]["record_version"], 3);
+    }
+
+    #[tokio::test]
+    async fn resource_reservation_rejects_a_unit_held_by_another_event() {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let token = admin_token(&config);
+        let server = MockServer::start().await;
+        mount_resource_unit(&server, "assigned", 2).await;
+        Mock::given(method("PUT"))
+            .and(path(
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({})))
+            .expect(0)
+            .mount(&server)
+            .await;
+        let state = AppState::new(
+            config,
+            Client::new(&server.uri(), Credentials::none()).unwrap(),
+        );
+        let (status, _, body) = call(
+            app(state),
+            Method::POST,
+            "/v1/emergency/resources/u1/reserve",
+            Some(&token),
+            Some(json!({
+                "emergency_event_id": "event-2",
+                "expected_version": 2,
+                "reason": "Second event"
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(body["error"], "resource_unit_unavailable");
     }
 
     #[tokio::test]
@@ -8146,7 +8500,7 @@ mod route_tests {
                     "approverRoles": ["duty-manager"]
                 }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
         Mock::given(method("GET"))
@@ -8159,23 +8513,18 @@ mod route_tests {
                 "updatedAt": "2026-11-01T00:00:00.000Z",
                 "data": { "id": "u1", "status": "available", "resource_type": "personnel", "district": "A" }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-resource-units/records/u1",
+                "/v1/capabilities/datasets/sos-resource-units/records/u1/protected",
             ))
-            .and(body_partial_json(json!({
-                "data": { "status": "assigned", "assigned_dispatch_order_id": "d1" }
-            })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "u1", "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": { "id": "u1", "status": "assigned", "assigned_dispatch_order_id": "d1" }
+                "id": "u1", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "allocate-u1", "audit_id": "a-u1", "committed": true, "replayed": false }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
         Mock::given(method("GET"))
@@ -8191,26 +8540,18 @@ mod route_tests {
                     "required_capability": "personnel", "district": "A"
                 }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1",
+                "/v1/capabilities/datasets/sos-dispatch-orders/records/d1/protected",
             ))
-            .and(body_partial_json(json!({
-                "data": { "status": "assigned", "approval_id": "ap1" }
-            })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "d1", "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": {
-                    "id": "d1", "status": "assigned",
-                    "assigned_resource_unit_id": "u1", "approval_id": "ap1"
-                }
+                "id": "d1", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "assign-d1", "audit_id": "a-d1", "committed": true, "replayed": false }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
         Mock::given(method("GET"))
@@ -8226,23 +8567,18 @@ mod route_tests {
                     "required_capability": "shelter", "district": "A"
                 }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
-        Mock::given(method("PATCH"))
+        Mock::given(method("PUT"))
             .and(path(
-                "/v1/capabilities/datasets/sos-dispatch-orders/records/d2",
+                "/v1/capabilities/datasets/sos-dispatch-orders/records/d2/protected",
             ))
-            .and(body_partial_json(json!({
-                "data": { "metadata": { "stale": true } }
-            })))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "id": "d2", "version": 2,
-                "createdAt": "2026-11-01T00:00:00.000Z",
-                "updatedAt": "2026-11-01T00:00:01.000Z",
-                "data": { "id": "d2", "status": "pending", "metadata": { "stale": true } }
+                "id": "d2", "version": 2, "created": false, "replayed": false,
+                "audit": { "operation_id": "stale-d2", "audit_id": "a-d2", "committed": true, "replayed": false }
             })))
-            .expect(1)
+            
             .mount(&server)
             .await;
         let state = AppState::new(

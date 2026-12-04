@@ -53,6 +53,7 @@ class Store {
     this.records = new Map();
     this.audit = [];
     this.notifications = [];
+    this.protectedOperations = new Map();
   }
   ensureDataset(spec) {
     if (!this.datasets.has(spec.slug)) {
@@ -155,6 +156,33 @@ const server = createServer(async (req, res) => {
     const body = await readBody(req);
     store.audit.push(body);
     return json(res, 201, { id: body.eventId || `audit-${store.audit.length}`, state: "appended" });
+  }
+  const protectedMatch = path.match(/^\/v1\/capabilities\/datasets\/([^/]+)\/records\/([^/]+)\/protected$/);
+  if (protectedMatch && req.method === "PUT") {
+    const [, datasetId, recordId] = protectedMatch;
+    const body = await readBody(req);
+    const operationId = String(body.operation_id || "");
+    const fingerprint = String(body.request_fingerprint || "");
+    if (!operationId || !fingerprint) return json(res, 400, { error: "protected_envelope_required" });
+    const key = `${datasetId}:${operationId}`;
+    const existing = store.protectedOperations.get(key);
+    if (existing) {
+      if (existing.fingerprint !== fingerprint) return json(res, 409, { error: "protected_operation_conflict" });
+      return json(res, 200, { ...existing.result, replayed: true });
+    }
+    const result = store.update(datasetId, recordId, body.data ?? {}, body.ifVersion);
+    if (result.missing) return json(res, 404, { error: "record_not_found" });
+    if (result.conflict) return json(res, 409, { error: "record_version_conflict", current_version: result.current });
+    const committed = {
+      id: recordId,
+      version: result.version,
+      created: false,
+      replayed: false,
+      audit: { operation_id: operationId, audit_id: `audit-${operationId}`, committed: true, replayed: false },
+    };
+    store.protectedOperations.set(key, { fingerprint, result: committed });
+    store.audit.push({ operation_id: operationId, request_fingerprint: fingerprint, dataset: datasetId, record_id: recordId, action: body.audit_action, data: result.data, at: new Date().toISOString() });
+    return json(res, 200, committed);
   }
   const datasetMatch = path.match(/^\/v1\/capabilities\/datasets(?:\/([^/]+))?(?:\/records(?:\/([^/]+))?)?$/);
   const isRecordsPath = path.includes("/records");
@@ -605,6 +633,59 @@ try {
     condition: "good", consumed_quantity: 40, remaining_quantity: 60, unit: "litre",
   });
   trace("K31", "demobilize an eligible resource and reconcile inventory", `status=${demobilized.status} reconciled=${demobilized.inventory_reconciled}`, demobilized.status === "available" && demobilized.inventory_reconciled === true ? "PASS" : "FAIL", { resource_id: resourceId });
+
+  // Authoritative reservation / conflict / release / compensation flow.
+  const reservable = await api("POST", "/v1/emergency/resources", {
+    name: "Rapid response boat (synthetic)", resource_type: "boat", status: "available",
+  }, 201);
+  const reservableId = reservable.id;
+  const reservedA = await api("POST", `/v1/emergency/resources/${reservableId}/reserve`, {
+    emergency_event_id: "event-a", expected_version: reservable.record_version,
+    reason: "F01 first incident requests the shared boat", idempotency_key: "F01-reserve-a",
+  });
+  trace("F01", "first incident reserves the shared boat through the protected contract",
+    `status=${reservedA.status} version=${reservedA.resource?.record_version}`,
+    reservedA.status === "reserved" && reservedA.resource?.reserved_for_event_id === "event-a" ? "PASS" : "FAIL",
+    { resource_id: reservableId, operation_id: reservedA.operation_id });
+
+  const competing = await api("POST", `/v1/emergency/resources/${reservableId}/reserve`, {
+    emergency_event_id: "event-b", expected_version: reservedA.resource.record_version,
+    reason: "F01 second incident requests the same boat", idempotency_key: "F01-reserve-b",
+  }, 409);
+  trace("F02", "a second incident cannot double-allocate the reserved boat",
+    `error=${competing.error}`, competing.error === "resource_unit_unavailable" ? "PASS" : "FAIL",
+    { resource_id: reservableId });
+
+  const released = await api("POST", `/v1/emergency/resources/${reservableId}/release`, {
+    expected_version: reservedA.resource.record_version, reason: "F16 downstream work completed",
+    idempotency_key: "F16-release",
+  });
+  trace("F16", "release returns the exclusive reservation to the pool",
+    `status=${released.status} version=${released.resource?.record_version}`,
+    released.status === "available" ? "PASS" : "FAIL", { resource_id: reservableId });
+
+  const reservedB = await api("POST", `/v1/emergency/resources/${reservableId}/reserve`, {
+    emergency_event_id: "event-b", expected_version: released.resource.record_version,
+    reason: "F17 prepare a reservation that will be compensated", idempotency_key: "F17-reserve-b",
+  });
+  const compensated = await api("POST", `/v1/emergency/resources/${reservableId}/compensate`, {
+    expected_version: reservedB.resource.record_version,
+    reason: "F17 downstream allocation failed; compensate the stale reservation",
+    idempotency_key: "F17-compensate",
+  });
+  trace("F17", "failed downstream allocation is compensated to an available unit",
+    `status=${compensated.status} version=${compensated.resource?.record_version}`,
+    compensated.status === "available" ? "PASS" : "FAIL", { resource_id: reservableId });
+
+  const compensatedReplay = await api("POST", `/v1/emergency/resources/${reservableId}/compensate`, {
+    expected_version: reservedB.resource.record_version,
+    reason: "F17 downstream allocation failed; compensate the stale reservation",
+    idempotency_key: "F17-compensate",
+  });
+  trace("F19", "compensation is idempotent after a lost response and process boundary",
+    `replayed=${compensatedReplay.resource?.replayed} version=${compensatedReplay.resource?.record_version}`,
+    compensatedReplay.resource?.record_version === compensated.resource?.record_version ? "PASS" : "FAIL",
+    { resource_id: reservableId });
 
   const planBefore = store.get("sos-eop-plans", "eop-recovery-a");
   const planVersion = planBefore.version;

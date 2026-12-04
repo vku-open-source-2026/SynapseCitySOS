@@ -17,8 +17,14 @@ services:
       # Identity is verified by the Tier-2 auth capability (Tier-1 IAM backed).
       # `demo` is refused when NODE_ENV=production.
       SOS_AUTH_MODE: ${SOS_AUTH_MODE:-tier2}
-      SOS_BOOTSTRAP_ADMIN_EMAILS: ${SOS_BOOTSTRAP_ADMIN_EMAILS:-}
-      SOS_AUTH_DEFAULT_ROLE: ${SOS_AUTH_DEFAULT_ROLE:-responder}
+      SOS_ORGANIZATION_ID: ${SOS_ORGANIZATION_ID:-}
+      SOS_BOOTSTRAP_ADMIN_SUBJECTS: ${SOS_BOOTSTRAP_ADMIN_SUBJECTS:-}
+      SOS_AUTH_DEFAULT_ROLE: ${SOS_AUTH_DEFAULT_ROLE:-volunteer}
+      SOS_SESSION_REVALIDATE_SECONDS: ${SOS_SESSION_REVALIDATE_SECONDS:-60}
+      SOS_NOTIFICATIONS_ENABLED: ${SOS_NOTIFICATIONS_ENABLED:-false}
+      SOS_DELEGATION_SECRET: ${SOS_DELEGATION_SECRET:-}
+      SOS_DELEGATION_MAX_TTL_SECONDS: ${SOS_DELEGATION_MAX_TTL_SECONDS:-120}
+      SOS_AUDIT_ENABLED: ${SOS_AUDIT_ENABLED:-false}
       # Scoped service principal accepted only by POST /v1/hazards/ingest.
       # Configure the Tier-2 scheduled ingest with this bearer secret.
       SOS_INGEST_SERVICE_TOKEN: ${SOS_INGEST_SERVICE_TOKEN:-}
@@ -53,6 +59,7 @@ services:
       CONSOLE_URL: http://console:80
       CORS_ORIGIN: https://sos.synapsecity.sbs
       GATEWAY_TIMEOUT_MS: ${GATEWAY_TIMEOUT_MS:-10000}
+      GATEWAY_AI_TIMEOUT_MS: ${GATEWAY_AI_TIMEOUT_MS:-60000}
       GATEWAY_CONSOLE_TIMEOUT_MS: ${GATEWAY_CONSOLE_TIMEOUT_MS:-15000}
     healthcheck:
       test: ["CMD", "/usr/local/bin/synapsecity-sos-gateway", "--healthcheck"]

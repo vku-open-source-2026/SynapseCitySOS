@@ -71,8 +71,11 @@ projections are read through Tier-2 SynapseLDS publication. `/v1/geo`,
 - dispatch orders and responder assignment;
 - emergency resource units (personnel, vehicles, medical supplies, equipment,
   shelters);
+- operational tickets with accountable ownership, transfer/handoff,
+  delegation, assistance, dependencies, escalation and routing suggestions;
+- versioned damage assessments that preserve unknown quantities as unknown;
 - SITREP and deltas;
-- AAR;
+- AAR with ticket routing/ownership metrics;
 - live hazard SSE stream;
 - emergency command centre, phase boards and rescue operation view;
 - public hazard/emergency map;
@@ -235,6 +238,8 @@ GET  /v1/sos
 *    /v1/emergency/resources
 *    /v1/emergency/sitrep
 *    /v1/emergency/after-action
+*    /v1/emergency/tickets
+*    /v1/emergency/damage-assessments
 *    /v1/emergency/stream/hazards
 *    /v1/hazards
 *    /v1/geo
@@ -252,8 +257,10 @@ still require a verified principal and the permission matrix below.
 
 Internal emergency routes require `Authorization: Bearer <access_token>` and an
 explicit permission: reads need `emergency:read`, event/SITREP writes need
-`emergency:write`, dispatch/resource/hazard mutations need
-`emergency:dispatch`, and EOP approval/publication needs `emergency:eop`.
+`emergency:write`, dispatch/resource/hazard mutations and ticket
+verify/close/assign need `emergency:dispatch`, and EOP approval/publication
+needs `emergency:eop`. Ticket and damage reads additionally require
+`emergency:write`; HITL reads/decisions require `emergency:dispatch`.
 A valid but low-privilege session receives `403` with a stable `error` code.
 The role→permission matrix is:
 

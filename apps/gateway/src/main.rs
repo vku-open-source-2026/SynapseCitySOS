@@ -79,6 +79,7 @@ pub struct AppState {
     pub console: String,
     pub cors_origin: String,
     pub timeout: Duration,
+    pub ai_timeout: Duration,
     pub console_timeout: Duration,
     pub client: reqwest::Client,
     pub metrics: Arc<Mutex<BTreeMap<String, GatewayMetric>>>,
@@ -520,14 +521,23 @@ async fn proxy_to_sos(
     let is_body_method = method != Method::GET && method != Method::HEAD;
     // The hazard feed is long-lived; a whole-request timeout would cut every
     // SSE connection at the normal API timeout even though the body streams.
+    // AI drafting has its own upstream budget (SOS waits up to 45 s); the
+    // ordinary 10 s API timeout must not silently truncate it.
     let is_event_stream = target.starts_with("/v1/emergency/stream/");
+    let request_timeout = if is_event_stream {
+        None
+    } else if target.starts_with("/v1/ai") {
+        Some(state.ai_timeout)
+    } else {
+        Some(state.timeout)
+    };
 
     let mut upstream = state.client.request(
         reqwest::Method::from_bytes(method.as_str().as_bytes()).unwrap_or(reqwest::Method::GET),
         format!("{}{}", state.upstream, target),
     );
-    if !is_event_stream {
-        upstream = upstream.timeout(state.timeout);
+    if let Some(timeout) = request_timeout {
+        upstream = upstream.timeout(timeout);
     }
 
     for name in FORWARDED_REQUEST_HEADERS {
@@ -628,7 +638,10 @@ async fn proxy_to_sos(
             [("content-type", "application/json")],
             json!({
                 "error": "upstream_timeout",
-                "message": format!("sos-service did not respond within {}ms", state.timeout.as_millis()),
+                "message": format!(
+                    "sos-service did not respond within {}ms",
+                    request_timeout.unwrap_or_default().as_millis()
+                ),
             })
             .to_string(),
         )
@@ -760,6 +773,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(|value| value.parse().ok())
             .unwrap_or(10_000),
     );
+    let ai_timeout = Duration::from_millis(
+        std::env::var("GATEWAY_AI_TIMEOUT_MS")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(60_000),
+    );
     let console_timeout = Duration::from_millis(
         std::env::var("GATEWAY_CONSOLE_TIMEOUT_MS")
             .ok()
@@ -772,6 +791,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         console,
         cors_origin,
         timeout,
+        ai_timeout,
         console_timeout,
         client: reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(5))
@@ -801,6 +821,7 @@ mod tests {
             console: console.trim_end_matches('/').to_string(),
             cors_origin: "https://sos.synapsecity.sbs".to_string(),
             timeout: Duration::from_millis(500),
+            ai_timeout: Duration::from_millis(2_000),
             console_timeout: Duration::from_millis(500),
             client: reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(2))
@@ -1078,6 +1099,33 @@ mod tests {
         let response = app.oneshot(request("/health", Method::GET)).await.unwrap();
         assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
         assert_eq!(body_json(response).await["error"], "upstream_timeout");
+    }
+
+    #[tokio::test]
+    async fn ai_routes_use_the_ai_budget_not_the_general_api_timeout() {
+        let upstream = spawn(Router::new().fallback(any(|| async {
+            tokio::time::sleep(Duration::from_millis(150)).await;
+            (StatusCode::OK, [("content-type", "application/json")], "{\"draft\":\"ok\"}")
+        })))
+        .await;
+        let mut state = test_state(&upstream, "http://127.0.0.1:9");
+        state.timeout = Duration::from_millis(25);
+        state.ai_timeout = Duration::from_millis(1_000);
+        let app = create_app(state);
+
+        let response = app
+            .clone()
+            .oneshot(request("/v1/emergency/eop", Method::GET))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
+
+        let response = app
+            .oneshot(request("/v1/ai/chat", Method::POST))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(body_json(response).await["draft"], "ok");
     }
 
     #[tokio::test]

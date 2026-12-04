@@ -245,7 +245,28 @@ pub async fn demobilize(
     if let Some(value) = body.get("damage_notes").cloned().filter(|value| !value.is_null()) {
         patch.insert("damage_notes".into(), value);
     }
-    let updated = tier2::update(&state.tier2, &opts, tier2::RESOURCES, id, patch, Some(expected)).await?;
+    let envelope = tier2::protected_mutation(
+        claims,
+        headers,
+        "resource.demobilize",
+        id,
+        expected,
+        body,
+    )?;
+    let mut merged = current;
+    for (key, value) in patch {
+        merged.insert(key, value);
+    }
+    let updated = tier2::protected_update(
+        &state.tier2,
+        &opts,
+        tier2::RESOURCES,
+        id,
+        merged,
+        expected,
+        &envelope,
+    )
+    .await?;
     Ok(web::json_response(json!({
         "resource": updated,
         "status": next_status,
@@ -304,7 +325,7 @@ mod tests {
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"assigned","assigned_dispatch_order_id":"order-1"})))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-dispatch-orders/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[rec("order-1",1,json!({"id":"order-1","organization_id":"org-a","status":"on_scene","assigned_resource_unit_id":"boat-1"}))],"total":1,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-operational-tickets/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
-        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1/protected")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":3,"reason":"Shift ended"}))).await;
         assert_eq!(status, StatusCode::CONFLICT, "{body}");
@@ -318,7 +339,7 @@ mod tests {
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"assigned","capacity":100,"unit":"litre"})))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-dispatch-orders/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-operational-tickets/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
-        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",4,json!({"id":"boat-1","organization_id":"org-a","status":"available","remaining_quantity":30})))).expect(1).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1/protected")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"id":"boat-1","version":4,"created":false,"replayed":false,"audit":{"operation_id":"demob-boat-1","audit_id":"a-1","committed":true,"replayed":false}}))).expect(1).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":3,"reason":"Task complete","condition":"good","consumed_quantity":70,"remaining_quantity":30,"unit":"litre"}))).await;
         assert_eq!(status, StatusCode::OK, "{body}");
@@ -333,7 +354,7 @@ mod tests {
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",2,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"deployed"})))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-dispatch-orders/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-operational-tickets/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
-        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","status":"maintenance"})))).expect(1).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1/protected")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"id":"boat-1","version":3,"created":false,"replayed":false,"audit":{"operation_id":"demob-boat-1","audit_id":"a-1","committed":true,"replayed":false}}))).expect(1).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":2,"reason":"Hull damaged","condition":"damaged"}))).await;
         assert_eq!(status, StatusCode::OK, "{body}");
@@ -347,7 +368,7 @@ mod tests {
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"assigned"})))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-dispatch-orders/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[],"total":0,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-operational-tickets/records")).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":[rec("bad-ticket",1,json!({"id":"bad-ticket","organization_id":"org-a","priority":{"unexpected":true}}))],"total":1,"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
-        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1/protected")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":3,"reason":"Task complete"}))).await;
         assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{body}");
@@ -359,7 +380,7 @@ mod tests {
         let server = MockServer::start().await;
         mount_common(&server).await;
         Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("boat-1",3,json!({"id":"boat-1","organization_id":"org-a","resource_type":"boat","status":"assigned","capacity":100})))).mount(&server).await;
-        Mock::given(method("PATCH")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
+        Mock::given(method("PUT")).and(path("/v1/capabilities/datasets/sos-resource-units/records/boat-1/protected")).respond_with(ResponseTemplate::new(200).set_body_json(json!({}))).expect(0).mount(&server).await;
         let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
         let (status, body) = call(app, axum::http::Method::POST, "/v1/emergency/resources/boat-1/demobilize", Some(json!({"expected_version":3,"reason":"Count","consumed_quantity":10,"remaining_quantity":120}))).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");

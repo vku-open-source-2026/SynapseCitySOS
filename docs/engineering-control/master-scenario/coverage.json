@@ -2,14 +2,65 @@
   "scenario": "operation-cascading-horizons",
   "evidence_level": "stateful Tier-2 contract double + real SOS service; supervisor fake-worker tests",
   "executed": {
-    "A": ["A12", "A21", "A22", "A23"],
-    "B": ["B21", "B22", "B23", "B24", "B25", "B26"],
-    "C": ["C13"],
-    "D": ["D01", "D03", "D05", "D10", "D14", "D15", "D18", "D19", "D25", "D26"],
-    "E": ["E05", "E07"],
-    "H": ["H03", "H05", "H23", "H26"],
-    "K": ["K03", "K20", "K20b", "K21", "K22", "K23", "K24", "K25"],
-    "M": ["M01-M18 supervisor fake-worker acceptance"]
+    "A": [
+      "A12",
+      "A21",
+      "A22",
+      "A23"
+    ],
+    "B": [
+      "B21",
+      "B22",
+      "B23",
+      "B24",
+      "B25",
+      "B26"
+    ],
+    "C": [
+      "C13"
+    ],
+    "D": [
+      "D01",
+      "D03",
+      "D05",
+      "D10",
+      "D14",
+      "D15",
+      "D18",
+      "D19",
+      "D25",
+      "D26"
+    ],
+    "E": [
+      "E05",
+      "E07"
+    ],
+    "H": [
+      "H03",
+      "H05",
+      "H23",
+      "H26"
+    ],
+    "K": [
+      "K03",
+      "K20",
+      "K20b",
+      "K21",
+      "K22",
+      "K23",
+      "K24",
+      "K25"
+    ],
+    "M": [
+      "M01-M18 supervisor fake-worker acceptance"
+    ],
+    "F": [
+      "F01",
+      "F02",
+      "F16",
+      "F17",
+      "F19"
+    ]
   },
   "not_executed_in_this_slice": {
     "A": "official source ingestion/parser/rate-limit injects A01-A11, A13-A20: ingestion code exists but the master slice seeds official/verified records",
@@ -17,7 +68,7 @@
     "C": "C01-C12, C14 cross-event resource contention and mutual aid: no live resource-contention inject in this slice",
     "D": "D02, D04, D06-D09, D11-D13, D16-D17, D20-D24, D27-D42: covered partly by Rust ticket tests, not all in the live slice",
     "E": "E01-E04, E06, E08-E21 duplicate bursts, out-of-order updates, AI fallback: deterministic classifier unit tests exist; not all in the live slice",
-    "F": "resource double-booking, oversubscription, damage, route loss, compensation: unit tests exist; no live resource inject",
+    "F": "F03-F15, F18 capacity/oversubscription, damage, route loss, higher-priority reprioritization and failed-compensation restart: domain tests exist; not all in the live slice",
     "G": "selective strategy revision, delegation expiry, SITREP: domain tests exist; not live",
     "H": "H01-H02, H04, H06-H22, H24-H25, H27 gateway/AI timeouts, notification obligations, stale browser: partly covered by unit/stateful-double tests",
     "I": "security/audit adversarial injects: covered by Rust auth/tenant/audit tests at unit/stateful level; not all replayed in this slice",
@@ -27,9 +78,9 @@
     "M": "real unattended OpenCode handover not started; fake-worker supervisor acceptance only"
   },
   "blockers": [
-    "No isolated real SynapseDX/SynapseOne staging target or machine credential; the live slice uses a stateful contract double.",
+    "The live slice still uses a stateful Tier-2 contract double for protected mutation persistence; real Base PostgreSQL transaction tests cover the persistence contract separately.",
     "Browser E2E requires an isolated DX/SOS target; not started.",
     "Real unattended continuation is not started because overlapping-worker and permission-isolation conditions were not demonstrated; the supervisor exists and is tested with harmless fake workers."
   ],
-  "result": "PARTIAL — all executed injects PASS; the unexecuted groups remain explicitly visible"
+  "result": "PARTIAL — 49/49 executed injects PASS; remaining groups are explicitly visible"
 }

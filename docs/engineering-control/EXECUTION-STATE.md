@@ -4,71 +4,51 @@
 
 | Repo | Path | Branch | Revision | State |
 | --- | --- | --- | --- | --- |
-| SOS dev | `SynapseCitySOS-worktrees/ticket-collab` | `audit/ticket-collab-20261203` | `08a5e52` + task changes | task worktree |
-| SOS production | `SynapseCitySOS` | `main` | `08a5e52` | clean, untouched |
-| DX dev | `SynapseDX-worktrees/platform-actions` | `audit/platform-actions-20261203` | `74d5130` + task changes | task worktree |
-| DX production | `SynapseDX` | `main` | `74d5130` | clean, untouched |
-| One | `SynapseOne` | `main` | `3ebde6e` + 39 pre-existing entries | untouched |
-| One dev | `SynapseOne-worktrees/base-protected-audit` | `audit/base-protected-audit-20261204` | `b0513b1` | task worktree |
+| SOS dev | `SynapseCitySOS-worktrees/ticket-collab` | `audit/ticket-collab-20261203` | `5f92246` + protected-resource changes | task worktree |
+| SOS production | `SynapseCitySOS` | `main` | `b9b3ce6` | clean, untouched |
+| DX dev | `SynapseDX-worktrees/platform-actions` | `audit/platform-actions-20261203` | `53c066c` + protected-contract changes | task worktree |
+| DX production | `SynapseDX` | `main` | `2684612` | clean, untouched |
+| One dev | `SynapseOne-worktrees/base-protected-audit` | `audit/base-protected-audit-20261204` | `b874b55` + durable replay changes | task worktree |
+| One production | `SynapseOne` | `main` | `532cfd8` + 39 pre-existing entries | untouched |
 
-## Current verification
+## Current verification (2026-12-04)
 
-- SOS Rust: 238 passed, 0 failed, 1 ignored (live Tier-2 trace), 2026-12-04.
-- DX capabilities: 279 passed after the bridge catalog change.
-- DX console: 70 vitest + 7 nginx passed; typecheck passes.
-- Gateway Rust: 10 passed.
-- Plugin bundles: 17 valid.
-- Master exercise: 44/44 executed injects PASS, including restart, sources, demobilization, revision impact and replay.
-- Supervisor fake-worker acceptance: 7/7 PASS.
-- Task containers: 0. Production: no deploy, Compose, database or notification writes.
+- SynapseOne Base Rust: **61 passed**, 0 failed, including HTTP replay/history and
+  real PostgreSQL durable idempotency/concurrency/rollback coverage.
+- SynapseOne JS SDK: **66 passed**, 0 failed (build + named protected write helper).
+- DX capabilities: **280 passed**, 0 failed (including protected record route and
+  signed SOS product-action bridge).
+- SOS Rust: **242 passed**, 0 failed, 1 ignored.
+- Master exercise: **49/49 executed injects PASS**, including F01/F02/F16/F17/F19
+  resource reservation, contention, release and idempotent compensation.
+- Task-owned containers: one isolated PostgreSQL 16 container used for real
+  transaction tests; removed after verification. No production change/deploy.
 
 ## Implemented in this context
 
-- Needs assessment (`sos-needs-assessments`): verified-damage linkage, unknown
-  quantity preservation, verification, duplicate-assistance advisory.
-- Recovery strategy activation (`sos-recovery-activations`): exact approved
-  version, deterministic projects/tickets, partial/reconciliation state.
-- Communication groups/messages (`sos-communication-groups`,
-  `sos-operational-messages`): membership authorization, announcements,
-  structured decisions, acknowledgments, message-to-ticket.
-- Operational periods (`sos-operational-periods`): handover obligation gate.
-- Alerts and incident clusters (`sos-alerts`, `sos-incident-clusters`):
-  deterministic classification and conservative fusion.
-- Bounded background reconciliation worker for ticket notification/audit
-  obligations with CAS claims and bounded attempts.
-- DX workspace presentation localizer and SOS plugin string extraction tool.
+- Tier-1 protected mutation contract: trusted HTTP envelope, dedicated audit
+  journal, durable operation ledger, same-fingerprint replay, conflicting
+  fingerprint conflict, create-only version semantics, restart-safe outcomes,
+  privileged history reconstruction endpoint.
+- Tier-1 JS SDK `setProtectedDocument` and `protectedHistory` helpers.
+- Tier-2 protected record update capability used by product domain actions.
+- SOS resource workflow: reserve, allocate/assign, release, compensate and
+  demobilize now use the protected mutation path; resource CAS prevents double
+  allocation; failed dispatch reservation compensates the resource.
+- DX signed SOS action bridge registers resource reserve/release/compensate.
+- Master exercise now covers cross-event resource contention and compensation.
 
 ## Next executable actions
 
-1. Implement bilingual public SOS console pages (`/`, `/about`, `/docs`, `/map`)
-   and mobile emergency surfaces using the existing preference mechanism.
-   Workspace plugin content is at 864/864 translated keys.
-2. Add browser E2E for the workspace language switch, long labels and mobile layout
-   if an isolated authorized target can be established.
-3. Expand Operation Cascading Horizons with resource contention, compensation,
-   damage-correction restart and overlapping-phase injects.
-4. Migrate remaining legacy workflow bundles to signed SOS domain actions.
-5. Implement the atomic Tier-1 audit contract if safe generic work is available.
-6. Implement demobilization and read-only historical replay.
-7. Re-run all suites and complete the final release report.
+1. Complete the remaining public/mobile bilingual presentation and browser E2E
+   when an isolated authorized target is available.
+2. Migrate remaining legacy event/EOP/SITREP/AAR raw-record bundles to signed
+   domain actions.
+3. Add protected create semantics to Tier-2 for resource registration.
+4. Execute the remaining MSEL groups that are not yet represented in the
+   executable master scenario (higher-priority reprioritization, failed
+   compensation restart, overlapping-phase recovery).
+5. Continue system-wide hardening from `HARDENING-BACKLOG.md`.
 
-## Session handoff (2026-12-04)
-
-This context ended without claiming completion. No supervisor is running and no
-task-owned process or container is left behind. The next worker should start
-from this file, `AUTONOMOUS-MASTER.md` and `RELEASE-BLOCKERS.md`.
-
-Highest-value next tasks:
-
-1. Public SOS console vi/en presentation for `/`, `/about`, `/docs`, `/map`
-   (workspace is complete at 828/828 keys).
-2. Mobile vi/en presentation layer across Home, Map, Alerts, Shelters, Emergency,
-   Event detail, Hazard detail, Settings and Account.
-3. Browser acceptance once an isolated target is available.
-4. Remaining MSEL groups in `master-scenario/coverage.json` (resource contention,
-   compensation, damage-correction restart, overlapping phases, replay).
-5. Optional atomic Tier-1 audit contract and dynamic resource registration.
-
-Do not start a detached unattended worker until worker termination and permission
-isolation are demonstrated. The supervisor at `scripts/autonomous-supervisor.mjs`
-is fake-worker tested but intentionally not running.
+Do not start a detached unattended worker. No task-owned process or container
+is intentionally left running after verification.

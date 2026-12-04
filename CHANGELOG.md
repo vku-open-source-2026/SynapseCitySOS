@@ -5,7 +5,57 @@ Keep a Changelog format and version tags use Semantic Versioning.
 
 ## [Unreleased]
 
+### Security / correctness hardening (Stage 2)
+- Preserve the verified Tier-1/Tier-2 `org_id` in the SOS session; require
+  `SOS_ORGANIZATION_ID` in production and reject missing/cross-org identities.
+- Separate user identity credentials from the product-data machine credential;
+  browser-supplied API keys are no longer forwarded to Tier-2.
+- Bind ticket/damage records to the authoritative organization and enforce it
+  on list, get, actions, relationships, dependencies, children and corrections.
+- Revalidate signed sessions against `/auth/me` at a bounded interval and
+  reject changed org, auth version or local role.
+- Replace email-only bootstrap administration with verified
+  `SOS_BOOTSTRAP_ADMIN_SUBJECTS=org_id:user_id`; default role is now
+  `volunteer`.
+- Deterministic, fingerprint-bound ticket creation and child/correction
+  idempotency; stale/reused keys return conflicts instead of duplicating work.
+  Damage corrections are serialized by a durable source `correction_pending`
+  lock that rejects a competing correction and can be taken over after a
+  bounded recovery window.
+- Per-event bounded dependency graph record with CAS serialization, cycle
+  validation, stale-version conflict, fail-closed seeding from truncated/failed
+  ticket scans, and rollback on ticket update failure.
+- Parent child-creation pending marker prevents closure racing past incomplete
+  child batches.
+- Opt-in ticket notification intents through the existing Tier-2 notification
+  capability, with delivery status distinct from operational acceptance, plus
+  pending/failed discovery and authorized retry.
+- Signed SynapseDX workspace delegation for ticket/damage domain actions. SOS
+  verifies actor, organization, role, resource, action, expiry and scope; all
+  domain checks still run inside SOS.
+- `sos-ticket-board` workspace plugin with read tables and product-action forms
+  for the validated ticket and damage lifecycle.
+- Preparedness readiness records (`sos-readiness-items`) for the four-on-the-spot
+  pillars, measurable gaps, verification/waiver, history and bounded summary.
+- Create-only Tier-2 business audit intake and a durable SOS ticket-action audit
+  obligation with retry. This is not an atomic Tier-1 mutation+audit
+  transaction and does not claim tamper-evident storage.
+
 ### Added
+- Operational ticket collaboration (`sos-operational-tickets`): event-linked
+  work, accountable ownership, transfer request/accept/decline, delegation,
+  split, assistance, dependencies, forwarding limits, escalation, routing
+  suggestions, summary and full per-action history. Every mutation requires
+  `If-Match`/`expected_version`; create accepts an idempotency key.
+- Versioned damage assessments (`sos-damage-assessments`) with provisional,
+  verified, disputed and superseded states, independent verification,
+  correction chains, unknown quantity/value preservation and aggregated
+  verified/provisional summaries.
+- Approved EOP actions can seed operational tickets idempotently through
+  `POST /v1/emergency/tickets/from-eop`.
+- AAR metadata now includes ticket routing/ownership metrics derived from the
+  stored tickets (closed, unresolved, reopened, transfer requests/accepts/
+  declines, average resolution time when timestamps exist).
 - Hazard near/polygon endpoints call the Tier-2 PostGIS spatial capability
   first and fall back to the bounded in-process scan when unavailable.
 - The live hazard SSE stream subscribes to the Tier-2 capability event feed and
@@ -56,6 +106,16 @@ Keep a Changelog format and version tags use Semantic Versioning.
   and uses `--healthcheck` instead of Node.js.
 
 ### Fixed
+- Gateway AI routes use `GATEWAY_AI_TIMEOUT_MS` (default 60000) instead of the
+  ordinary 10 s API timeout, so a valid SOS AI response is not cut off at the
+  edge.
+- HITL queue reads, decisions and handoffs require `emergency:dispatch`; a
+  responder with `emergency:write` can no longer enumerate or decide command
+  approvals.
+- Event resolution refuses open tickets/dispatch orders unless an authorized
+  dispatcher supplies `force:true` with a reason; the override and unresolved
+  work snapshot are stored on the event.
+- The unused Tier-2 refresh token is no longer embedded in SOS JWT claims.
 - Generic `PUT` rejects lifecycle/provenance fields and immutable records;
   workspace workflows enforce initial statuses, allowed transitions and
   draft-only deletes instead of publishing or deleting evidence directly.

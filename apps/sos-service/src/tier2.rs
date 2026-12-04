@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::http::HeaderMap;
 use chrono::Utc;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use synapsedx::{Client, Dataset, DatasetInput, RecordItem, RecordListQuery, RequestOptions};
 
 use crate::auth::{self, Claims};
@@ -426,6 +427,221 @@ pub fn stored_payload(input: &Map<String, Value>) -> Map<String, Value> {
         data.remove(key);
     }
     data
+}
+
+
+/// A trusted, product-scoped envelope for an authoritative protected write.
+/// The actor and organization come from the verified SOS session, never from
+/// a browser-supplied request field.
+#[derive(Clone, Debug)]
+pub struct ProtectedMutation {
+    pub operation_id: String,
+    pub request_fingerprint: String,
+    pub action: String,
+    pub reason: Option<String>,
+    pub actor: String,
+    pub organization: String,
+    pub product: String,
+}
+
+fn canonical_json(value: &Value) -> Value {
+    match value {
+        Value::Object(map) => {
+            let mut entries: Vec<(String, Value)> = map
+                .iter()
+                .map(|(key, value)| (key.clone(), canonical_json(value)))
+                .collect();
+            entries.sort_by(|left, right| left.0.cmp(&right.0));
+            let mut sorted = Map::new();
+            for (key, value) in entries {
+                sorted.insert(key, value);
+            }
+            Value::Object(sorted)
+        }
+        Value::Array(items) => Value::Array(items.iter().map(canonical_json).collect()),
+        other => other.clone(),
+    }
+}
+
+pub fn protected_fingerprint(
+    action: &str,
+    target: &str,
+    expected_version: i64,
+    body: &Map<String, Value>,
+) -> String {
+    let mut material = body.clone();
+    for key in [
+        "operation_id",
+        "operationId",
+        "idempotency_key",
+        "idempotencyKey",
+        "expected_version",
+        "expectedVersion",
+        "ifVersion",
+        "if_version",
+    ] {
+        material.remove(key);
+    }
+    let canonical = canonical_json(&json!({
+        "action": action,
+        "target": target,
+        "expected_version": expected_version,
+        "body": material,
+    }));
+    let digest = Sha256::digest(serde_json::to_vec(&canonical).unwrap_or_default());
+    let mut encoded = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        encoded.push_str(&format!("{byte:02x}"));
+    }
+    format!("sha256:{encoded}")
+}
+
+pub fn protected_mutation(
+    session: &Claims,
+    headers: &HeaderMap,
+    action: &str,
+    target: &str,
+    expected_version: i64,
+    body: &Map<String, Value>,
+) -> Result<ProtectedMutation, ApiError> {
+    let organization = session
+        .organization_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            ApiError::forbidden(
+                "organization_context_required",
+                "This session has no verified organization context.",
+            )
+        })?
+        .to_string();
+    let explicit = [
+        body.get("operation_id").and_then(Value::as_str),
+        body.get("operationId").and_then(Value::as_str),
+        body.get("idempotency_key").and_then(Value::as_str),
+        body.get("idempotencyKey").and_then(Value::as_str),
+        headers.get("idempotency-key").and_then(|value| value.to_str().ok()),
+        headers
+            .get("x-idempotency-key")
+            .and_then(|value| value.to_str().ok()),
+    ]
+    .into_iter()
+    .flatten()
+    .map(str::trim)
+    .find(|value| !value.is_empty() && value.len() <= 200);
+    let fingerprint = protected_fingerprint(action, target, expected_version, body);
+    let operation_id = explicit
+        .map(str::to_string)
+        .unwrap_or_else(|| format!("{action}:{target}:{expected_version}:{fingerprint}"));
+    if operation_id.len() > 200 || operation_id.chars().any(char::is_control) {
+        return Err(ApiError::bad_request(
+            "operation_id_invalid",
+            "operation_id must be at most 200 characters and contain no control characters.",
+        ));
+    }
+    let reason = body
+        .get("reason")
+        .and_then(Value::as_str)
+        .or_else(|| body.get("note").and_then(Value::as_str))
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .map(|value| value.chars().take(2_000).collect());
+    Ok(ProtectedMutation {
+        operation_id,
+        request_fingerprint: fingerprint,
+        action: action.to_string(),
+        reason,
+        actor: session.sub.clone(),
+        organization,
+        product: "synapsecitysos".into(),
+    })
+}
+
+/// Write a product record through the Tier-2 protected mutation capability.
+/// The mutation is committed atomically with its reconstructable audit row in
+/// Tier 1. Retries with the same operation identity return the committed
+/// outcome instead of applying a second mutation.
+pub async fn protected_update(
+    client: &Client,
+    opts: &RequestOptions,
+    spec: DatasetSpec,
+    id: &str,
+    record: Map<String, Value>,
+    if_version: i64,
+    envelope: &ProtectedMutation,
+) -> Result<Map<String, Value>, ApiError> {
+    if if_version <= 0 {
+        return Err(ApiError::new(
+            axum::http::StatusCode::PRECONDITION_REQUIRED,
+            "record_version_required",
+            "A protected mutation requires a positive authoritative record version.",
+        ));
+    }
+    let mut data = stored_payload(&record);
+    data.insert("id".into(), Value::String(id.to_string()));
+    data.insert("updated_at".into(), Value::String(now_iso()));
+    data.remove("record_version");
+    let body = json!({
+        "data": Value::Object(data.clone()),
+        "ifVersion": if_version,
+        "operation_id": envelope.operation_id,
+        "request_fingerprint": envelope.request_fingerprint,
+        "audit_action": envelope.action,
+        "reason": envelope.reason,
+        "product_metadata": {
+            "product": envelope.product,
+            "dataset_id": spec.id,
+            "record_id": id,
+            "organization_id": envelope.organization,
+        },
+    });
+    let mut protected_opts = opts.clone();
+    protected_opts = protected_opts
+        .product(envelope.product.clone())
+        .correlation_id(envelope.operation_id.clone());
+    let header = |name: &'static str, value: &str| -> Result<(axum::http::HeaderName, axum::http::HeaderValue), ApiError> {
+        let name = axum::http::HeaderName::from_static(name);
+        let value = axum::http::HeaderValue::from_str(value).map_err(|_| {
+            ApiError::bad_request("protected_header_invalid", "A protected header value is invalid.")
+        })?;
+        Ok((name, value))
+    };
+    let (product_name, product_value) = header("x-synapseone-product", &envelope.product)?;
+    protected_opts = protected_opts.header(product_name, product_value);
+    let (actor_name, actor_value) = header("x-synapseone-actor", &envelope.actor)?;
+    protected_opts = protected_opts.header(actor_name, actor_value);
+    let (org_name, org_value) = header("x-synapseone-org", &envelope.organization)?;
+    protected_opts = protected_opts.header(org_name, org_value);
+    let path = format!(
+        "/v1/capabilities/datasets/{}/records/{}/protected",
+        spec.id, id
+    );
+    let response = client
+        .put(&path, Some(body), &protected_opts)
+        .await
+        .map_err(ApiError::from)?;
+    let mut output = data;
+    output.insert(
+        "record_version".into(),
+        response
+            .get("version")
+            .and_then(Value::as_i64)
+            .map(Value::from)
+            .unwrap_or(Value::from(if_version + 1)),
+    );
+    output.insert(
+        "replayed".into(),
+        response
+            .get("replayed")
+            .cloned()
+            .unwrap_or(Value::Bool(false)),
+    );
+    output.insert(
+        "audit".into(),
+        response.get("audit").cloned().unwrap_or(Value::Null),
+    );
+    Ok(output)
 }
 
 pub async fn list_page(
@@ -854,7 +1070,13 @@ pub fn requested_version(
         None => None,
     };
     let from_body = body
-        .and_then(|value| value.get("if_version").or_else(|| value.get("ifVersion")))
+        .and_then(|value| {
+            value
+                .get("if_version")
+                .or_else(|| value.get("ifVersion"))
+                .or_else(|| value.get("expected_version"))
+                .or_else(|| value.get("expectedVersion"))
+        })
         .and_then(|value| {
             if value.is_null() || value.as_str() == Some("") {
                 None

@@ -1,6 +1,8 @@
 node_modules/
 /dist/
 **/target/
+# Worktree-local task build output (never the shared production target).
+.task-target/
 .env
 *.log
 .tanstack/

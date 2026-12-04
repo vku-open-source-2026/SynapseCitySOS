@@ -262,6 +262,11 @@ pub fn client_key(headers: &HeaderMap) -> String {
 pub struct AppState {
     pub config: Arc<Config>,
     pub tier2: Arc<Client>,
+    /// Credential-free Tier-2 client used only for user identity exchange.
+    pub identity_tier2: Arc<Client>,
+    /// Bounded session revalidation cache keyed by session id.
+    /// Value: checked-at, organization id, upstream auth version.
+    pub session_checks: Arc<Mutex<HashMap<String, (Instant, String, Option<i64>)>>>,
     pub metrics: Arc<Metrics>,
     pub limiter: Arc<RateLimiter>,
     pub ai_status_cache: Arc<Mutex<Option<(Instant, Value)>>>,
@@ -281,9 +286,16 @@ pub struct AppState {
 impl AppState {
     pub fn new(config: Config, tier2: Client) -> Self {
         let (hazard_stream_tx, _) = tokio::sync::broadcast::channel(32);
+        let identity_tier2 = Client::new(
+            config.tier2_url.clone(),
+            synapsedx::Credentials::none(),
+        )
+        .expect("validated Tier-2 URL");
         Self {
             config: Arc::new(config),
             tier2: Arc::new(tier2),
+            identity_tier2: Arc::new(identity_tier2),
+            session_checks: Arc::new(Mutex::new(HashMap::new())),
             metrics: Arc::new(Metrics::new()),
             limiter: Arc::new(RateLimiter::new()),
             ai_status_cache: Arc::new(Mutex::new(None)),

@@ -39,8 +39,12 @@ SynapseCitySOS -> @synapsedx/capabilities -> @synapseone/sdk -> SynapseOne
 - Dispatch orders and responder assignment.
 - Emergency resource units: rescue personnel, vehicles, medical supplies,
   rescue equipment and shelters (emergency logistics only).
+- Operational tickets: event-linked work, accountable ownership, handoffs,
+  assistance, delegation, dependencies, escalation and routing suggestions.
+- Damage assessments: versioned provisional/verified/disputed records with
+  unknown quantities preserved as unknown.
 - SITREP and deltas.
-- AAR.
+- AAR, including ticket routing/ownership metrics.
 - Live hazard SSE stream.
 - Emergency command centre, phase boards and rescue operation view.
 - Public hazard/emergency map.
@@ -161,6 +165,10 @@ sos-emergency-events        sos-eop-plans
 sos-dispatch-orders         sos-resource-units
 sos-sitreps                 sos-hazard-layers
 sos-after-action-reports    sos-hazard-ingest-runs
+sos-mutual-aid-requests     sos-operational-tickets
+sos-damage-assessments     sos-ticket-graphs
+sos-strategy-activations   sos-readiness-items
+sos-recovery-projects
 ```
 
 ## Console route ownership

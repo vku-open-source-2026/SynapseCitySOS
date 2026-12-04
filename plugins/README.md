@@ -1,6 +1,6 @@
 # SOS workspace plugins (Tier 3 source → Tier 2 DX runtime)
 
-Status: 2026-11-15. Tier 3 is public presentation only. All 15 current bundles use declarative DX widgets and named actions, including a separate app-owned Common workspace.
+Status: 2026-12-03. Tier 3 is public presentation only. All 16 current bundles use declarative DX widgets and named actions, including a separate app-owned Common workspace. The ticket board adds signed SOS domain actions rather than raw dataset writes.
 
 SynapseCitySOS no longer serves login, registration or emergency command
 dashboards. All work interfaces live in the Tier-2 SynapseDX workspace at
@@ -24,13 +24,18 @@ truth for the SOS plugin artifacts that an administrator imports into DX.
 | `sos-rescue-operations.plugin.json` | admin | `admin`, `manager`, `operator`, `responder` | Rescue task execution and resource status |
 | `sos-responder-board.plugin.json` | member | `responder` | Assignment, event context and resource status |
 | `sos-volunteer-desk.plugin.json` | member | `volunteer` | Read-only event, shelter/resource and hazard picture |
+| `sos-ticket-board.plugin.json` | member | `admin`, `manager`, `operator`, `responder`, `volunteer` | Ticket/damage tables and validated lifecycle actions |
 
 The declarative bundles contain metrics, tables and **workflow-bound form
-widgets**. A form carries `workflowRef` (portable) and `action`
-(`create`/`update`); DX resolves the ref at import/install/publish to
-`workflowArtifactId` + revision/checksum pins and reports `canSubmit`. An
-unbound form is rejected with `409 mutation_not_supported`, never a fake
-success.
+widgets** plus **product-action form widgets**. A workflow form carries
+`workflowRef` (portable) and `action` (`create`/`update`); DX resolves the ref at
+import/install/publish to `workflowArtifactId` + revision/checksum pins and
+reports `canSubmit`. A product-action form carries
+`productAction: {resource, action}` instead; DX mints a short-lived
+actor/organization/resource/action token and calls the SOS
+`POST /v1/domain/actions` endpoint. The SOS domain service remains the
+authorization and state-transition authority. No product-action form writes a
+Tier-2 dataset directly.
 
 Operation migration is in `plugins/workflows/`:
 

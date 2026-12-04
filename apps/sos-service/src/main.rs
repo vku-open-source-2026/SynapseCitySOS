@@ -20,6 +20,7 @@ mod error;
 mod readiness_api;
 mod recovery_api;
 mod replay_api;
+mod resources_api;
 mod routes;
 mod scenarios_api;
 mod sources_api;
