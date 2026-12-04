@@ -2782,8 +2782,35 @@ async fn resource_create(ctx: Ctx<'_>) -> ApiResult<Response> {
     input.entry("status").or_insert_with(|| json!("available"));
     input.entry("skills").or_insert_with(|| json!([]));
     input.entry("metadata").or_insert_with(|| json!({}));
+    let session = ctx
+        .session
+        .ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    let record_id = input
+        .get("id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    input.insert("id".into(), json!(record_id));
+    let envelope = tier2::protected_mutation(
+        session,
+        ctx.headers,
+        "resource.create",
+        &record_id,
+        0,
+        ctx.body,
+    )?;
     let opts = ctx.opts();
-    let row = tier2::write(ctx.client(), &opts, tier2::RESOURCES, input, None).await?;
+    let row = tier2::protected_create(
+        ctx.client(),
+        &opts,
+        tier2::RESOURCES,
+        &record_id,
+        input,
+        &envelope,
+    )
+    .await?;
     Ok(web::created(Value::Object(row)))
 }
 

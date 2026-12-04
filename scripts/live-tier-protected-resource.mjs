@@ -302,7 +302,7 @@ try {
   });
   assert(sosHistory.status === 200, `SOS history failed: ${sosHistory.status}`);
   const actions = (sosHistory.body.items || []).map((item) => item.envelope?.action);
-  assert(actions.includes("resource.reserve") && actions.includes("resource.release"), `missing SOS audit actions: ${JSON.stringify(actions)}`);
+  assert(actions.includes("resource.create") && actions.includes("resource.reserve") && actions.includes("resource.release"), `missing SOS audit actions: ${JSON.stringify(actions)}`);
 
   writeFileSync(`${LOG_DIR}/result.json`, JSON.stringify({
     ok: true,

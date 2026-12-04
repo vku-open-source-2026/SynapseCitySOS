@@ -558,6 +558,79 @@ pub fn protected_mutation(
     })
 }
 
+/// Create a product record through the protected create-only path. The
+/// caller supplies a deterministic id and the operation envelope; Tier-1
+/// commits the document and its audit row together.
+pub async fn protected_create(
+    client: &Client,
+    opts: &RequestOptions,
+    spec: DatasetSpec,
+    id: &str,
+    record: Map<String, Value>,
+    envelope: &ProtectedMutation,
+) -> Result<Map<String, Value>, ApiError> {
+    let mut data = stored_payload(&record);
+    data.insert("id".into(), Value::String(id.to_string()));
+    data.insert("created_at".into(), Value::String(now_iso()));
+    data.insert("updated_at".into(), Value::String(now_iso()));
+    data.remove("record_version");
+    let body = json!({
+        "data": Value::Object(data.clone()),
+        "ifVersion": 0,
+        "operation_id": envelope.operation_id,
+        "request_fingerprint": envelope.request_fingerprint,
+        "audit_action": envelope.action,
+        "reason": envelope.reason,
+        "product_metadata": {
+            "product": envelope.product,
+            "dataset_id": spec.id,
+            "record_id": id,
+            "organization_id": envelope.organization,
+        },
+    });
+    let mut protected_opts = opts.clone();
+    protected_opts = protected_opts
+        .product(envelope.product.clone())
+        .correlation_id(envelope.operation_id.clone());
+    for (name, value) in [
+        ("x-synapseone-product", envelope.product.as_str()),
+        ("x-synapseone-actor", envelope.actor.as_str()),
+        ("x-synapseone-org", envelope.organization.as_str()),
+    ] {
+        let name = axum::http::HeaderName::from_static(name);
+        let value = axum::http::HeaderValue::from_str(value).map_err(|_| {
+            ApiError::bad_request("protected_header_invalid", "A protected header value is invalid.")
+        })?;
+        protected_opts = protected_opts.header(name, value);
+    }
+    let path = format!(
+        "/v1/capabilities/datasets/{}/records/{}/protected",
+        spec.id, id
+    );
+    let response = client
+        .put(&path, Some(body), &protected_opts)
+        .await
+        .map_err(ApiError::from)?;
+    let mut output = data;
+    output.insert(
+        "record_version".into(),
+        response
+            .get("version")
+            .and_then(Value::as_i64)
+            .map(Value::from)
+            .unwrap_or(Value::from(1)),
+    );
+    output.insert(
+        "replayed".into(),
+        response.get("replayed").cloned().unwrap_or(Value::Bool(false)),
+    );
+    output.insert(
+        "audit".into(),
+        response.get("audit").cloned().unwrap_or(Value::Null),
+    );
+    Ok(output)
+}
+
 /// Write a product record through the Tier-2 protected mutation capability.
 /// The mutation is committed atomically with its reconstructable audit row in
 /// Tier 1. Retries with the same operation identity return the committed
