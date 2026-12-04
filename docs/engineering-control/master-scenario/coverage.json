@@ -60,6 +60,16 @@
       "F16",
       "F17",
       "F19"
+    ],
+    "J": [
+      "J01",
+      "J02",
+      "J03",
+      "J05",
+      "J06",
+      "J12",
+      "J15",
+      "J16"
     ]
   },
   "not_executed_in_this_slice": {
@@ -72,7 +82,7 @@
     "G": "selective strategy revision, delegation expiry, SITREP: domain tests exist; not live",
     "H": "H01-H02, H04, H06-H22, H24-H25, H27 gateway/AI timeouts, notification obligations, stale browser: partly covered by unit/stateful-double tests",
     "I": "security/audit adversarial injects: covered by Rust auth/tenant/audit tests at unit/stateful level; not all replayed in this slice",
-    "J": "third disaster overlapping phases and administrative closure: not live",
+    "J": "J04, J07-J11, J13-J14 renewed danger, reprioritization, reactivation and permitted administrative transition remain for the next scenario expansion",
     "K": "K01-K02, K04-K19, K26-K35 damage duplicates/conflicts/correction/stale workers, project completion guards, demobilization: damage/recovery unit tests exist; not all live",
     "L": "AAR/analytics/replay/lessons: existing AAR code and tests; no live end-to-end replay",
     "M": "real unattended OpenCode handover not started; fake-worker supervisor acceptance only"
@@ -82,5 +92,5 @@
     "Browser E2E requires an isolated DX/SOS target; not started.",
     "Real unattended continuation is not started because overlapping-worker and permission-isolation conditions were not demonstrated; the supervisor exists and is tested with harmless fake workers."
   ],
-  "result": "PARTIAL — 49/49 executed injects PASS; remaining groups are explicitly visible"
+  "result": "PARTIAL — 57/57 executed injects PASS; remaining groups are explicitly visible"
 }

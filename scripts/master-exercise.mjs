@@ -697,6 +697,64 @@ try {
     compensatedReplay.resource?.record_version === compensated.resource?.record_version ? "PASS" : "FAIL",
     { resource_id: reservableId });
 
+  // Third simultaneous disaster and overlapping recovery/rescue phases.
+  const eventC = await api("POST", "/v1/emergency", {
+    id: "event-c", title: "Động đất thứ ba (synthetic)", event_type: "earthquake",
+    severity: "critical", status: "active", phase: "respond",
+    description: "Third simultaneous event used for cross-event resource contention.",
+  }, 201);
+  trace("J01", "introduce a third simultaneous disaster", `event ${eventC.id || eventC.event?.id} status=${eventC.status}`,
+    (eventC.id || eventC.event?.id) ? "PASS" : "FAIL", { event_id: eventC.id || eventC.event?.id });
+
+  const eventB = store.get("sos-emergency-events", "event-b");
+  trace("J02", "keep Event B in active rescue while Event C starts", `status=${eventB?.data?.status}`,
+    eventB?.data?.status === "active" ? "PASS" : "FAIL", { event_id: "event-b" });
+
+  const activeRecovery = store.get("sos-recovery-projects", project.id);
+  trace("J03", "begin recovery in another part of Event A while response continues",
+    `recovery=${activeRecovery?.data?.status}`, ["active", "planned"].includes(String(activeRecovery?.data?.status)) ? "PASS" : "FAIL",
+    { project_id: project.id });
+
+  const sharedReserved = await api("POST", `/v1/emergency/resources/${reservableId}/reserve`, {
+    emergency_event_id: "event-c", expected_version: compensated.resource.record_version,
+    reason: "J05 third disaster requests the shared boat", idempotency_key: "J05-reserve-c",
+  });
+  trace("J05", "third disaster reserves the shared resource after the earlier phases",
+    `status=${sharedReserved.status}`, sharedReserved.status === "reserved" ? "PASS" : "FAIL", { resource_id: reservableId });
+
+  const sharedConflict = await api("POST", `/v1/emergency/resources/${reservableId}/reserve`, {
+    emergency_event_id: "event-a", expected_version: sharedReserved.resource.record_version,
+    reason: "J06 Event A requests the resource now held by Event C", idempotency_key: "J06-reserve-a",
+  }, 409);
+  trace("J06", "shared-resource conflict is detected across the three events",
+    `error=${sharedConflict.error}`, sharedConflict.error === "resource_unit_unavailable" ? "PASS" : "FAIL",
+    { resource_id: reservableId });
+
+  const criticalTicket = await api("POST", "/v1/emergency/tickets", {
+    emergency_event_id: "event-c", title: "Critical rescue work for Event C",
+    description: "Outstanding critical work blocks unsafe closure", priority: "critical",
+    owner: { kind: "queue", id: "role:rescue", label: "Rescue", members: [] },
+    client_request_id: "msel-j12",
+  }, 201);
+  const criticalTicketId = criticalTicket.id || criticalTicket.ticket?.id;
+  const unsafeClosure = await api("POST", "/v1/emergency/event-c/resolve", {
+    resolution_note: "J12 unsafe administrative closure attempt",
+  }, 409);
+  trace("J12", "resolution with outstanding critical work is attempted",
+    `error=${unsafeClosure.error}`, unsafeClosure.error === "event_unresolved_work" ? "PASS" : "FAIL",
+    { event_id: "event-c", ticket_id: criticalTicketId });
+
+  const stillOpen = store.get("sos-operational-tickets", criticalTicketId);
+  trace("J15", "critical work remains visible after the rejected closure",
+    `status=${stillOpen?.data?.status}`, stillOpen && !["closed", "canceled"].includes(String(stillOpen.data.status)) ? "PASS" : "FAIL",
+    { ticket_id: criticalTicketId });
+
+  const stillHeld = await api("GET", `/v1/emergency/resources/${reservableId}`);
+  trace("J16", "actively used resource remains assigned through the rejected closure",
+    `status=${stillHeld.status} event=${stillHeld.reserved_for_event_id}`,
+    stillHeld.status === "reserved" && stillHeld.reserved_for_event_id === "event-c" ? "PASS" : "FAIL",
+    { resource_id: reservableId });
+
   const planBefore = store.get("sos-eop-plans", "eop-recovery-a");
   const planVersion = planBefore.version;
   const activation = await api("POST", "/v1/emergency/recovery/strategies/eop-recovery-a/activate", {

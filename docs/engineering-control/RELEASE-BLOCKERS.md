@@ -28,11 +28,12 @@
 6. **Mobile bilingual coverage** — PARTIAL. The mobile app now has a persisted
    vi/en setting, bilingual tab labels and localized settings; remaining screen
    body copy is still Vietnamese-first and needs the same dictionary pass.
-7. **Full Operation Cascading Horizons** — PARTIAL. 49/49 executed injects PASS,
-   including F01/F02/F16/F17/F19 resource reservation, contention, release and
-   idempotent compensation, plus source dedupe/out-of-order, demobilization,
-   manager revision impact, restart idempotency and read-only replay. Unexecuted
-   groups remain in `master-scenario/coverage.json`.
+7. **Full Operation Cascading Horizons** — PARTIAL. 57/57 executed injects PASS,
+   including J01-J06/J12/J15/J16 third-disaster, shared-resource conflict and
+   unsafe-closure checks, F01/F02/F16/F17/F19 resource contention/compensation,
+   source dedupe/out-of-order, demobilization, manager revision impact, restart
+   idempotency and expanded read-only replay. Unexecuted groups remain in
+   `master-scenario/coverage.json`.
 8. **Append-only/tamper-evident storage** — IMPLEMENTED. Every protected audit
    row carries a per-collection SHA-256 `previous_hash`/`entry_hash`, and the
    privileged verify endpoint detects rewritten, reordered or deleted entries.
