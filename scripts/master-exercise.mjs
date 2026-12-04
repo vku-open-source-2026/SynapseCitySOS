@@ -332,7 +332,9 @@ try {
       { key: "water", title: "Restore water supply", objective: "Restore safe water", owner: "utilities", phase: "immediate", priority: "high", dependencies: [], needs_assessment_ids: [] },
       { key: "power", title: "Restore power", objective: "Restore grid", owner: "energy", phase: "short", priority: "high", dependencies: ["water"], needs_assessment_ids: [] },
     ],
-    actions: [],
+    actions: [
+      { key: "water-a1", project_key: "water", title: "Restore the coastal pumping station", description: "Synthetic strategy action", priority: "high", owner_role: "utilities" }
+    ],
   });
   // Raise the seeded plan's optimistic version to exercise exact-version activation.
   store.update("sos-eop-plans", "eop-recovery-a", {}, undefined);
@@ -528,12 +530,85 @@ try {
   trace("D25", "two-node dependency cycle is rejected before commit", `status=${cycleResponse.status} error=${cycleBody.error}`, cycleResponse.status === 409 && /cycle/.test(String(cycleBody.error)) ? "PASS" : "FAIL", { first_edge: depA.id, second_status: cycleResponse.status });
   trace("D26", "graph remains acyclic after the rejected mutation", `ticket B dependency count=${(store.get("sos-operational-tickets", dependentB.id)?.data?.dependencies || []).length}`, (store.get("sos-operational-tickets", dependentB.id)?.data?.dependencies || []).length === 0 ? "PASS" : "FAIL", { ticket_id: dependentB.id });
 
+  // Official source registry, dedupe, out-of-order protection and health.
+  const source = await api("POST", "/v1/emergency/sources", {
+    name: "National hydrometeorological centre (synthetic)",
+    kind: "official", authority: "national", cadence_seconds: 3600,
+    client_request_id: "msel-a01",
+  }, 201);
+  trace("A01", "register an official information source", `source ${source.id}`, source.id ? "PASS" : "FAIL", { source_id: source.id });
+
+  const obsPayload = {
+    observed_at: "2026-12-04T02:00:00.000Z", hazard_type: "flood",
+    title: "Mực nước sông dâng cao", description: "Mực nước vượt báo động 3 tại trạm thủy văn",
+    emergency_event_id: "event-b", geographic_scope: "River sector",
+    raw_evidence: { station: "HY-01", level_m: 4.2 },
+    client_request_id: "msel-a02",
+  };
+  const observation = await api("POST", `/v1/emergency/sources/${source.id}/observations`, obsPayload, 201);
+  const observationId = observation.id || observation.observation?.id;
+  trace("A02", "ingest a normalized official observation with raw evidence", `observation ${observationId} authoritative=${observation.authoritative}`, observationId && observation.authoritative === true ? "PASS" : "FAIL", { observation_id: observationId });
+
+  const duplicate = await api("POST", `/v1/emergency/sources/${source.id}/observations`, {
+    ...obsPayload, client_request_id: "msel-a02-duplicate",
+  }, 200);
+  trace("A03", "semantic duplicate returns the existing observation", `duplicate=${duplicate.duplicate}`, duplicate.duplicate === true ? "PASS" : "FAIL", { observation_id: duplicate.observation?.id });
+
+  const older = await api("POST", `/v1/emergency/sources/${source.id}/observations`, {
+    observed_at: "2026-12-04T01:00:00.000Z", hazard_type: "flood",
+    title: "Báo cáo cũ về mực nước", description: "Bản tin cũ đến muộn",
+    emergency_event_id: "event-b", client_request_id: "msel-a04",
+  }, 201);
+  trace("A04", "older report arriving later is preserved as historical, not authoritative", `authoritative=${older.authoritative} out_of_order=${older.out_of_order}`, older.authoritative === false && older.out_of_order === true ? "PASS" : "FAIL", { observation_id: older.id });
+
+  const sourceRow = store.get("sos-information-sources", source.id);
+  const healthFailure = await api("POST", `/v1/emergency/sources/${source.id}/health`, {
+    expected_version: sourceRow.version, outcome: "failure", error: "synthetic upstream timeout",
+  });
+  trace("A06", "source failure remains visible in health state", `status=${healthFailure.health?.status} failures=${healthFailure.health?.consecutive_failures}`, healthFailure.health?.status === "degraded" && healthFailure.health?.consecutive_failures === 1 ? "PASS" : "FAIL", { source_id: source.id });
+
+  const healthRate = await api("POST", `/v1/emergency/sources/${source.id}/health`, {
+    expected_version: healthFailure.source?.record_version, outcome: "rate_limited", error: "synthetic 429", retry_after_seconds: 60,
+  });
+  trace("A08", "rate limiting is represented explicitly", `status=${healthRate.health?.status} until=${healthRate.health?.rate_limited_until}`, healthRate.health?.status === "rate_limited" ? "PASS" : "FAIL", { source_id: source.id });
+
+  // Resource demobilization with inventory reconciliation.
+  const resource = await api("POST", "/v1/emergency/resources", {
+    name: "Coastal rescue boat (synthetic)", resource_type: "boat",
+    capacity: 100, capacity_unit: "litre", status: "assigned",
+  }, 201);
+  const resourceId = resource.id;
+  const demobilized = await api("POST", `/v1/emergency/resources/${resourceId}/demobilize`, {
+    expected_version: resource.record_version, reason: "Synthetic task complete",
+    condition: "good", consumed_quantity: 40, remaining_quantity: 60, unit: "litre",
+  });
+  trace("K31", "demobilize an eligible resource and reconcile inventory", `status=${demobilized.status} reconciled=${demobilized.inventory_reconciled}`, demobilized.status === "available" && demobilized.inventory_reconciled === true ? "PASS" : "FAIL", { resource_id: resourceId });
+
   const planBefore = store.get("sos-eop-plans", "eop-recovery-a");
   const planVersion = planBefore.version;
   const activation = await api("POST", "/v1/emergency/recovery/strategies/eop-recovery-a/activate", {
     expected_version: planVersion,
   });
   trace("K21", "activate an exact approved recovery strategy version", `state=${activation.state} projects=${activation.project_ids?.length}`, activation.state === "COMPLETED" && (activation.project_ids || []).length === 2 ? "PASS" : "FAIL", { activation_id: activation.activation_id, project_ids: activation.project_ids });
+
+  const storeBeforeReplay = { tickets: countTickets(), activations: countActivations(), needs: store.collection("sos-needs-assessments").size, projects: store.collection("sos-recovery-projects").size };
+  const replay = await api("GET", "/v1/emergency/events/event-a/replay?limit=200");
+  const replayHasDamage = (replay.items || []).some((item) => item.entity_type === "damage_assessment");
+  const replayHasProject = (replay.items || []).some((item) => item.entity_type === "recovery_project");
+  trace("L14", "reconstruct the event timeline from authoritative records", `items=${replay.items?.length} damage=${replayHasDamage} project=${replayHasProject}`, replay.read_only === true && replayHasDamage && replayHasProject ? "PASS" : "FAIL", { total: replay.total });
+  const storeAfterReplay = { tickets: countTickets(), activations: countActivations(), needs: store.collection("sos-needs-assessments").size, projects: store.collection("sos-recovery-projects").size };
+  trace("L15", "historical replay creates no live side effects", `before=${JSON.stringify(storeBeforeReplay)} after=${JSON.stringify(storeAfterReplay)}`, JSON.stringify(storeBeforeReplay) === JSON.stringify(storeAfterReplay) ? "PASS" : "FAIL", { side_effects: replay.side_effects });
+
+  // Manager revision: preserve the approved original, create a draft, compute
+  // impact and identify open work created by the previous version.
+  const revision = await api("POST", "/v1/emergency/eop/eop-recovery-a/revisions", {
+    expected_version: planVersion,
+    reason: "Remove the pumping-station action pending a revised engineering assessment",
+    changes: { actions: [] },
+  }, 201);
+  const originalPlan = store.get("sos-eop-plans", "eop-recovery-a");
+  trace("B05", "manager revision preserves the approved original and creates a new draft", `revision=${revision.revision?.id} original_status=${originalPlan?.data?.status}`, revision.revision?.status === "draft" && originalPlan?.data?.status === "approved" ? "PASS" : "FAIL", { revision_id: revision.revision?.id });
+  trace("B08", "impact analysis identifies affected open work", `removed_actions=${revision.impact?.actions?.removed?.length} affected_tickets=${revision.impact?.affected_ticket_count}`, (revision.impact?.actions?.removed || []).length === 1 && revision.impact?.affected_ticket_count >= 1 ? "PASS" : "FAIL", { impact: revision.impact });
 
   const ticketsBeforeRestart = countTickets();
   const activationsBeforeRestart = countActivations();

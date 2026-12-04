@@ -1209,6 +1209,78 @@ async fn activate_strategy(
     })))
 }
 
+fn activation_is_stale(updated_at: Option<&str>, now: chrono::DateTime<chrono::Utc>) -> bool {
+    let Some(updated_at) = updated_at else { return true };
+    match chrono::DateTime::parse_from_rfc3339(updated_at) {
+        Ok(value) => now.signed_duration_since(value.with_timezone(&chrono::Utc)).num_seconds() >= 120,
+        // A malformed timestamp must not strand a partial activation forever.
+        Err(_) => true,
+    }
+}
+
+fn system_claims(organization_id: &str) -> Claims {
+    Claims {
+        sub: "system:reconciler".into(),
+        username: "system:reconciler".into(),
+        email: String::new(),
+        full_name: "Durable reconciler".into(),
+        phone: None,
+        role: auth::ROLE_MANAGER.into(),
+        status: "active".into(),
+        permissions: vec![
+            "emergency:read".into(),
+            "emergency:write".into(),
+            "emergency:dispatch".into(),
+            "emergency:eop".into(),
+        ],
+        typ: "system".into(),
+        iat: 0,
+        exp: i64::MAX / 2,
+        jti: "system-reconciler".into(),
+        organization_id: Some(organization_id.into()),
+        email_verified: true,
+        auth_version: None,
+        auth_source: Some("system".into()),
+        tier2_token: None,
+    }
+}
+
+/// Retry durable recovery activations that were interrupted or partially
+/// applied. Only stale records are touched, so an in-flight HTTP activation is
+/// never raced. A completed activation is returned idempotently by the normal
+/// activation path.
+pub async fn reconcile_pending_activations(state: &AppState) -> ApiResult<usize> {
+    let opts = tier2::data_request_options(&state.config);
+    let rows = tier2::list_all(&state.tier2, &opts, tier2::RECOVERY_ACTIVATIONS, state.config.max_scan_records).await?;
+    let now = chrono::Utc::now();
+    let mut reconciled = 0usize;
+    for row in rows.items.iter().take(100) {
+        let state_value = row.get("state").and_then(Value::as_str).unwrap_or("");
+        if !matches!(state_value, "APPLYING" | "RECONCILIATION_REQUIRED" | "FAILED_RETRYABLE") {
+            continue;
+        }
+        if !activation_is_stale(row.get("updated_at").and_then(Value::as_str), now) {
+            continue;
+        }
+        let Some(plan_id) = row.get("eop_plan_id").and_then(Value::as_str).filter(|value| !value.is_empty()) else { continue };
+        let Some(version) = row.get("plan_record_version").and_then(Value::as_i64) else { continue };
+        let Some(organization_id) = row.get("organization_id").and_then(Value::as_str).filter(|value| !value.is_empty()) else { continue };
+        let claims = system_claims(organization_id);
+        let empty_body = Map::new();
+        match activate_strategy(state, &HeaderMap::new(), &empty_body, Some(&claims), organization_id, plan_id, Some(version)).await {
+            Ok(_) => reconciled += 1,
+            Err(error) => {
+                tracing::warn!(
+                    activation = row.get("id").and_then(serde_json::Value::as_str).unwrap_or(""),
+                    error = %error.message,
+                    "recovery activation reconciliation attempt failed; durable state remains"
+                );
+            }
+        }
+    }
+    Ok(reconciled)
+}
+
 async fn recovery_activation_get(
     state: &AppState,
     _headers: &HeaderMap,
@@ -1377,6 +1449,15 @@ mod tests {
         assert_eq!(s,StatusCode::CREATED,"{b}");
         assert_eq!(b["quantity_state"],"unknown");
         assert!(b["unmet_quantity"].is_null(),"{b}");
+    }
+
+    #[test]
+    fn only_stale_activation_records_are_reconciled() {
+        let now = chrono::Utc::now();
+        assert!(!activation_is_stale(Some(&(now - chrono::Duration::seconds(30)).to_rfc3339()), now));
+        assert!(activation_is_stale(Some(&(now - chrono::Duration::seconds(300)).to_rfc3339()), now));
+        assert!(activation_is_stale(None, now));
+        assert!(activation_is_stale(Some("not-a-time"), now));
     }
 
     #[test]

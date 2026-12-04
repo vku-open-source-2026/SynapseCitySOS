@@ -45,6 +45,7 @@ export const PRODUCT_SPEC = {
         'events', 'dispatch', 'resources', 'sitrep', 'eop', 'afterAction',
         'hazards', 'hazardIngest', 'mutualAid', 'tickets', 'damage',
         'readiness', 'recovery', 'needs', 'communicationGroups', 'operationalPeriods', 'alerts',
+        'resources', 'sources', 'observations',
     ],
 };
 
@@ -78,6 +79,9 @@ const PRODUCT_ACTIONS = {
     periods: ['create','list','get','handover'],
     alerts: ['create','list','get','reclassify','classify'],
     incidents: ['fuse'],
+    resources: ['demobilize'],
+    sources: ['create','list','get','health_report','observation_ingest'],
+    observations: ['list','get'],
 };
 const FIELD_KEYS = new Set(['name','label','type','required','options','optionsResource','optionsAction','uploadAction','editor','selectionPath','accept','maxBytes','defaultValue']);
 const WORKFLOW_REF_KEYS = new Set(['name', 'slug', 'checksum']);

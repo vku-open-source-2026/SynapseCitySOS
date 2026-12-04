@@ -12,11 +12,15 @@ mod auth;
 mod comms_api;
 mod config;
 mod damage_api;
+mod demobilization_api;
 mod domain;
+mod eop_revision_api;
 mod error;
 mod readiness_api;
 mod recovery_api;
+mod replay_api;
 mod routes;
+mod sources_api;
 mod state;
 mod tier2;
 mod tickets_api;
@@ -123,6 +127,14 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
                     Err(error) => tracing::warn!(
                         error = %error.message,
                         "ticket obligation reconciliation cycle failed; durable obligations remain"
+                    ),
+                }
+                match recovery_api::reconcile_pending_activations(&task_state).await {
+                    Ok(count) if count > 0 => tracing::info!(count, "reconciled stale recovery activations"),
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(
+                        error = %error.message,
+                        "recovery activation reconciliation cycle failed; durable state remains"
                     ),
                 }
             }

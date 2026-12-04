@@ -1658,6 +1658,132 @@
         }
       },
       {
+        "id": "resource-demobilize",
+        "type": "form",
+        "title": "Demobilize resource",
+        "width": "half",
+        "action": "execute",
+        "resource": "resources",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Resource unit id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "reason",
+            "label": "Demobilization reason",
+            "type": "textarea",
+            "required": true
+          },
+          {
+            "name": "condition",
+            "label": "Returned condition",
+            "type": "select",
+            "options": [
+              "good",
+              "damaged",
+              "maintenance"
+            ]
+          },
+          {
+            "name": "consumed_quantity",
+            "label": "Consumed quantity",
+            "type": "number"
+          },
+          {
+            "name": "remaining_quantity",
+            "label": "Remaining quantity",
+            "type": "number"
+          },
+          {
+            "name": "unit",
+            "label": "Unit",
+            "type": "text"
+          },
+          {
+            "name": "damage_notes",
+            "label": "Damage notes",
+            "type": "textarea"
+          }
+        ],
+        "productAction": {
+          "resource": "resources",
+          "action": "demobilize"
+        },
+        "onSubmit": "act-resource-demobilize-submit",
+        "section": "readiness"
+      },
+      {
+        "id": "act-resource-demobilize-submit",
+        "type": "action",
+        "title": "Submit Demobilize resource",
+        "operation": {
+          "kind": "execute",
+          "target": "resource-demobilize",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "reason",
+              "source": "event",
+              "value": "values.reason",
+              "required": true
+            },
+            {
+              "field": "condition",
+              "source": "event",
+              "value": "values.condition",
+              "required": false
+            },
+            {
+              "field": "consumed_quantity",
+              "source": "event",
+              "value": "values.consumed_quantity",
+              "required": false
+            },
+            {
+              "field": "remaining_quantity",
+              "source": "event",
+              "value": "values.remaining_quantity",
+              "required": false
+            },
+            {
+              "field": "unit",
+              "source": "event",
+              "value": "values.unit",
+              "required": false
+            },
+            {
+              "field": "damage_notes",
+              "source": "event",
+              "value": "values.damage_notes",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
         "id": "periods-table",
         "type": "table",
         "title": "Operational periods",
@@ -1916,7 +2042,7 @@
   "source": {
     "repository": "https://github.com/vku-open-source-2026/SynapseCitySOS",
     "path": "plugins/sos-recovery-collaboration.plugin.json",
-    "revision": "2026-12-04.localization"
+    "revision": "2026-12-04.demobilization"
   },
-  "checksum": "sha256:abe3c420164c601f3825a817096fb9f3599fdfebe7358162a5c97a26752461a7"
+  "checksum": "sha256:f5c02d7fea4c8a898f77e474cb8b2626f82fdf8f79e7fd58b92c8cc58d278e4e"
 }

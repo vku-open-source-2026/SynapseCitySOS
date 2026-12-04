@@ -1,0 +1,521 @@
+{
+  "format": "synapsedx-plugin",
+  "formatVersion": 1,
+  "plugin": {
+    "product": "sos",
+    "name": "Official sources and observations",
+    "slug": "sos-source-registry",
+    "audience": "member",
+    "roles": [
+      "admin",
+      "manager",
+      "operator",
+      "responder",
+      "volunteer"
+    ],
+    "widgets": [
+      {
+        "id": "intro",
+        "type": "heading",
+        "title": "Official sources and observations",
+        "width": "full",
+        "section": "overview",
+        "text": "Register official information sources, monitor freshness and rate limits, and ingest evidence with exact/semantic deduplication and out-of-order protection."
+      },
+      {
+        "id": "nav",
+        "type": "navigation",
+        "title": "Quick access",
+        "width": "full",
+        "section": "overview",
+        "links": [
+          {
+            "label": "Command overview",
+            "target": "page:sos-command-overview",
+            "actionId": "act-nav-1"
+          },
+          {
+            "label": "Hazard watch",
+            "target": "page:sos-hazard-watch",
+            "actionId": "act-nav-2"
+          },
+          {
+            "label": "Alerts",
+            "target": "page:sos-recovery-collaboration",
+            "actionId": "act-nav-3"
+          },
+          {
+            "label": "Recovery and field coordination",
+            "target": "page:sos-recovery-collaboration",
+            "actionId": "act-nav-4"
+          }
+        ]
+      },
+      {
+        "id": "act-nav-1",
+        "type": "action",
+        "title": "Navigate Command overview",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-command-overview",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-2",
+        "type": "action",
+        "title": "Navigate Hazard watch",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-hazard-watch",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-3",
+        "type": "action",
+        "title": "Navigate Alerts",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-recovery-collaboration",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "act-nav-4",
+        "type": "action",
+        "title": "Navigate Recovery and field coordination",
+        "operation": {
+          "kind": "navigate",
+          "destination": "page:sos-recovery-collaboration",
+          "mappings": [],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "metric-1",
+        "type": "metric",
+        "title": "Registered sources",
+        "width": "third",
+        "resource": "sources",
+        "section": "overview"
+      },
+      {
+        "id": "metric-2",
+        "type": "metric",
+        "title": "Observations",
+        "width": "third",
+        "resource": "observations",
+        "section": "overview"
+      },
+      {
+        "id": "metric-3",
+        "type": "metric",
+        "title": "Active alerts",
+        "width": "third",
+        "resource": "alerts",
+        "section": "overview"
+      },
+      {
+        "id": "sources-table",
+        "type": "table",
+        "title": "Official sources",
+        "width": "full",
+        "resource": "sources",
+        "columns": [
+          "id",
+          "name",
+          "kind",
+          "authority",
+          "cadence_seconds",
+          "status",
+          "last_success_at",
+          "consecutive_failures",
+          "last_error"
+        ],
+        "section": "sources"
+      },
+      {
+        "id": "observations-table",
+        "type": "table",
+        "title": "Normalized observations",
+        "width": "full",
+        "resource": "observations",
+        "columns": [
+          "id",
+          "source_id",
+          "hazard_type",
+          "title",
+          "observed_at",
+          "ingested_at",
+          "authoritative",
+          "out_of_order",
+          "status"
+        ],
+        "section": "sources"
+      },
+      {
+        "id": "source-create",
+        "type": "form",
+        "title": "Register official source",
+        "width": "half",
+        "action": "create",
+        "resource": "sources",
+        "fields": [
+          {
+            "name": "name",
+            "label": "Source name",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "kind",
+            "label": "Source kind",
+            "type": "select",
+            "required": true,
+            "options": [
+              "official",
+              "authoritative",
+              "sensor",
+              "social",
+              "manual",
+              "other"
+            ]
+          },
+          {
+            "name": "authority",
+            "label": "Authority",
+            "type": "text"
+          },
+          {
+            "name": "endpoint",
+            "label": "Endpoint",
+            "type": "text"
+          },
+          {
+            "name": "parser",
+            "label": "Parser",
+            "type": "text"
+          },
+          {
+            "name": "cadence_seconds",
+            "label": "Expected cadence (seconds)",
+            "type": "number"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "sources",
+          "action": "create"
+        },
+        "onSubmit": "act-source-create-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-source-create-submit",
+        "type": "action",
+        "title": "Submit Register official source",
+        "operation": {
+          "kind": "create",
+          "target": "source-create",
+          "mappings": [
+            {
+              "field": "name",
+              "source": "event",
+              "value": "values.name",
+              "required": true
+            },
+            {
+              "field": "kind",
+              "source": "event",
+              "value": "values.kind",
+              "required": true
+            },
+            {
+              "field": "authority",
+              "source": "event",
+              "value": "values.authority",
+              "required": false
+            },
+            {
+              "field": "endpoint",
+              "source": "event",
+              "value": "values.endpoint",
+              "required": false
+            },
+            {
+              "field": "parser",
+              "source": "event",
+              "value": "values.parser",
+              "required": false
+            },
+            {
+              "field": "cadence_seconds",
+              "source": "event",
+              "value": "values.cadence_seconds",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "source-health",
+        "type": "form",
+        "title": "Report source health",
+        "width": "half",
+        "action": "execute",
+        "resource": "sources",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Source id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "expected_version",
+            "label": "Expected version",
+            "type": "number",
+            "required": true
+          },
+          {
+            "name": "outcome",
+            "label": "Outcome",
+            "type": "select",
+            "required": true,
+            "options": [
+              "success",
+              "failure",
+              "rate_limited"
+            ]
+          },
+          {
+            "name": "error",
+            "label": "Error detail",
+            "type": "textarea"
+          },
+          {
+            "name": "retry_after_seconds",
+            "label": "Retry after (seconds)",
+            "type": "number"
+          }
+        ],
+        "productAction": {
+          "resource": "sources",
+          "action": "health_report"
+        },
+        "onSubmit": "act-source-health-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-source-health-submit",
+        "type": "action",
+        "title": "Submit Report source health",
+        "operation": {
+          "kind": "execute",
+          "target": "source-health",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "expected_version",
+              "source": "event",
+              "value": "values.expected_version",
+              "required": true
+            },
+            {
+              "field": "outcome",
+              "source": "event",
+              "value": "values.outcome",
+              "required": true
+            },
+            {
+              "field": "error",
+              "source": "event",
+              "value": "values.error",
+              "required": false
+            },
+            {
+              "field": "retry_after_seconds",
+              "source": "event",
+              "value": "values.retry_after_seconds",
+              "required": false
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      },
+      {
+        "id": "observation-ingest",
+        "type": "form",
+        "title": "Ingest observation",
+        "width": "half",
+        "action": "execute",
+        "resource": "sources",
+        "fields": [
+          {
+            "name": "target_id",
+            "label": "Source id",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "observed_at",
+            "label": "Observed at (ISO) ",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "hazard_type",
+            "label": "Hazard type",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "title",
+            "label": "Title",
+            "type": "text",
+            "required": true
+          },
+          {
+            "name": "description",
+            "label": "Description",
+            "type": "textarea"
+          },
+          {
+            "name": "emergency_event_id",
+            "label": "Emergency event id",
+            "type": "text"
+          },
+          {
+            "name": "geographic_scope",
+            "label": "Geographic scope",
+            "type": "text"
+          },
+          {
+            "name": "raw_evidence",
+            "label": "Raw evidence (JSON)",
+            "type": "json"
+          },
+          {
+            "name": "client_request_id",
+            "label": "Idempotency key",
+            "type": "text",
+            "required": true
+          }
+        ],
+        "productAction": {
+          "resource": "sources",
+          "action": "observation_ingest"
+        },
+        "onSubmit": "act-observation-ingest-submit",
+        "section": "actions"
+      },
+      {
+        "id": "act-observation-ingest-submit",
+        "type": "action",
+        "title": "Submit Ingest observation",
+        "operation": {
+          "kind": "execute",
+          "target": "observation-ingest",
+          "mappings": [
+            {
+              "field": "target_id",
+              "source": "event",
+              "value": "values.target_id",
+              "required": true
+            },
+            {
+              "field": "observed_at",
+              "source": "event",
+              "value": "values.observed_at",
+              "required": true
+            },
+            {
+              "field": "hazard_type",
+              "source": "event",
+              "value": "values.hazard_type",
+              "required": true
+            },
+            {
+              "field": "title",
+              "source": "event",
+              "value": "values.title",
+              "required": true
+            },
+            {
+              "field": "description",
+              "source": "event",
+              "value": "values.description",
+              "required": false
+            },
+            {
+              "field": "emergency_event_id",
+              "source": "event",
+              "value": "values.emergency_event_id",
+              "required": false
+            },
+            {
+              "field": "geographic_scope",
+              "source": "event",
+              "value": "values.geographic_scope",
+              "required": false
+            },
+            {
+              "field": "raw_evidence",
+              "source": "event",
+              "value": "values.raw_evidence",
+              "required": false
+            },
+            {
+              "field": "client_request_id",
+              "source": "event",
+              "value": "values.client_request_id",
+              "required": true
+            }
+          ],
+          "javascript": "",
+          "inputs": [],
+          "actions": []
+        }
+      }
+    ]
+  },
+  "source": {
+    "repository": "https://github.com/vku-open-source-2026/SynapseCitySOS",
+    "path": "plugins/sos-source-registry.plugin.json",
+    "revision": "2026-12-04.source-registry"
+  },
+  "checksum": "sha256:695a6bb5cebcfdf6a6b1dd50106435de3a2fb223ee33aa36f54a783dc6722c6c"
+}

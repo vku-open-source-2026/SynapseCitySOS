@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: Apache-2.0
+// SPDX-FileCopyrightText: 2026 VKU.VIC
+//! Read-only historical replay for one emergency event.
+//!
+//! Replay reconstructs what the system knew from durable records. It never
+//! writes, notifies, reserves, activates or creates work. Each timeline entry
+//! keeps its source entity type and record id so a reviewer can inspect the
+//! authoritative record rather than trusting a generated summary.
+
+use std::collections::HashMap;
+
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
+use serde_json::{json, Map, Value};
+
+use crate::auth::{self, Claims};
+use crate::error::{ApiError, ApiResult};
+use crate::state::AppState;
+use crate::tier2;
+use crate::web;
+
+const MAX_TIMELINE: usize = 1_000;
+
+fn timestamp(record: &Map<String, Value>, keys: &[&str]) -> Option<String> {
+    for key in keys {
+        if let Some(value) = record.get(*key).and_then(Value::as_str).filter(|value| !value.is_empty()) {
+            return Some(value.to_string());
+        }
+    }
+    None
+}
+
+fn excerpt(value: &Value, max: usize) -> String {
+    let text = value.as_str().unwrap_or("").trim();
+    text.chars().take(max).collect()
+}
+
+fn entry(kind: &str, record: &Map<String, Value>, at: Option<String>, summary: Value) -> Value {
+    json!({
+        "entity_type": kind,
+        "id": record.get("id").cloned().unwrap_or(Value::Null),
+        "at": at,
+        "status": record.get("status").cloned().unwrap_or(Value::Null),
+        "summary": summary,
+    })
+}
+
+async fn collect(
+    state: &AppState,
+    opts: &synapsedx::RequestOptions,
+    spec: tier2::DatasetSpec,
+    event_id: &str,
+    organization_id: &str,
+    kind: &str,
+    time_keys: &[&str],
+    summarize: impl Fn(&Map<String, Value>) -> Value,
+    out: &mut Vec<Value>,
+) -> ApiResult<()> {
+    let rows = tier2::list_all(&state.tier2, opts, spec, state.config.max_scan_records).await?;
+    for row in &rows.items {
+        let row_org = row.get("organization_id").and_then(Value::as_str).unwrap_or("");
+        if !row_org.is_empty() && row_org != organization_id {
+            continue;
+        }
+        let event = row.get("emergency_event_id").and_then(Value::as_str);
+        if event != Some(event_id) {
+            continue;
+        }
+        let at = timestamp(row, time_keys);
+        out.push(entry(kind, row, at, summarize(row)));
+        if out.len() >= MAX_TIMELINE {
+            break;
+        }
+    }
+    Ok(())
+}
+
+pub async fn replay(
+    state: &AppState,
+    headers: &HeaderMap,
+    query: &HashMap<String, String>,
+    session: Option<&Claims>,
+    event_id: &str,
+) -> ApiResult<Response> {
+    let claims = session.ok_or_else(|| ApiError::unauthorized("A session is required."))?;
+    if !auth::has_permission(claims, "emergency:read") {
+        return Err(ApiError::forbidden("replay_read_required", "Historical replay requires emergency:read."));
+    }
+    let organization_id = claims.organization_id.as_deref().filter(|value| !value.is_empty())
+        .ok_or_else(|| ApiError::forbidden("organization_context_required", "This session has no verified organization context."))?;
+    let opts = tier2::data_request_options(&state.config);
+    let event = tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
+        if error.status == StatusCode::NOT_FOUND {
+            ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
+        } else {
+            error
+        }
+    })?;
+    if let Some(event_org) = event.get("organization_id").and_then(Value::as_str).filter(|value| !value.is_empty()) {
+        if event_org != organization_id {
+            return Err(ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}.")));
+        }
+    }
+
+    let mut timeline = Vec::new();
+    timeline.push(entry("event", &event, timestamp(&event, &["created_at", "updated_at"]), json!({
+        "title": event.get("title").cloned().unwrap_or(Value::Null),
+        "phase": event.get("phase").cloned().unwrap_or(Value::Null),
+        "severity": event.get("severity").cloned().unwrap_or(Value::Null),
+    })));
+    collect(state, &opts, tier2::EOP, event_id, organization_id, "eop_plan", &["approved_at", "updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "version": row.get("version"), "approved_by": row.get("approved_by")}), &mut timeline).await?;
+    collect(state, &opts, tier2::TICKETS, event_id, organization_id, "ticket", &["updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "owner": row.get("owner"), "priority": row.get("priority"), "phase": row.get("phase")}), &mut timeline).await?;
+    collect(state, &opts, tier2::DAMAGE, event_id, organization_id, "damage_assessment", &["updated_at", "assessed_at", "created_at"],
+        |row| json!({"category": row.get("category"), "quantity": row.get("quantity"), "quantity_state": row.get("quantity_state"), "supersedes": row.get("supersedes")}), &mut timeline).await?;
+    collect(state, &opts, tier2::SITREP, event_id, organization_id, "sitrep", &["updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "version": row.get("version"), "published_at": row.get("published_at")}), &mut timeline).await?;
+    collect(state, &opts, tier2::ALERTS, event_id, organization_id, "alert", &["observed_at", "created_at"],
+        |row| json!({"title": row.get("title"), "urgency": row.get("urgency"), "severity": row.get("severity"), "certainty": row.get("certainty")}), &mut timeline).await?;
+    collect(state, &opts, tier2::RECOVERY_PROJECTS, event_id, organization_id, "recovery_project", &["updated_at", "created_at"],
+        |row| json!({"title": row.get("title"), "phase": row.get("phase"), "owner": row.get("owner")}), &mut timeline).await?;
+    collect(state, &opts, tier2::RECOVERY_ACTIVATIONS, event_id, organization_id, "recovery_activation", &["updated_at", "created_at"],
+        |row| json!({"plan_id": row.get("eop_plan_id"), "plan_version": row.get("plan_version"), "state": row.get("state")}), &mut timeline).await?;
+
+    timeline.sort_by(|left, right| {
+        let left_at = left.get("at").and_then(Value::as_str).unwrap_or("");
+        let right_at = right.get("at").and_then(Value::as_str).unwrap_or("");
+        left_at.cmp(right_at)
+            .then_with(|| left.get("entity_type").and_then(Value::as_str).unwrap_or("").cmp(right.get("entity_type").and_then(Value::as_str).unwrap_or("")))
+            .then_with(|| left.get("id").and_then(Value::as_str).unwrap_or("").cmp(right.get("id").and_then(Value::as_str).unwrap_or("")))
+    });
+    let total = timeline.len();
+    let offset = tier2::offset_of(query).max(0) as usize;
+    let limit = tier2::limit_of(query, 200).clamp(1, 500) as usize;
+    let page: Vec<Value> = timeline.into_iter().skip(offset).take(limit).collect();
+    let truncated = total > offset + page.len();
+    Ok(web::json_response(json!({
+        "event_id": event_id,
+        "mode": "historical_replay",
+        "read_only": true,
+        "side_effects": "none",
+        "items": page,
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "truncated": truncated,
+        "note": "Entries reference authoritative records; replay never mutates them.",
+        "source_excerpt": excerpt(event.get("description").unwrap_or(&Value::Null), 500),
+    })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::Config;
+    use crate::routes::dispatch;
+    use axum::body::Body;
+    use axum::http::Request;
+    use axum::Router;
+    use http_body_util::BodyExt;
+    use synapsedx::{Client, Credentials};
+    use tower::ServiceExt;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn rec(id: &str, version: i64, data: Value) -> Value {
+        json!({"id":id,"version":version,"createdAt":"2026-12-03T00:00:00.000Z","updatedAt":"2026-12-03T00:00:00.000Z","data":data})
+    }
+    fn token() -> String {
+        let config = Config::for_test("http://127.0.0.1:1");
+        let user = crate::auth::shell_user("manager-1", None, None, None, "manager");
+        crate::auth::issue_session(&config, &user, crate::auth::SessionExtras { auth_source: Some("demo".into()), ..Default::default() }).unwrap().access_token
+    }
+    async fn call(app: Router, uri: &str) -> (StatusCode, Value) {
+        let response = app.oneshot(Request::builder().method(axum::http::Method::GET).uri(uri)
+            .header("authorization", format!("Bearer {}", token()))
+            .body(Body::empty()).unwrap()).await.unwrap();
+        let status = response.status();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, if bytes.is_empty() { Value::Null } else { serde_json::from_slice(&bytes).unwrap_or(Value::Null) })
+    }
+    fn dataset(id: &str, name: &str, entity: &str, description: &str) -> Value {
+        json!({"id":id,"slug":id,"name":name,"entityType":entity,"license":"CC-BY-4.0","public":false,"status":"created","description":description,"schemaVersion":"1.0.0","createdAt":"2026-12-03T00:00:00.000Z","updatedAt":"2026-12-03T00:00:00.000Z"})
+    }
+
+    #[tokio::test]
+    async fn replay_is_sorted_read_only_and_uses_only_get_requests() {
+        let server = MockServer::start().await;
+        let specs = [
+            (tier2::EVENTS, "SynapseCitySOS emergency events", "EmergencyEvent", "Emergency event command records", true),
+            (tier2::EOP, "SynapseCitySOS EOP plans", "EmergencyOperationsPlan", "Emergency operations plans", false),
+            (tier2::TICKETS, "SynapseCitySOS operational tickets", "OperationalTicket", "Event-linked operational work, ownership and handoff history", false),
+            (tier2::DAMAGE, "SynapseCitySOS damage assessments", "DamageAssessment", "Versioned provisional, verified and disputed damage assessments", false),
+            (tier2::SITREP, "SynapseCitySOS situation reports", "SituationReport", "Emergency situation reports", false),
+            (tier2::ALERTS, "SynapseCitySOS alerts", "Alert", "Independent urgency, severity, certainty, exposure and verification state", false),
+            (tier2::RECOVERY_PROJECTS, "SynapseCitySOS recovery projects", "RecoveryProject", "Recovery objectives, restoration dependencies, linked operational work and status", false),
+            (tier2::RECOVERY_ACTIVATIONS, "SynapseCitySOS recovery strategy activations", "RecoveryActivation", "Durable activation of an exact approved recovery strategy version", false),
+        ];
+        for (spec, name, entity, desc, public) in specs {
+            let mut ds = dataset(spec.id, name, entity, desc);
+            ds["public"] = json!(public);
+            Mock::given(method("GET")).and(path(format!("/v1/capabilities/datasets/{}", spec.id).as_str())).respond_with(ResponseTemplate::new(200).set_body_json(ds)).mount(&server).await;
+            let items = match spec.id {
+                "sos-operational-tickets" => vec![rec("ticket-1",1,json!({"id":"ticket-1","organization_id":"org-a","emergency_event_id":"event-1","title":"Ticket","status":"assigned","updated_at":"2026-12-04T02:00:00.000Z"}))],
+                "sos-alerts" => vec![rec("alert-1",1,json!({"id":"alert-1","organization_id":"org-a","emergency_event_id":"event-1","title":"Alert","status":"verified","observed_at":"2026-12-04T01:00:00.000Z"}))],
+                "sos-damage-assessments" => vec![rec("damage-1",1,json!({"id":"damage-1","organization_id":"org-a","emergency_event_id":"event-1","category":"housing","status":"verified","assessed_at":"2026-12-04T03:00:00.000Z"}))],
+                _ => vec![],
+            };
+            Mock::given(method("GET")).and(path(format!("/v1/capabilities/datasets/{}/records", spec.id).as_str())).respond_with(ResponseTemplate::new(200).set_body_json(json!({"items":items,"total":items.len(),"limit":500,"offset":0,"nextCursor":null}))).mount(&server).await;
+        }
+        Mock::given(method("GET")).and(path("/v1/capabilities/datasets/sos-emergency-events/records/event-1")).respond_with(ResponseTemplate::new(200).set_body_json(rec("event-1",1,json!({"id":"event-1","organization_id":"org-a","title":"Storm","status":"active","description":"Synthetic storm","created_at":"2026-12-04T00:00:00.000Z"})))).mount(&server).await;
+        let app = Router::new().fallback(dispatch).with_state(AppState::new(Config::for_test(&server.uri()), Client::new(&server.uri(), Credentials::none()).unwrap()));
+        let (status, body) = call(app, "/v1/emergency/events/event-1/replay").await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["read_only"], true);
+        assert_eq!(body["side_effects"], "none");
+        let items = body["items"].as_array().unwrap();
+        assert!(items.len() >= 4, "{body}");
+        let times: Vec<&str> = items.iter().filter_map(|item| item["at"].as_str()).collect();
+        let mut sorted = times.clone();
+        sorted.sort();
+        assert_eq!(times, sorted);
+        assert!(items.iter().any(|item| item["entity_type"] == "alert"));
+        assert!(items.iter().any(|item| item["entity_type"] == "recovery_project" || item["entity_type"] == "ticket"));
+    }
+}

@@ -179,7 +179,22 @@ pub const INCIDENT_CLUSTERS: DatasetSpec = DatasetSpec {
     public: false,
 };
 
-pub const DATASETS: [DatasetSpec; 22] = [
+pub const INFORMATION_SOURCES: DatasetSpec = DatasetSpec {
+    id: "sos-information-sources",
+    name: "SynapseCitySOS information sources",
+    entity_type: "InformationSource",
+    description: "Official sources, cadence, health and rate-limit state",
+    public: false,
+};
+pub const OBSERVATIONS: DatasetSpec = DatasetSpec {
+    id: "sos-observations",
+    name: "SynapseCitySOS observations",
+    entity_type: "Observation",
+    description: "Normalized observations with provenance, dedupe and out-of-order state",
+    public: false,
+};
+
+pub const DATASETS: [DatasetSpec; 24] = [
     EVENTS,
     EOP,
     DISPATCH,
@@ -202,6 +217,8 @@ pub const DATASETS: [DatasetSpec; 22] = [
     OPERATIONAL_PERIODS,
     ALERTS,
     INCIDENT_CLUSTERS,
+    INFORMATION_SOURCES,
+    OBSERVATIONS,
 ];
 
 /// Product-boundary invariant: SOS may only ever touch `sos-*` datasets. A

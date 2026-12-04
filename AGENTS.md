@@ -118,6 +118,14 @@ sos-emergency-events        sos-eop-plans
 sos-dispatch-orders         sos-resource-units
 sos-sitreps                 sos-hazard-layers
 sos-after-action-reports    sos-hazard-ingest-runs
+sos-mutual-aid-requests     sos-operational-tickets
+sos-damage-assessments     sos-ticket-graphs
+sos-strategy-activations   sos-readiness-items
+sos-recovery-projects      sos-needs-assessments
+sos-recovery-activations   sos-communication-groups
+sos-operational-messages   sos-operational-periods
+sos-alerts                 sos-incident-clusters
+sos-information-sources    sos-observations
 ```
 
 Never read or write a `city-*` dataset. Keep the start-up prefix guard and its

@@ -470,6 +470,22 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     if keys.len() >= 3
         && keys[0] == "v1"
         && keys[1] == "emergency"
+        && (keys[2] == "sources" || keys[2] == "observations")
+    {
+        return crate::sources_api::handle(
+            &state,
+            &headers,
+            &query,
+            &body,
+            session.as_ref(),
+            &segments,
+            method,
+        )
+        .await;
+    }
+    if keys.len() >= 3
+        && keys[0] == "v1"
+        && keys[1] == "emergency"
         && (keys[2] == "alerts" || keys[2] == "incidents")
     {
         return crate::alerts_api::handle(
@@ -585,6 +601,9 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "emergency", "sosconn", "status"]) => sosconn_status(ctx).await,
         ("GET", ["v1", "emergency", "sos", "timeline"]) => sos_timeline(ctx).await,
         ("GET", ["v1", "emergency"]) => list_collection(ctx, tier2::EVENTS, Some(100)).await,
+        ("GET", ["v1", "emergency", "events", id, "replay"]) => {
+            crate::replay_api::replay(ctx.state, ctx.headers, ctx.query, ctx.session, id).await
+        }
         ("POST", ["v1", "emergency"]) => create_event(ctx).await,
         ("GET", ["v1", "emergency", "eop"]) => list_collection(ctx, tier2::EOP, Some(100)).await,
         ("POST", ["v1", "emergency", "eop"]) => eop_create(ctx).await,
@@ -592,6 +611,9 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "emergency", "eop", id]) => get_record(ctx, tier2::EOP, id).await,
         ("PUT", ["v1", "emergency", "eop", id]) => put_record(ctx, tier2::EOP, id).await,
         ("POST", ["v1", "emergency", "eop", id, "approve"]) => eop_approve(ctx, id).await,
+        ("POST", ["v1", "emergency", "eop", id, "revisions"]) => {
+            crate::eop_revision_api::revise(ctx.state, ctx.headers, ctx.body, ctx.session, id).await
+        }
         ("POST", ["v1", "emergency", "eop", id, "publish"]) => eop_publish(ctx, id).await,
         ("POST", ["v1", "emergency", "eop", id, "submit"]) => eop_submit(ctx, id).await,
         ("PATCH", ["v1", "emergency", "eop", id, "markdown"]) => eop_markdown(ctx, id).await,
@@ -649,6 +671,16 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
             put_record(ctx, tier2::RESOURCES, id).await
         }
         ("POST", ["v1", "emergency", "resources", id, "status"]) => resource_status(ctx, id).await,
+        ("POST", ["v1", "emergency", "resources", id, "demobilize"]) => {
+            crate::demobilization_api::demobilize(
+                ctx.state,
+                ctx.headers,
+                ctx.body,
+                ctx.session,
+                id,
+            )
+            .await
+        }
         ("GET", ["v1", "emergency", "sitrep"]) => {
             list_collection(ctx, tier2::SITREP, Some(100)).await
         }
@@ -1201,6 +1233,41 @@ async fn delegated_action(ctx: Ctx<'_>) -> ApiResult<Response> {
         "communications" => delegated_communications_route(&delegation.action, target)?,
         "periods" => delegated_periods_route(&delegation.action, target)?,
         "alerts" => delegated_alerts_route(&delegation.action, target)?,
+        "sources" => {
+            let base = vec!["v1".to_string(), "emergency".to_string(), "sources".to_string()];
+            match delegation.action.as_str() {
+                "create" => ("POST".into(), base),
+                "list" => ("GET".into(), base),
+                _ => {
+                    let id = delegated_target(target)?;
+                    let target_base = [base, vec![id]].concat();
+                    match delegation.action.as_str() {
+                        "get" => ("GET".into(), target_base),
+                        "health_report" => ("POST".into(), [target_base, vec!["health".into()]].concat()),
+                        "observation_ingest" => ("POST".into(), [target_base, vec!["observations".into()]].concat()),
+                        _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated source action {}.", delegation.action))),
+                    }
+                }
+            }
+        }
+        "observations" => {
+            let base = vec!["v1".to_string(), "emergency".to_string(), "observations".to_string()];
+            match delegation.action.as_str() {
+                "list" => ("GET".into(), base),
+                "get" => ("GET".into(), [base, vec![delegated_target(target)?]].concat()),
+                _ => return Err(ApiError::bad_request("delegation_action_invalid", format!("Unsupported delegated observation action {}.", delegation.action))),
+            }
+        }
+        "resources" if delegation.action == "demobilize" => (
+            "POST".into(),
+            vec![
+                "v1".into(),
+                "emergency".into(),
+                "resources".into(),
+                delegated_target(target)?,
+                "demobilize".into(),
+            ],
+        ),
         "incidents" if delegation.action == "fuse" => (
             "POST".into(),
             vec!["v1".into(), "emergency".into(), "incidents".into(), "fuse".into()],

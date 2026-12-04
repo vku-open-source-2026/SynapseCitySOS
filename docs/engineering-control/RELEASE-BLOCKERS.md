@@ -3,36 +3,33 @@
 1. **Real cross-tier integration** — BLOCKED. No isolated staging organization,
    Tier-2 target or machine credential. The master exercise uses a stateful
    contract double; production was not mutated.
-2. **Atomic mutation + audit** — BLOCKED. Ticket mutations store a durable audit
-   obligation and append to Tier-2; this is not yet a Tier-1 atomic transaction
-   plus protected audit write.
-3. **Dynamic resource registration** — PARTIAL. Tier-2 resources remain a reviewed
-   static allowlist. The bridge and productAction binding are generic in behavior,
-   not in self-service registration.
-4. **Strategy activation background reconciler** — PARTIAL. Recovery activation is
-   idempotent and replay-tested; it has no autonomous background reconciler yet.
-5. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
+2. **Atomic mutation + protected audit** — BLOCKED. New domains keep durable
+   record history and tickets keep audit obligations, but there is not yet a
+   Tier-1 atomic business mutation plus protected audit contract.
+3. **Dynamic resource registration** — PARTIAL. Tier-2 resources are a reviewed
+   static allowlist; the bridge is generic in behavior, not self-service.
+4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
    tested at unit/type/schema level; no isolated browser target.
-6. **Public SOS console bilingual coverage** — IN_PROGRESS. The public shell/map is
-   Vietnamese-first with several English labels; About/Docs/Map and mobile screens
-   do not yet have a complete en-US presentation layer. All 828 workspace plugin
-   display strings are translated and verified.
-7. **Mobile bilingual coverage** — NOT_STARTED. The mobile app has no shared i18n
+5. **Public SOS console bilingual coverage** — IN_PROGRESS. The public shell/map
+   is Vietnamese-first; About/Docs/Map and the full English mode are incomplete.
+   All 864 workspace plugin display strings are translated and verified.
+6. **Mobile bilingual coverage** — NOT_STARTED. The mobile app has no shared i18n
    layer yet.
-8. **Full Operation Cascading Horizons** — PARTIAL. 31/31 executed injects PASS,
-   including transfer races, dependency cycles, restart idempotency and recovery
-   activation. Unexecuted groups are listed in
+7. **Full Operation Cascading Horizons** — PARTIAL. 42/42 executed injects PASS,
+   including source dedupe/out-of-order, demobilization, manager revision impact,
+   restart idempotency and read-only replay. Unexecuted groups remain in
    `master-scenario/coverage.json`.
-9. **Append-only/tamper-evident storage** — NOT_IMPLEMENTED. Audit append is
-   create-only, but a storage administrator can still rewrite Tier-1 data.
-10. **Legacy raw-record workspace workflows** — PARTIAL. Existing dispatch/event/
-    EOP/SITREP/AAR workflow bundles remain source-ready but write Tier-2 records
-    directly. They must not be activated for ownership/transfer/closure semantics
-    until migrated to SOS domain actions. The ticket/recovery boards use the signed
-    product-action bridge.
-11. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
-    (7/7), but real unattended handover is intentionally not started: overlapping
-    worker termination and permission isolation were not demonstrated. The current
-    session continues manually in the same authorized worktree.
-12. **Demobilization / historical replay** — NOT_STARTED for the live slice. Damage,
-    AAR and recovery project foundations exist.
+8. **Append-only/tamper-evident storage** — NOT_IMPLEMENTED. A storage
+   administrator can still rewrite Tier-1 data.
+9. **Legacy raw-record workflow bundles** — PARTIAL. Remaining dispatch/event/
+   EOP/SITREP/AAR bundles still write Tier-2 records directly and must not be
+   activated for ownership/transfer/closure semantics.
+10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
+    (7/7), but real unattended handover remains intentionally not started:
+    worker termination and permission isolation were not demonstrated.
+11. **Knowledge-base ingestion / forecast scenarios / AAR corrective actions** —
+    PARTIAL or NOT_STARTED for the live slice; foundations exist in existing
+    hazard/EOP/AAR code.
+12. **Demobilization cross-event scan, compensation retries and historical
+    analytics** — PARTIAL; the primary demobilization and replay paths are tested,
+    but cross-event contention and analytics remain.

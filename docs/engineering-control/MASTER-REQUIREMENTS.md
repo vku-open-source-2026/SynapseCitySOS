@@ -17,11 +17,11 @@ Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED_COMPLE
 | R11 | Append-only atomic mutation+audit | Tier-1/2 | BLOCKED | requires generic atomic transaction/outbox contract |
 | R12 | Generic signed Tier-2 to Tier-3 domain action bridge | DX+SOS | VERIFIED_COMPLETE (local) | `product-actions.test.ts`, delegation tests |
 | R13 | Ticket collaboration workspace (read + domain actions) | DX+SOS | VERIFIED_COMPLETE (local) | `plugins/sos-ticket-board.plugin.json`, productAction form test |
-| R14 | Generic workspace resource registration | DX | PARTIAL | `PRODUCT_RESOURCES` remains a reviewed static allowlist; no dynamic registration API |
+| R14 | Generic workspace resource registration | DX | PARTIAL | Reviewed static allowlist extended; dynamic self-service registration still absent |
 | R15 | Strategy activation exact-version and partial recovery | SOS | VERIFIED_COMPLETE (local) | Exact plan version, durable `sos-strategy-activations` state, partial activation test |
 | R16 | Continuous alert classification / incident fusion | SOS | VERIFIED_COMPLETE (local) | `domain::alerts` + alert API + master exercise |
 | R17 | Preparedness readiness / four-on-the-spot board | SOS | PARTIAL | readiness API + workspace board plugin; browser E2E not run |
-| R18 | Recovery projects / needs assessment | SOS | PARTIAL | project lifecycle/tickets, verified-damage needs assessment and strategy activation; demobilization/replay remain |
+| R18 | Recovery projects / needs assessment | SOS | VERIFIED_COMPLETE (local) | project lifecycle/tickets, needs assessment, demobilization and read-only replay |
 | R19 | Operational periods / communication groups | SOS | VERIFIED_COMPLETE (local) | comms/period APIs and tests |
 | R20 | Browser E2E of ticket workspace | DX | BLOCKED | no isolated DX/SOS test target; plugin source validated only |
 | R21 | Real cross-tier integration | All | BLOCKED | no isolated staging org/machine credential/target |
@@ -36,8 +36,14 @@ Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED_COMPLE
 | R30 | Deterministic alert classification on independent dimensions | SOS | VERIFIED_COMPLETE (local) | domain and master-exercise classification tests |
 | R31 | Conservative incident fusion preserving nearby distinct emergencies | SOS | VERIFIED_COMPLETE (local) | `domain::alerts` fusion test |
 | R32 | Bounded automatic reconciliation of notification/audit obligations | SOS | VERIFIED_COMPLETE (local) | reconciler test; runtime worker wired with bounded attempts |
-| R33 | Full bilingual vi-VN/en-US SOS workspace presentation | DX+SOS | VERIFIED_COMPLETE (local) | 828/828 keys; DX localizer and tests; public/mobile still separate (R34) |
+| R33 | Full bilingual vi-VN/en-US SOS workspace presentation | DX+SOS | VERIFIED_COMPLETE (local) | 864/864 keys; DX localizer and tests; public/mobile separate (R34) |
 | R34 | Bilingual public SOS console and mobile journeys | SOS | NOT_STARTED | no assessment yet |
 | R35 | Complete Operation Cascading Horizons MSEL | SOS | PARTIAL | 31/31 executed injects PASS; unexecuted groups in coverage.json |
 | R36 | Browser E2E and real cross-tier integration | All | BLOCKED | no isolated DX/SOS target/credential; document limitation |
 | R37 | Supervisor continuation with exclusive lock and safe handover | Ops | NOT_STARTED | inspect installed OpenCode capabilities before implementing |
+| R38 | Official source registry with freshness, failures and rate-limit visibility | SOS | VERIFIED_COMPLETE (local) | sources_api tests + master A01/A06/A08 |
+| R39 | Observation normalization, exact/semantic dedupe and out-of-order protection | SOS | VERIFIED_COMPLETE (local) | semantic-key and master A02/A03/A04 |
+| R40 | Resource demobilization with active-work guard and inventory reconciliation | SOS | VERIFIED_COMPLETE (local) | demobilization tests + master K31 |
+| R41 | Manager strategy revision preserving the approved original with structured impact | SOS | VERIFIED_COMPLETE (local) | eop_revision tests + master B05/B08 |
+| R42 | Background reconciliation of stale recovery activations | SOS | VERIFIED_COMPLETE (local) | stale-only guard test + bounded worker wiring |
+| R43 | Read-only historical replay with no live side effects | SOS | VERIFIED_COMPLETE (local) | replay test + master L14/L15 |

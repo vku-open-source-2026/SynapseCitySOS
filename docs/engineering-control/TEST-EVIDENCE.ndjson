@@ -1,12 +1,10 @@
-{"suite":"sos-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline -- --test-threads=1","passed":206,"failed":0,"ignored":1,"level":"unit+wiremock+stateful-double","at":"2026-12-03"}
 {"suite":"dx-capabilities","command":"node --test --test-concurrency=1 apps/capabilities-service/dist/src/*.test.js","passed":279,"failed":0,"ignored":0,"level":"unit+component+contract-double","at":"2026-12-03"}
 {"suite":"gateway-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline","passed":10,"failed":0,"ignored":0,"level":"unit+component","at":"2026-12-03"}
-{"suite":"plugin-bundles","command":"node scripts/plugin-bundle.mjs check","passed":16,"failed":0,"level":"schema+checksum","at":"2026-12-03"}
-{"suite":"sos-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline -- --test-threads=1","passed":224,"failed":0,"ignored":1,"level":"unit+wiremock+stateful-double","at":"2026-12-04","notes":"recovery, comms, alerts, reconciler, delegated route mappings"}
 {"suite":"sos-gateway","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline","passed":10,"failed":0,"ignored":0,"level":"unit+component","at":"2026-12-04"}
-{"suite":"plugin-bundles","command":"node scripts/plugin-bundle.mjs check","passed":17,"failed":0,"level":"schema+checksum","at":"2026-12-04"}
 {"suite":"dx-capabilities","command":"node --test --test-concurrency=1 apps/capabilities-service/dist/src/*.test.js","passed":279,"failed":0,"ignored":0,"level":"unit+component+contract-double","at":"2026-12-04"}
 {"suite":"dx-console","command":"npm test --workspace=@synapsedx/console","passed":77,"failed":0,"ignored":0,"level":"unit+component+static","at":"2026-12-04","notes":"70 vitest + 7 nginx tests"}
 {"suite":"supervisor","command":"node --test scripts/test-supervisor.mjs","passed":7,"failed":0,"ignored":0,"level":"fake-worker harness","at":"2026-12-04"}
-{"suite":"master-exercise","command":"node scripts/master-exercise.mjs","passed":31,"failed":0,"ignored":0,"level":"stateful Tier-2 double + real SOS service + process restart","at":"2026-12-04"}
-{"suite":"plugin-i18n","command":"node scripts/plugin-i18n.mjs check <dictionary>","passed":828,"failed":0,"ignored":0,"level":"presentation key completeness","at":"2026-12-04","notes":"vi-VN dictionary in DX console workspace localizer"}
+{"suite":"sos-rust","command":"CARGO_TARGET_DIR=../../.task-target cargo test --offline -- --test-threads=1","passed":236,"failed":0,"ignored":1,"level":"unit+wiremock+stateful-double","at":"2026-12-04","notes":"sources, demobilization, replay, manager revision, recovery reconciler"}
+{"suite":"plugin-bundles","command":"node scripts/plugin-bundle.mjs check","passed":18,"failed":0,"level":"schema+checksum","at":"2026-12-04"}
+{"suite":"plugin-i18n","command":"node scripts/plugin-i18n.mjs check <dictionary>","passed":864,"failed":0,"level":"presentation key completeness","at":"2026-12-04"}
+{"suite":"master-exercise","command":"node scripts/master-exercise.mjs","passed":42,"failed":0,"ignored":0,"level":"stateful Tier-2 double + real SOS service + process restart","at":"2026-12-04"}

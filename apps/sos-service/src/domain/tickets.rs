@@ -900,6 +900,11 @@ pub fn new_ticket(
         client_request_hash,
         tags,
         mandatory,
+        metadata: body
+            .get("metadata")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default(),
         forward_limit: Some(forward_limit),
         created_by: actor.username.clone(),
         created_by_role: actor.role.clone(),
