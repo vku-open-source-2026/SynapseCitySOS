@@ -7,9 +7,10 @@ import { faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { CircleAlert, LogIn } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
 import { WORKSPACE_URL } from "../lib/workspace";
+import { setLocale, tr, useLocale, type MessageKey } from "../lib/i18n";
 
 interface NavigationItem {
-    label: string;
+    labelKey: MessageKey;
     to: string;
     isButton?: boolean;
     isLogin?: boolean;
@@ -23,28 +24,29 @@ interface NavigationItem {
  */
 const navigationItems: NavigationItem[] = [
     {
-        label: "Bản đồ nguy cơ",
+        labelKey: "nav.map",
         to: "/map",
         isCitizen: true,
     },
     {
-        label: "Tài liệu API",
+        labelKey: "nav.docs",
         to: "/docs",
     },
     {
         // Work surfaces live in the Tier-2 DX workspace; public link only.
-        label: "Không gian làm việc",
+        labelKey: "nav.workspace",
         to: WORKSPACE_URL,
         isLogin: true,
     },
     {
-        label: "Bắt đầu ngay",
+        labelKey: "nav.start",
         to: "/map",
         isButton: true,
     },
 ];
 
 const Header: React.FC = () => {
+    const locale = useLocale();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const toggleMobileMenu = useCallback(() => {
@@ -64,7 +66,7 @@ const Header: React.FC = () => {
                         <BrandSymbol className="h-9 w-9 shrink-0" />
                         <div className="ml-0">
                             <h1 className="text-xl font-bold font-montserrat text-[#EA580C]">SynapseCity SOS</h1>
-                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">CHỈ HUY KHẨN CẤP</span>
+                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">{tr(locale, "nav.emergency")}</span>
                         </div>
                     </Link>
                 </div>
@@ -74,7 +76,7 @@ const Header: React.FC = () => {
                     type="button"
                     className="text-xl hidden max-lg:block absolute right-4 text-[#6C7580] cursor-pointer hover:text-[#4FACFE] transition-colors"
                     onClick={toggleMobileMenu}
-                    aria-label="Chuyển đổi menu trên di động"
+                    aria-label={tr(locale, "nav.openMenu")}
                     aria-expanded={isMobileMenuOpen}
                 >
                     <FontAwesomeIcon icon={faBars} />
@@ -93,7 +95,7 @@ const Header: React.FC = () => {
                         type="button"
                         className="absolute top-6 right-6 text-3xl text-[#6C7580] hidden max-lg:block cursor-pointer hover:text-[#4FACFE] transition-colors"
                         onClick={closeMobileMenu}
-                        aria-label="Đóng menu trên di động"
+                        aria-label={tr(locale, "nav.closeMenu")}
                     >
                         <FontAwesomeIcon icon={faXmark} />
                     </button>
@@ -117,7 +119,7 @@ const Header: React.FC = () => {
                                     z-70"
                                 >
                                     <span className="text-white font-semibold text-center">
-                                        {item.label}
+                                        {tr(locale, item.labelKey)}
                                     </span>
                                 </Link>
                             );
@@ -132,7 +134,7 @@ const Header: React.FC = () => {
                                     className="ml-8 text-base text-[#6C7580] max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-[#4FACFE] transition-colors flex items-center gap-1.5"
                                 >
                                     <LogIn className="w-4 h-4" />
-                                    {item.label}
+                                    {tr(locale, item.labelKey)}
                                 </a>
                             );
                         }
@@ -146,7 +148,7 @@ const Header: React.FC = () => {
                                     className="ml-8 text-base text-amber-600 max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-amber-700 transition-colors flex items-center gap-1.5 font-medium"
                                 >
                                     <CircleAlert className="w-4 h-4" />
-                                    {item.label}
+                                    {tr(locale, item.labelKey)}
                                 </Link>
                             );
                         }
@@ -158,11 +160,20 @@ const Header: React.FC = () => {
                                 onClick={closeMobileMenu}
                                 className="ml-8 text-base text-[#6C7580] max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-[#4FACFE] transition-colors"
                             >
-                                {item.label}
+                                {tr(locale, item.labelKey)}
                             </Link>
                         );
                     })}
 
+                    <button
+                        type="button"
+                        onClick={() => setLocale(locale === "vi" ? "en" : "vi")}
+                        aria-label={tr(locale, "nav.language")}
+                        title={tr(locale, "nav.language")}
+                        className="ml-8 max-lg:ml-2 max-lg:my-2 px-3 py-1 rounded-full border border-slate-200 text-sm font-semibold text-slate-600 hover:border-amber-400 hover:text-amber-700 transition-colors"
+                    >
+                        {locale === "vi" ? "EN" : "VI"}
+                    </button>
                     {/* Public cross-product navigation only (never an API dependency). */}
                     <a
                         href="https://synapsecity.sbs"

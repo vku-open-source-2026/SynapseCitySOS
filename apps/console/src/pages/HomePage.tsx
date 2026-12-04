@@ -22,67 +22,33 @@ import Footer from "../components/Footer";
 import Header from "../components/Header";
 import { LINKS } from "../lib/site";
 import { WORKSPACE_URL } from "../lib/workspace";
+import { tr, useLocale, type MessageKey } from "../lib/i18n";
 
-const capabilities = [
+const capabilities: Array<{
+    icon: typeof Waves;
+    titleKey: MessageKey;
+    bodyKey: MessageKey;
+    ctaKey: MessageKey;
+    to: string;
+    external: boolean;
+}> = [
     {
         icon: Waves,
-        title: "Cảnh báo thiên tai",
-        description:
-            "Theo dõi lũ, bão, sạt lở và dữ liệu VNDMS đã nhập trên bản đồ nguy cơ công khai.",
-        to: "/map" as const,
+        titleKey: "cap.hazard.title",
+        bodyKey: "cap.hazard.body",
+        ctaKey: "cap.hazard.cta",
+        to: "/map",
         external: false,
-        cta: "Mở bản đồ nguy cơ",
     },
-    // Work dashboards are plugins in the Tier-2 DX workspace; Tier 3 keeps the
-    // public hazard map only.
-    {
-        icon: Siren,
-        title: "Sự kiện khẩn cấp",
-        description:
-            "Tiếp nhận, phân loại và theo dõi sự kiện khẩn cấp theo mức độ và vòng đời xử lý.",
-        to: WORKSPACE_URL,
-        external: true,
-        cta: "Vào không gian làm việc",
-    },
-    {
-        icon: ClipboardList,
-        title: "Kế hoạch ứng phó (EOP)",
-        description:
-            "Tạo bản nháp EOP từ mẫu nghiệp vụ, duyệt, xuất bản và sinh nhiệm vụ điều phối.",
-        to: WORKSPACE_URL,
-        external: true,
-        cta: "Mở không gian làm việc",
-    },
-    {
-        icon: Truck,
-        title: "Điều phối & nguồn lực",
-        description:
-            "Phân công đơn vị ứng cứu, tối ưu lệnh điều phối và theo dõi trạng thái triển khai.",
-        to: WORKSPACE_URL,
-        external: true,
-        cta: "Mở không gian làm việc",
-    },
-    {
-        icon: Radio,
-        title: "SITREP trong sự kiện",
-        description:
-            "Cập nhật tình hình hiện trường, delta báo cáo và tín hiệu vận hành trong suốt sự kiện.",
-        to: WORKSPACE_URL,
-        external: true,
-        cta: "Mở không gian làm việc",
-    },
-    {
-        icon: FileCheck2,
-        title: "Báo cáo sau sự kiện (AAR)",
-        description:
-            "Tổng hợp KPI từ sự kiện/điều phối/SITREP, bài học kinh nghiệm và xuất bản after-action report.",
-        to: WORKSPACE_URL,
-        external: true,
-        cta: "Mở không gian làm việc",
-    },
+    { icon: Siren, titleKey: "cap.event.title", bodyKey: "cap.event.body", ctaKey: "cap.event.cta", to: WORKSPACE_URL, external: true },
+    { icon: ClipboardList, titleKey: "cap.eop.title", bodyKey: "cap.eop.body", ctaKey: "cap.eop.cta", to: WORKSPACE_URL, external: true },
+    { icon: Truck, titleKey: "cap.dispatch.title", bodyKey: "cap.dispatch.body", ctaKey: "cap.dispatch.cta", to: WORKSPACE_URL, external: true },
+    { icon: Radio, titleKey: "cap.sitrep.title", bodyKey: "cap.sitrep.body", ctaKey: "cap.sitrep.cta", to: WORKSPACE_URL, external: true },
+    { icon: FileCheck2, titleKey: "cap.aar.title", bodyKey: "cap.aar.body", ctaKey: "cap.aar.cta", to: WORKSPACE_URL, external: true },
 ];
 
 const HomePage = () => {
+    const locale = useLocale();
     const [activeEvents, setActiveEvents] = useState<number | null>(null);
     const [activeHazards, setActiveHazards] = useState<number | null>(null);
     const [criticalHazards, setCriticalHazards] = useState<number | null>(null);
@@ -122,17 +88,17 @@ const HomePage = () => {
 
     const statCards = [
         {
-            label: "Sự kiện đang xử lý",
+            label: tr(locale, "home.statEvents"),
             value: activeEvents === null ? "—" : String(activeEvents),
             tone: "text-red-600",
         },
         {
-            label: "Cảnh báo đang hoạt động",
+            label: tr(locale, "home.statHazards"),
             value: activeHazards === null ? "—" : String(activeHazards),
             tone: "text-amber-600",
         },
         {
-            label: "Cảnh báo nghiêm trọng",
+            label: tr(locale, "home.statCritical"),
             value: criticalHazards === null ? "—" : String(criticalHazards),
             tone: "text-rose-700",
         },
@@ -148,19 +114,16 @@ const HomePage = () => {
                         <div className="space-y-6">
                             <div className="inline-flex items-center gap-2 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
                                 <Siren className="w-4 h-4" />
-                                Điều hành khẩn cấp
+                                {tr(locale, "home.badge")}
                             </div>
                             <h1 className="text-4xl md:text-5xl font-bold text-slate-900 leading-tight">
-                                Ứng phó thiên tai{" "}
+                                {tr(locale, "home.titleA")}{" "}
                                 <span className="bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">
-                                    nhanh và có tổ chức
+                                    {tr(locale, "home.titleB")}
                                 </span>
                             </h1>
                             <p className="text-lg text-slate-600 leading-relaxed">
-                                SynapseCity SOS hợp nhất cảnh báo thiên tai, sự kiện
-                                khẩn cấp, kế hoạch ứng phó (EOP), điều phối nguồn
-                                lực, SITREP và báo cáo sau sự kiện trong một trung
-                                tâm chỉ huy duy nhất.
+                                {tr(locale, "home.intro")}
                             </p>
                             <div className="flex flex-col sm:flex-row gap-4 pt-2">
                                 <a
@@ -168,14 +131,14 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center px-6 py-3 text-white font-semibold rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-shadow"
                                 >
                                     <Siren className="w-4 h-4 mr-2" />
-                                    Vào không gian làm việc
+                                    {tr(locale, "home.workspaceCta")}
                                 </a>
                                 <Link
                                     to="/map"
                                     className="inline-flex items-center justify-center px-6 py-3 border border-slate-200 text-slate-700 rounded-full hover:border-red-400 hover:text-red-600 transition-colors"
                                 >
                                     <MapPin className="w-4 h-4 mr-2" />
-                                    Bản đồ nguy cơ
+                                    {tr(locale, "home.mapCta")}
                                 </Link>
                                 <a
                                     href={LINKS.androidApk}
@@ -184,7 +147,7 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center px-6 py-3 bg-slate-900 text-white font-semibold rounded-full hover:bg-slate-800 transition-colors shadow-lg"
                                 >
                                     <Download className="w-4 h-4 mr-2" />
-                                    Tải APK Android
+                                    {tr(locale, "home.apkCta")}
                                 </a>
                             </div>
                         </div>
@@ -193,11 +156,11 @@ const HomePage = () => {
                             <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-red-900 to-orange-700 p-6 shadow-2xl text-white">
                                 <div className="flex items-center justify-between mb-5">
                                     <span className="text-sm font-semibold">
-                                        Tình hình vận hành
+                                        {tr(locale, "home.opsTitle")}
                                     </span>
                                     <span className="flex items-center gap-1.5 text-xs font-medium text-red-100">
                                         <span className="w-2 h-2 rounded-full bg-red-400" />
-                                        CẬP NHẬT
+                                        {tr(locale, "home.opsUpdated")}
                                     </span>
                                 </div>
                                 <div className="grid grid-cols-1 gap-3">
@@ -216,8 +179,7 @@ const HomePage = () => {
                                     ))}
                                 </div>
                                 <p className="mt-5 text-xs text-white/70">
-                                    Số liệu lấy trực tiếp từ API sự kiện khẩn cấp
-                                    và cảnh báo thiên tai của SOS.
+                                    {tr(locale, "home.statsNote")}
                                 </p>
                             </div>
                         </div>
@@ -229,31 +191,30 @@ const HomePage = () => {
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <div className="text-center mb-14">
                             <h2 className="text-3xl md:text-4xl font-bold mb-4 text-slate-900">
-                                Năng lực điều hành khẩn cấp
+                                {tr(locale, "home.capabilitiesTitle")}
                             </h2>
                             <p className="text-lg text-slate-600">
-                                Từ chuẩn bị, ứng phó đến phục hồi — tất cả trong
-                                một luồng nghiệp vụ.
+                                {tr(locale, "home.capabilitiesIntro")}
                             </p>
                         </div>
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                             {capabilities.map((capability) => (
                                 <div
-                                    key={capability.title}
+                                    key={tr(locale, capability.titleKey)}
                                     className="bg-white border border-slate-200 rounded-xl p-6 hover:border-red-300 hover:shadow-lg transition-all flex flex-col"
                                 >
                                     <capability.icon className="w-8 h-8 text-red-500 mb-4" />
                                     <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                                        {capability.title}
+                                        {tr(locale, capability.titleKey)}
                                     </h3>
                                     <p className="text-slate-600 text-sm flex-1">
-                                        {capability.description}
+                                        {tr(locale, capability.bodyKey)}
                                     </p>
                                     <a
                                         href={capability.to}
                                         className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-red-600 hover:text-red-700"
                                     >
-                                        {capability.cta}
+                                        {tr(locale, capability.ctaKey)}
                                         <ArrowRight className="w-4 h-4" />
                                     </a>
                                 </div>
@@ -268,17 +229,16 @@ const HomePage = () => {
                         <div className="space-y-5">
                             <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium">
                                 <ShieldAlert className="w-4 h-4" />
-                                Dành cho người dân
+                                {tr(locale, "home.publicBadge")}
                             </div>
                             <h2 className="text-3xl md:text-4xl font-bold text-slate-900 leading-tight">
-                                Bản đồ cảnh báo thiên tai{" "}
+                                {tr(locale, "home.publicTitleA")}{" "}
                                 <span className="bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
-                                    công khai
+                                    {tr(locale, "home.publicTitleB")}
                                 </span>
                             </h2>
                             <p className="text-lg text-slate-600 leading-relaxed">
-                                Theo dõi mưa, gió, lũ và mực nước từ dữ liệu VNDMS đã nhập,
-                                xem các chiến dịch cứu hộ đang diễn ra và tìm nơi trú ẩn gần nhất.
+                                {tr(locale, "home.publicIntro")}
                             </p>
                             <div className="flex flex-col sm:flex-row gap-4">
                                 <Link
@@ -286,26 +246,26 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold rounded-full shadow-lg hover:shadow-xl transition-all"
                                 >
                                     <MapPin className="w-4 h-4 mr-2" />
-                                    Mở bản đồ nguy cơ
+                                    {tr(locale, "home.publicMapCta")}
                                 </Link>
                                 <a
                                     href="tel:114"
                                     className="inline-flex items-center justify-center px-6 py-3 border border-red-200 text-red-600 font-semibold rounded-full hover:bg-red-50 transition-colors"
                                 >
                                     <Phone className="w-4 h-4 mr-2" />
-                                    Gọi 114
+                                    {tr(locale, "home.call114")}
                                 </a>
                             </div>
                         </div>
                         <div className="bg-white rounded-2xl border border-amber-100 shadow-xl p-6 space-y-4">
                             <h3 className="text-lg font-semibold text-slate-900">
-                                Trên bản đồ công khai
+                                {tr(locale, "home.publicListTitle")}
                             </h3>
                             {[
-                                "Cảnh báo lũ, bão, sạt lở và động đất",
-                                "Lọc theo mức độ nghiêm trọng và vị trí gần bạn",
-                                "Vị trí các chiến dịch cứu hộ đang triển khai",
-                                "Chỉ đường tới nơi trú ẩn và đầu mối hỗ trợ",
+                                tr(locale, "home.publicItem1"),
+                                tr(locale, "home.publicItem2"),
+                                tr(locale, "home.publicItem3"),
+                                tr(locale, "home.publicItem4"),
                             ].map((item) => (
                                 <div
                                     key={item}
@@ -323,24 +283,23 @@ const HomePage = () => {
                 <section className="bg-slate-50 py-20 border-t border-slate-100">
                     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
                         <h2 className="text-3xl md:text-5xl font-bold text-slate-900">
-                            Sẵn sàng cho mùa mưa bão
+                            {tr(locale, "home.ctaTitle")}
                         </h2>
                         <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-                            Bắt đầu từ bảng chuẩn bị, chuyển sang điều phối khi
-                            thiên tai xảy ra và khép lại bằng báo cáo sau sự kiện.
+                            {tr(locale, "home.ctaIntro")}
                         </p>
                         <div className="flex flex-col sm:flex-row gap-6 justify-center pt-4">
                             <a
                                 href={WORKSPACE_URL}
                                 className="inline-flex items-center justify-center px-8 py-4 text-white font-bold text-lg rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-all"
                             >
-                                Mở không gian làm việc
+                                {tr(locale, "home.ctaWorkspace")}
                             </a>
                             <Link
                                 to="/docs"
                                 className="inline-flex items-center justify-center px-8 py-4 border-2 border-slate-300 text-slate-700 font-bold text-lg rounded-full hover:border-red-400 hover:text-red-600 transition-all"
                             >
-                                Tài liệu API
+                                {tr(locale, "home.ctaDocs")}
                             </Link>
                         </div>
                     </div>

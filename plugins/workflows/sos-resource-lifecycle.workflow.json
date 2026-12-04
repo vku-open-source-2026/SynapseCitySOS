@@ -62,7 +62,7 @@
         300
       ],
       "parameters": {
-        "code": "const response = $input || {};\nconst state = response.input;\nconst current = response.body;\nif (response.statusCode !== 200 || !current || typeof current.data !== 'object' || !current.data) throw new Error('resource_unit_not_found');\nif (!Number.isInteger(current.version)) throw new Error('record_version_unavailable');\nconst unit = { ...current.data, id: String(current.data.id || current.id) };\nconst requested = String(state.requested);\nconst currentStatus = typeof unit.status === 'string' && unit.status ? String(unit.status) : 'available';\nif (currentStatus === requested) {\n  return { idempotent: true, resource_id: unit.id, status: currentStatus };\n}\n// retired is terminal (commit 2a79cc1): a retired unit is immutable.\nif (currentStatus === 'retired') throw new Error('record_immutable');\nconst ALLOWED_FROM = {\n  available: ['unavailable', 'maintenance'],\n  assigned: ['available'],\n  deployed: ['available', 'assigned'],\n  unavailable: ['available'],\n  maintenance: ['available'],\n  retired: ['available', 'unavailable', 'maintenance'],\n};\nconst allowedFrom = ALLOWED_FROM[requested] || [];\nif (!allowedFrom.includes(currentStatus)) throw new Error('invalid_resource_transition');\nconst history = Array.isArray(unit.status_history) ? [...unit.status_history] : [];\nhistory.push({ from: currentStatus, to: requested, at: $now, by: state.audit.submittedBy, note: state.note || null });\nconst next = { ...unit, status: requested, status_changed_at: $now, status_history: history, updated_at: $now };\nif (requested === 'retired') next.retired_at = $now;\nreturn { body: { data: next, ifVersion: current.version }, encodedId: state.encodedId, audit: state.audit, operation: state.operation };\n"
+        "code": "const response = $input || {};\nconst state = response.input;\nconst current = response.body;\nif (response.statusCode !== 200 || !current || typeof current.data !== 'object' || !current.data) throw new Error('resource_unit_not_found');\nif (!Number.isInteger(current.version)) throw new Error('record_version_unavailable');\nconst unit = { ...current.data, id: String(current.data.id || current.id) };\nconst requested = String(state.requested);\nconst currentStatus = typeof unit.status === 'string' && unit.status ? String(unit.status) : 'available';\nif (currentStatus === requested) {\n  return { idempotent: true, resource_id: unit.id, status: currentStatus };\n}\n// retired is terminal (commit 2a79cc1): a retired unit is immutable.\nif (currentStatus === 'retired') throw new Error('record_immutable');\nconst ALLOWED_FROM = {\n  available: ['unavailable', 'maintenance'],\n  assigned: ['available'],\n  deployed: ['available', 'assigned'],\n  unavailable: ['available'],\n  maintenance: ['available'],\n  retired: ['available', 'unavailable', 'maintenance'],\n};\nconst allowedFrom = ALLOWED_FROM[requested] || [];\nif (!allowedFrom.includes(currentStatus)) throw new Error('invalid_resource_transition');\nconst history = Array.isArray(unit.status_history) ? [...unit.status_history] : [];\nhistory.push({ from: currentStatus, to: requested, at: $now, by: state.audit.submittedBy, note: state.note || null });\nconst next = { ...unit, status: requested, status_changed_at: $now, status_history: history, updated_at: $now };\nif (requested === 'retired') next.retired_at = $now;\nconst operationId = 'resource.status:' + unit.id + ':' + current.version + ':' + state.audit.submittedBy;\nreturn { body: { data: next, ifVersion: current.version, operation_id: operationId, request_fingerprint: operationId, audit_action: 'resource.status', reason: state.note || null }, encodedId: state.encodedId, audit: state.audit, operation: state.operation };\n"
       }
     },
     {
@@ -101,11 +101,13 @@
         420
       ],
       "parameters": {
-        "url": "={{ 'https://synapsedx.sbs/v1/capabilities/datasets/sos-resource-units/records/' + $json.encodedId }}",
-        "method": "PATCH",
+        "url": "={{ 'https://synapsedx.sbs/v1/capabilities/datasets/sos-resource-units/records/' + $json.encodedId + '/protected' }}",
+        "method": "PUT",
         "headers": {
           "Content-Type": "application/json",
-          "Accept": "application/json"
+          "Accept": "application/json",
+          "x-synapseone-product": "synapsecitysos",
+          "x-synapseone-actor": "={{ $json.audit.submittedBy }}"
         },
         "auth": {
           "credentialRef": "synapsedx-organization",

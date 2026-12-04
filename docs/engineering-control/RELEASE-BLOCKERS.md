@@ -14,9 +14,11 @@
    static allowlist; the bridge is generic in behavior, not self-service.
 4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
    tested at unit/type/schema level; no isolated browser target.
-5. **Public SOS console bilingual coverage** — IN_PROGRESS. The public shell/map
-   is Vietnamese-first; About/Docs/Map and the full English mode are incomplete.
-   All 864 workspace plugin display strings are translated and verified.
+5. **Public SOS console bilingual coverage** — PARTIAL. The public shell
+   (navigation, footer, home hero/capabilities/public-map/CTA) now has a
+   persisted vi/en switch and a tested dictionary; About/Docs/Map body copy and
+   the remaining public pages still need the same treatment. All 864 workspace
+   plugin display strings are translated and verified.
 6. **Mobile bilingual coverage** — NOT_STARTED. The mobile app has no shared i18n
    layer yet.
 7. **Full Operation Cascading Horizons** — PARTIAL. 49/49 executed injects PASS,
@@ -26,9 +28,11 @@
    groups remain in `master-scenario/coverage.json`.
 8. **Append-only/tamper-evident storage** — NOT_IMPLEMENTED. A storage
    administrator can still rewrite Tier-1 data.
-9. **Legacy raw-record workflow bundles** — PARTIAL. Remaining dispatch/event/
-   EOP/SITREP/AAR bundles still write Tier-2 records directly and must not be
-   activated for ownership/transfer/closure semantics.
+9. **Legacy raw-record workflow bundles** — PARTIAL. The resource lifecycle
+   workflow now uses the protected route with a stable operation id and trusted
+   actor header. Remaining dispatch/event/EOP/SITREP/AAR bundles still write
+   Tier-2 records directly and must not be activated for ownership/transfer/
+   closure semantics.
 10. **Task-owned continuation supervisor** — IMPLEMENTED and fake-worker tested
     (7/7), but real unattended handover remains intentionally not started:
     worker termination and permission isolation were not demonstrated.
