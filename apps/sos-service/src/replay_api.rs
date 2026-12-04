@@ -56,7 +56,7 @@ async fn collect(
     summarize: impl Fn(&Map<String, Value>) -> Value,
     out: &mut Vec<Value>,
 ) -> ApiResult<()> {
-    let rows = tier2::list_all_read(&state.tier2, opts, spec, state.config.max_scan_records).await?;
+    let rows = tier2::list_all(&state.tier2, opts, spec, state.config.max_scan_records).await?;
     if rows.truncated {
         return Err(ApiError::unavailable("replay_scan_incomplete", "Replay cannot prove the timeline is complete; refusing a partial reconstruction."));
     }
@@ -92,7 +92,7 @@ pub async fn replay(
     let organization_id = claims.organization_id.as_deref().filter(|value| !value.is_empty())
         .ok_or_else(|| ApiError::forbidden("organization_context_required", "This session has no verified organization context."))?;
     let opts = tier2::data_request_options(&state.config);
-    let event = tier2::get_read(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
+    let event = tier2::get(&state.tier2, &opts, tier2::EVENTS, event_id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("emergency_event_not_found", format!("No emergency event {event_id}."))
         } else {

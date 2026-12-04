@@ -174,7 +174,7 @@ fn parse_observation(row: &Map<String, Value>) -> ApiResult<Observation> {
 }
 
 async fn get_source(state: &AppState, opts: &synapsedx::RequestOptions, id: &str) -> ApiResult<(Source, i64)> {
-    let row = tier2::get_read(&state.tier2, opts, tier2::INFORMATION_SOURCES, id).await.map_err(|error| {
+    let row = tier2::get(&state.tier2, opts, tier2::INFORMATION_SOURCES, id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("information_source_not_found", "Information source was not found.")
         } else {
@@ -255,7 +255,7 @@ async fn list_sources(
     org: &str,
 ) -> ApiResult<Response> {
     let opts = tier2::data_request_options(&state.config);
-    let rows = tier2::list_all_read(&state.tier2, &opts, tier2::INFORMATION_SOURCES, state.config.max_scan_records).await?;
+    let rows = tier2::list_all(&state.tier2, &opts, tier2::INFORMATION_SOURCES, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
         let source = parse_source(row)?;
@@ -425,7 +425,7 @@ async fn ingest_observation(
     let semantic_key = semantic_key(source_id, &hazard_type, &title, &description, &observed_at, location.as_ref());
 
     // Exact/semantic duplicate: return the existing record, never a second effect.
-    let existing = tier2::list_all_read(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
+    let existing = tier2::list_all(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
     if existing.truncated {
         return Err(ApiError::unavailable("observation_scan_incomplete", "Cannot prove this observation is not a duplicate; refusing to create another business effect."));
     }
@@ -504,7 +504,7 @@ async fn list_observations(
     org: &str,
 ) -> ApiResult<Response> {
     let opts = tier2::data_request_options(&state.config);
-    let rows = tier2::list_all_read(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
+    let rows = tier2::list_all(&state.tier2, &opts, tier2::OBSERVATIONS, state.config.max_scan_records).await?;
     let mut items = Vec::new();
     for row in &rows.items {
         let observation = parse_observation(row)?;

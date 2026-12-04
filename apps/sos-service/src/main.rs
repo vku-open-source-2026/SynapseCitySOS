@@ -97,6 +97,23 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::from_env()?;
     let client = config.tier2_client()?;
     let state = AppState::new(config.clone(), client);
+    // Explicit, bounded provisioning. Ordinary reads and writes never create
+    // datasets implicitly; a deployment may initialize them here or through an
+    // authorized migration job. Failure is logged, not hidden, and does not
+    // take an otherwise healthy service offline.
+    let provision_opts = tier2::data_request_options(&config);
+    let mut provisioned = 0usize;
+    for spec in tier2::DATASETS {
+        match tier2::ensure_dataset(&state.tier2, &provision_opts, spec).await {
+            Ok(_) => provisioned += 1,
+            Err(error) => tracing::warn!(
+                dataset = spec.id,
+                error = %error.message,
+                "explicit dataset provisioning failed; dependent operations will fail closed"
+            ),
+        }
+    }
+    tracing::info!(provisioned, total = tier2::DATASETS.len(), "dataset provisioning pass complete");
     tracing::info!(
         port = config.port,
         tier2 = %config.tier2_url,

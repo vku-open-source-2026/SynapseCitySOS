@@ -81,7 +81,7 @@ async fn active_ticket_references(
     resource_id: &str,
     organization_id: &str,
 ) -> ApiResult<Vec<String>> {
-    let rows = tier2::list_all_read(&state.tier2, opts, tier2::TICKETS, state.config.max_scan_records).await?;
+    let rows = tier2::list_all(&state.tier2, opts, tier2::TICKETS, state.config.max_scan_records).await?;
     if rows.truncated {
         return Err(ApiError::unavailable("demobilization_scan_incomplete", "Cannot prove no active ticket depends on this resource."));
     }
@@ -104,7 +104,7 @@ async fn active_dispatch_references(
     resource_id: &str,
     organization_id: &str,
 ) -> ApiResult<Vec<String>> {
-    let rows = tier2::list_all_read(&state.tier2, opts, tier2::DISPATCH, state.config.max_scan_records).await?;
+    let rows = tier2::list_all(&state.tier2, opts, tier2::DISPATCH, state.config.max_scan_records).await?;
     if rows.truncated {
         return Err(ApiError::unavailable("demobilization_scan_incomplete", "Cannot prove no active dispatch order depends on this resource."));
     }
@@ -155,7 +155,7 @@ pub async fn demobilize(
         return Err(ApiError::bad_request("demobilization_inventory_incomplete", "consumed_quantity and remaining_quantity must be supplied together."));
     }
     let opts = tier2::data_request_options(&state.config);
-    let current = tier2::get_read(&state.tier2, &opts, tier2::RESOURCES, id).await.map_err(|error| {
+    let current = tier2::get(&state.tier2, &opts, tier2::RESOURCES, id).await.map_err(|error| {
         if error.status == StatusCode::NOT_FOUND {
             ApiError::not_found("resource_unit_not_found", format!("No resource unit {id}."))
         } else {

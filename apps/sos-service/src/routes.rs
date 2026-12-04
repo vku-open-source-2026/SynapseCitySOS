@@ -7760,7 +7760,7 @@ mod route_tests {
         // silently absent dispatch data. (The Tier-2 SDK retries a 5xx once,
         // hence the two expected hits.)
         Mock::given(method("GET"))
-            .and(path("/v1/capabilities/datasets/sos-dispatch-orders"))
+            .and(path("/v1/capabilities/datasets/sos-dispatch-orders/records"))
             .respond_with(ResponseTemplate::new(500))
             .expect(2)
             .mount(&server)

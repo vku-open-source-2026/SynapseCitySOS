@@ -435,11 +435,10 @@ pub async fn list_page(
     limit: i64,
     offset: i64,
 ) -> Result<Vec<Map<String, Value>>, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
     let page = client
         .records()
         .list(
-            dataset.id.as_str(),
+            spec.id,
             RecordListQuery::new()
                 .limit(limit.clamp(1, MAX_PAGE_SIZE))
                 .offset(offset.max(0)),
@@ -462,7 +461,6 @@ pub async fn list_all(
     spec: DatasetSpec,
     max_records: usize,
 ) -> Result<AllRows, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
     let max_records = max_records.max(1);
     let mut items = Vec::new();
     let mut offset = 0i64;
@@ -476,7 +474,7 @@ pub async fn list_all(
         let page = client
             .records()
             .list(
-                dataset.id.as_str(),
+                spec.id,
                 RecordListQuery::new().limit(take).offset(offset),
                 opts,
             )
@@ -509,23 +507,9 @@ pub async fn list_all(
     })
 }
 
+/// Read-only record fetch. Ordinary queries never provision or reconcile a
+/// dataset; provisioning is an explicit startup/migration operation.
 pub async fn get(
-    client: &Client,
-    opts: &RequestOptions,
-    spec: DatasetSpec,
-    id: &str,
-) -> Result<Map<String, Value>, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
-    let item = client
-        .records()
-        .get(dataset.id.as_str(), id, opts)
-        .await
-        .map_err(ApiError::from)?;
-    Ok(record_data(&item))
-}
-
-/// Read-only record fetch. Never provisions or reconciles a dataset.
-pub async fn get_read(
     client: &Client,
     opts: &RequestOptions,
     spec: DatasetSpec,
@@ -539,43 +523,6 @@ pub async fn get_read(
     Ok(record_data(&item))
 }
 
-/// Read-only bounded list. Missing datasets are an error, never a create path.
-pub async fn list_all_read(
-    client: &Client,
-    opts: &RequestOptions,
-    spec: DatasetSpec,
-    max_records: usize,
-) -> Result<AllRows, ApiError> {
-    let max_records = max_records.max(1);
-    let mut items = Vec::new();
-    let mut offset = 0i64;
-    let mut scanned = 0usize;
-    let mut truncated = false;
-    loop {
-        let take = (max_records.saturating_sub(scanned)).min(MAX_PAGE_SIZE as usize) as i64;
-        if take <= 0 { break; }
-        let page = client
-            .records()
-            .list(spec.id, RecordListQuery::new().limit(take).offset(offset), opts)
-            .await
-            .map_err(ApiError::from)?;
-        let batch_len = page.items.len();
-        for item in &page.items {
-            items.push(record_data(item));
-            scanned += 1;
-        }
-        offset += batch_len as i64;
-        if batch_len == 0 { break; }
-        if page.total > 0 && offset >= page.total { break; }
-        if batch_len < take as usize { break; }
-        if scanned >= max_records {
-            truncated = page.total < 0 || offset < page.total;
-            break;
-        }
-    }
-    Ok(AllRows { items, scanned, truncated })
-}
-
 pub async fn write(
     client: &Client,
     opts: &RequestOptions,
@@ -583,7 +530,6 @@ pub async fn write(
     input: Map<String, Value>,
     id: Option<&str>,
 ) -> Result<Map<String, Value>, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
     let record_id = id
         .map(str::to_string)
         .or_else(|| input.get("id").and_then(serde_json::Value::as_str).map(str::to_string))
@@ -597,7 +543,7 @@ pub async fn write(
     match client
         .records()
         .create(
-            dataset.id.as_str(),
+            spec.id,
             Value::Object(data.clone()),
             Some(record_id.as_str()),
             Some(spec.public),
@@ -632,6 +578,12 @@ pub async fn update(
         .and_then(Value::as_i64)
         .unwrap_or(0);
     if let Some(expected) = if_version {
+        if expected <= 0 {
+            return Err(ApiError::bad_request(
+                "record_version_invalid",
+                "A conditional mutation requires a positive record version.",
+            ));
+        }
         if current_version > 0 && expected != current_version {
             return Err(ApiError::conflict(
                 "record_version_conflict",
@@ -640,7 +592,6 @@ pub async fn update(
             .with_details(json!({ "current_version": current_version })));
         }
     }
-    let dataset = ensure_dataset(client, opts, spec).await?;
     let mut merged = current;
     for (key, value) in stored_payload(&patch) {
         merged.insert(key, value);
@@ -656,7 +607,7 @@ pub async fn update(
     match client
         .records()
         .update(
-            dataset.id.as_str(),
+            spec.id,
             id,
             Value::Object(merged),
             Some(spec.public),
@@ -686,7 +637,13 @@ pub async fn update_known(
     record: Map<String, Value>,
     if_version: i64,
 ) -> Result<Map<String, Value>, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
+    if if_version <= 0 {
+        return Err(ApiError::new(
+            axum::http::StatusCode::PRECONDITION_REQUIRED,
+            "record_version_required",
+            "A conditional mutation requires a positive authoritative record version.",
+        ));
+    }
     let mut merged = stored_payload(&record);
     merged.insert("id".into(), Value::String(id.to_string()));
     merged.insert("updated_at".into(), Value::String(now_iso()));
@@ -698,7 +655,7 @@ pub async fn update_known(
     match client
         .records()
         .update(
-            dataset.id.as_str(),
+            spec.id,
             id,
             Value::Object(merged),
             Some(spec.public),
@@ -727,10 +684,6 @@ pub async fn list_all_public(
     spec: DatasetSpec,
     max_records: usize,
 ) -> Result<PublicRows, ApiError> {
-    let dataset = ensure_dataset(client, opts, spec).await?;
-    if spec.public && dataset.status != "published" {
-        let _ = client.datasets().publish(dataset.id.as_str(), opts).await;
-    }
     let max = max_records.max(1);
     let mut items = Vec::new();
     let mut offset = 0i64;
@@ -742,7 +695,7 @@ pub async fn list_all_public(
         let limit = ((max - items.len()).min(MAX_PAGE_SIZE as usize)) as i64;
         let entities = client
             .datasets()
-            .entities(dataset.id.as_str(), Some(limit), Some(offset), opts)
+            .entities(spec.id, Some(limit), Some(offset), opts)
             .await
             .map_err(ApiError::from)?;
         let batch: Vec<Map<String, Value>> = entities.iter().filter_map(from_ngsi_ld).collect();
@@ -1093,10 +1046,13 @@ mod tests {
             .await;
         let client = Client::new(&server.uri(), Credentials::none()).unwrap();
         let opts = RequestOptions::new();
-        let item = super::get_read(&client, &opts, super::TICKETS, "rec-1").await.unwrap();
+        let item = super::get(&client, &opts, super::TICKETS, "rec-1").await.unwrap();
         assert_eq!(item.get("title").and_then(serde_json::Value::as_str), Some("Read only"));
-        let rows = super::list_all_read(&client, &opts, super::TICKETS, 10).await.unwrap();
+        let rows = super::list_all(&client, &opts, super::TICKETS, 10).await.unwrap();
         assert_eq!(rows.items.len(), 1);
+        let error = super::update_known(&client, &opts, super::TICKETS, "rec-1", json!({}).as_object().unwrap().clone(), 0).await.unwrap_err();
+        assert_eq!(error.status, axum::http::StatusCode::PRECONDITION_REQUIRED);
+        assert_eq!(error.code, "record_version_required");
     }
 
 }
