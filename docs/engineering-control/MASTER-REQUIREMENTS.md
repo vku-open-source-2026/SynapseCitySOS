@@ -47,3 +47,4 @@ Status values: NOT_STARTED, IN_PROGRESS, IMPLEMENTED_UNVERIFIED, VERIFIED_COMPLE
 | R41 | Manager strategy revision preserving the approved original with structured impact | SOS | VERIFIED_COMPLETE (local) | eop_revision tests + master B05/B08 |
 | R42 | Background reconciliation of stale recovery activations | SOS | VERIFIED_COMPLETE (local) | stale-only guard test + bounded worker wiring |
 | R43 | Read-only historical replay with no live side effects | SOS | VERIFIED_COMPLETE (local) | replay test + master L14/L15 |
+| R44 | Corrective actions with owner, evidence and independent verification | SOS | VERIFIED_COMPLETE (local) | corrective_api test; evidence gate and creator-cannot-verify rule |
