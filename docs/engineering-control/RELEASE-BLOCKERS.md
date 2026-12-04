@@ -61,3 +61,9 @@
     analytics** — PARTIAL. Cross-event contention, stale-holder fencing and
     durable compensation obligations with bounded reconciliation are tested;
     historical analytics remains open.
+
+13. **Historical state reconstruction** — IMPLEMENTED FOR THE PROTECTED WRITE
+    PATH. `events/{id}/reconstruct?at=` reads the Tier-2 protected-audit
+    snapshot per dataset and refuses to substitute current records when no
+    historical event snapshot exists. Replay and analytics remain separate
+    read-only views.
