@@ -23,6 +23,29 @@ describe('Navigation Flow', () => {
     }
   });
 
+  test('should switch the public shell language and persist the preference', async () => {
+    const toggle = screen.getByRole('button', { name: /ngôn ngữ|language/i });
+    const startedEnglish = screen.queryAllByRole('link', { name: /hazard map/i }).length > 0;
+    await userEvent.click(toggle);
+    await waitFor(() => {
+      if (startedEnglish) {
+        expect(screen.getAllByRole('link', { name: /bản đồ nguy cơ/i }).length).toBeGreaterThan(0);
+      } else {
+        expect(screen.getAllByRole('link', { name: /hazard map/i }).length).toBeGreaterThan(0);
+      }
+    });
+    expect(window.localStorage.getItem('synapsecity.sos.locale')).toBe(startedEnglish ? 'vi' : 'en');
+
+    await navigateTo('/');
+    await waitFor(() => {
+      if (startedEnglish) {
+        expect(screen.getAllByRole('link', { name: /bản đồ nguy cơ/i }).length).toBeGreaterThan(0);
+      } else {
+        expect(screen.getAllByRole('link', { name: /hazard map/i }).length).toBeGreaterThan(0);
+      }
+    });
+  });
+
   test('should navigate between public SOS pages', async () => {
     await navigateTo('/map');
     await waitFor(() => {

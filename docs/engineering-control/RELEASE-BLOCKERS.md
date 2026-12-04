@@ -18,13 +18,15 @@
    protected path; remaining dedicated-module migrations continue.
 3. **Dynamic resource registration** — PARTIAL. Tier-2 resources are a reviewed
    static allowlist; the bridge is generic in behavior, not self-service.
-4. **Browser E2E** — BLOCKED. Workspace localization and plugin contracts are
-   tested at unit/type/schema level; no isolated browser target.
+4. **Browser E2E** — PARTIAL. Public navigation, map and the persisted
+   vi/en switch pass 9 Playwright browser tests. The DX workspace and mobile
+   journeys still need an isolated browser target.
 5. **Public SOS console bilingual coverage** — PARTIAL. The public shell,
-   About page, navigation, footer, home journey and public-map CTA now have a
-   persisted vi/en switch and tested dictionary. API documentation body and the
-   dense map control surface still need the same treatment. All 864 workspace
-   plugin display strings are translated and verified.
+   About page, navigation, footer, home journey and public-map CTA have a
+   persisted vi/en switch, browser-tested switching and a shared dictionary.
+   API documentation body and the dense map control surface still need the same
+   treatment. All 864 workspace plugin display strings are translated and
+   verified.
 6. **Mobile bilingual coverage** — PARTIAL. The mobile app now has a persisted
    vi/en setting, bilingual tab labels and localized settings; remaining screen
    body copy is still Vietnamese-first and needs the same dictionary pass.
