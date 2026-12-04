@@ -304,6 +304,17 @@ try {
   const actions = (sosHistory.body.items || []).map((item) => item.envelope?.action);
   assert(actions.includes("resource.create") && actions.includes("resource.reserve") && actions.includes("resource.release"), `missing SOS audit actions: ${JSON.stringify(actions)}`);
 
+  const at = new Date().toISOString();
+  const reconstructed = await jsonRequest(
+    `http://127.0.0.1:${ports.dx}/v1/capabilities/history/reconstruct?dataset_id=sos-resource-units&at=${encodeURIComponent(at)}`,
+    { headers: { authorization: `Bearer ${token}` } },
+  );
+  assert(reconstructed.status === 200, `history reconstruction failed: ${reconstructed.status} ${JSON.stringify(reconstructed.body)}`);
+  assert(
+    (reconstructed.body.items || []).some((item) => item.id === sosResourceId),
+    `reconstructed snapshot is missing the SOS resource: ${JSON.stringify(reconstructed.body)}`,
+  );
+
   const chain = await jsonRequest(`http://127.0.0.1:${ports.base}/v1/base/collections/synapsedx_capability_records/protected-audit/verify`, {
     headers: {
       "x-synapseone-kind": "apikey",
@@ -323,6 +334,7 @@ try {
     sos_history_actions: actions,
     audit_chain_entries: chain.body.verification.entries,
     audit_chain_valid: chain.body.verification.valid,
+    reconstructed_items: reconstructed.body.items.length,
   }, null, 2));
   console.log(JSON.stringify({ ok: true, sos_history_actions: actions }));
 } catch (error) {
