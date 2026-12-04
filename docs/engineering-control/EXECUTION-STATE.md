@@ -21,6 +21,9 @@
 - SOS Rust: **242 passed**, 0 failed, 1 ignored.
 - Master exercise: **49/49 executed injects PASS**, including F01/F02/F16/F17/F19
   resource reservation, contention, release and idempotent compensation.
+- Live three-tier slice: real Base + real DX + real SOS against isolated
+  PostgreSQL passed reserve, release, protected audit, replay, conflict and
+  authoritative history checks.
 - Task-owned containers: one isolated PostgreSQL 16 container used for real
   transaction tests; removed after verification. No production change/deploy.
 

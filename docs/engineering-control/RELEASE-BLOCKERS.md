@@ -1,8 +1,13 @@
 # Release blockers (current)
 
-1. **Real cross-tier integration** — BLOCKED. No isolated staging organization,
-   Tier-2 target or machine credential. The master exercise uses a stateful
-   contract double; production was not mutated.
+1. **Real cross-tier integration** — VERIFIED FOR THE RESOURCE SLICE. The
+   isolated harness `scripts/live-tier-protected-resource.mjs` runs the real
+   SynapseOne Base, real SynapseDX capabilities service and real SynapseCitySOS
+   service against an isolated PostgreSQL database, with only the Tier-1 IAM
+   front door stubbed. It verifies reserve → protected audit → HTTP replay →
+   conflicting fingerprint → release and reads the authoritative history from
+   Base. Production was not mutated. Remaining domains still need the same live
+   migration.
 2. **Atomic mutation + protected audit** — IMPLEMENTED FOR THE RESOURCE SLICE.
    Base commits a validated protected-audit row and a durable operation outcome
    in the same transaction, exposes trusted HTTP/SDK methods, and returns the

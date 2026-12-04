@@ -21,7 +21,7 @@
 | Operational periods/groups | Shift handover, collaboration | SITREP | None | n/a | PARTIAL | No group/period aggregate |
 | Full exercise | Validate integrated behavior | Test doubles | One network scenario | scenario trace | PARTIAL | 3-event exercise not run |
 | Browser E2E | Real UI acceptance | DX console | Plugin exists | none | BLOCKED | No isolated target |
-| Real Tier-2 integration | Prove platform behavior | Staging | None | none | BLOCKED | No staging credentials/target |
+| Real Tier-2 integration | Prove platform behavior | Isolated local stack | Live Base + DX + SOS + isolated PostgreSQL; stub IAM front door | `scripts/live-tier-protected-resource.mjs` | VERIFIED_COMPLETE (resource slice) | Other business domains not yet exercised in the live stack |
 | Needs assessment | Phase 3 needs linked to verified damage | Damage + events | New `sos-needs-assessments` API, unknown-preserving quantities | recovery_api tests + master exercise | VERIFIED_COMPLETE (local) | Duplicate-risk is advisory, not an automatic merge |
 | Recovery strategy activation | Activate exact approved recovery version | EOP + projects + tickets | New `sos-recovery-activations`, deterministic project/ticket ids, reconciliation state | recovery activation tests + master replay | VERIFIED_COMPLETE (local) | No browser workflow yet |
 | Communication groups | Scoped operational collaboration | Events + tickets | New groups/messages datasets, membership checks, announcements, ack, message-to-ticket | comms_api tests + master exercise | VERIFIED_COMPLETE (local) | Attachments are references; no upload pipeline |

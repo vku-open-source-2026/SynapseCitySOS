@@ -15,3 +15,4 @@
 {"suite":"sos-console","command":"npm test --workspace=@synapsecity/sos-console","passed":46,"failed":0,"ignored":0,"level":"unit+component+public-i18n","at":"2026-12-04"}
 {"suite":"sos-console-build","command":"npm run build --workspace=@synapsecity/sos-console","passed":1,"failed":0,"ignored":0,"level":"typecheck+vite production build","at":"2026-12-04"}
 {"suite":"sos-workflows","command":"npm run workflows:validate + npm run plugins:check","passed":18,"failed":0,"ignored":0,"level":"workflow schema + plugin checksum","at":"2026-12-04","notes":"resource lifecycle workflow uses protected route"}
+{"suite":"live-three-tier-protected-resource","command":"node scripts/live-tier-protected-resource.mjs","passed":1,"failed":0,"ignored":0,"level":"real Base + real DX + real SOS + isolated PostgreSQL; stub IAM front door","at":"2026-12-04","notes":"reserve/release, protected audit, identical replay, conflicting fingerprint, authoritative history"}
