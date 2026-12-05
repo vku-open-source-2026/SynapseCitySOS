@@ -85,7 +85,7 @@ jobs:
           CODE="$(node -p "require('./app.json').expo.android.versionCode")"
           mkdir -p dist
           APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          test -f "$APK"
+          python3 ../scripts/check-apk-notices.py "$APK" "$GITHUB_SHA"
           cp "$APK" "dist/SynapseSOS-${VERSION}-unsigned.apk"
           sha256sum "dist/SynapseSOS-${VERSION}-unsigned.apk" > "dist/SHA256SUMS.txt"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"

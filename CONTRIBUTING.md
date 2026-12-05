@@ -28,3 +28,7 @@ Rules for a pull request:
 
 Use GitHub Issues for bugs and proposals. The issue tracker is
 <https://github.com/vku-open-source-2026/SynapseCitySOS/issues>.
+
+## Reviewing dependency changes
+
+Include the resolved version, upstream license text, and affected release artifacts in dependency-change pull requests. Update THIRD-PARTY.md and the notices in licenses/ when attribution or source obligations change. Check the packaged artifact for the notices before publishing.
