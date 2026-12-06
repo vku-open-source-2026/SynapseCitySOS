@@ -35,6 +35,7 @@ const OWNED_V1_PREFIXES: &[&str] = &[
     "/v1/geo",
     "/v1/map",
     "/v1/ai",
+    "/v1/public/ngsi-ld",
 ];
 
 const FOREIGN_V1_PREFIXES: &[&str] = &[
@@ -61,6 +62,8 @@ const FORWARDED_REQUEST_HEADERS: &[&str] = &[
     "if-match",
     "if-none-match",
     "last-event-id",
+    "ngsild-tenant",
+    "link",
 ];
 
 const FORWARDED_RESPONSE_HEADERS: &[&str] = &[
@@ -71,6 +74,13 @@ const FORWARDED_RESPONSE_HEADERS: &[&str] = &[
     "x-sos-scan-truncated",
     "location",
     "retry-after",
+    "link",
+    "x-data-license",
+    "x-lds-license",
+    "x-lds-context",
+    "ngsild-results-count",
+    "x-total-count",
+    "access-control-expose-headers",
 ];
 
 #[derive(Clone)]
@@ -853,6 +863,8 @@ mod tests {
             "/v1/geo/search-address",
             "/v1/map/config",
             "/v1/ai/chat",
+            "/v1/public/ngsi-ld/v1/types",
+            "/v1/public/ngsi-ld/v1/entities",
             "/%76%31/emergency",
         ] {
             assert_eq!(classify_v1_path(owned), V1Boundary::Owned, "{owned}");

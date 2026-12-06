@@ -175,6 +175,7 @@ fn is_public(path: &str) -> bool {
         || path == "/v1/hazards/vndms-live"
         || path == "/v1/hazards/ingest/status"
         || path.starts_with("/v1/hazards/geo")
+        || path.starts_with("/v1/public/ngsi-ld")
 }
 
 fn required_permission(path: &str, method: &str) -> Option<&'static str> {
@@ -464,6 +465,16 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("POST", ["v1", "ai", "chat"]) => ai_chat(ctx).await,
         ("POST", ["v1", "ai", "brief"]) => ai_brief(ctx).await,
         ("POST", ["v1", "ai", "ask"]) => ai_ask(ctx).await,
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "entities"]) => {
+            public_ngsi_ld_entities(&ctx).await
+        }
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "entities", _]) => {
+            public_ngsi_ld_entity(&ctx, &segments[5]).await
+        }
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "types"]) => public_ngsi_ld_types(&ctx).await,
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "attributes"]) => {
+            public_ngsi_ld_attributes(&ctx).await
+        }
         _ => Ok(web::status_json(
             StatusCode::NOT_FOUND,
             json!({ "error": "not_found", "product": "synapsecity-sos" }),
@@ -480,6 +491,8 @@ fn sos_metadata(ctx: &Ctx<'_>) -> Value {
         "product": "synapsecity-sos",
         "domain": "emergency-operations",
         "publicUrl": "https://sos.synapsecity.sbs",
+        "standards": ["ETSI NGSI-LD v1", "PDDL-1.0"],
+        "publicNgsiLd": "/v1/public/ngsi-ld/v1",
         "features": [
             "hazards", "mutual aid", "emergency events", "public emergency projection",
             "EOP", "dispatch", "resource units", "SITREP", "AAR", "live hazard stream",
@@ -4448,6 +4461,372 @@ async fn ai_ask(ctx: Ctx<'_>) -> ApiResult<Response> {
 }
 
 // ---------------------------------------------------------------------------
+// Public Open Data — ETSI NGSI-LD v1 + ODC PDDL 1.0
+// ---------------------------------------------------------------------------
+
+fn sos_key_values_mode(ctx: &Ctx<'_>) -> bool {
+    ctx.query
+        .get("options")
+        .map(|raw| {
+            raw.split(',')
+                .any(|part| part.trim().eq_ignore_ascii_case("keyvalues"))
+        })
+        .unwrap_or(false)
+}
+
+fn ngsi_prop_or_kv(target: &mut Map<String, Value>, k: &str, v: Option<&Value>, key_values: bool) {
+    if let Some(val) = v.filter(|x| !x.is_null()) {
+        if key_values {
+            target.insert(k.into(), val.clone());
+        } else {
+            target.insert(k.into(), json!({ "type": "Property", "value": val }));
+        }
+    }
+}
+
+fn extract_geojson(candidate: Option<&Value>) -> Option<Value> {
+    let val = candidate?.as_object()?;
+    if val.get("type").and_then(Value::as_str).is_some() && val.contains_key("coordinates") {
+        return Some(Value::Object(val.clone()));
+    }
+    if let Some(nested) = val.get("geometry").and_then(Value::as_object) {
+        if nested.get("type").and_then(Value::as_str).is_some() && nested.contains_key("coordinates")
+        {
+            return Some(Value::Object(nested.clone()));
+        }
+    }
+    let lat = val.get("latitude").or_else(|| val.get("lat")).and_then(Value::as_f64)?;
+    let lng = val
+        .get("longitude")
+        .or_else(|| val.get("lng"))
+        .or_else(|| val.get("lon"))
+        .and_then(Value::as_f64)?;
+    Some(json!({ "type": "Point", "coordinates": [lng, lat] }))
+}
+
+fn emergency_event_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
+    let id = row
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("unknown");
+    let mut entity = Map::new();
+    entity.insert("@context".into(), json!([web::NGSI_LD_CORE_CONTEXT]));
+    entity.insert("id".into(), json!(format!("urn:ngsi-ld:EmergencyEvent:{id}")));
+    entity.insert("type".into(), json!("EmergencyEvent"));
+
+    ngsi_prop_or_kv(&mut entity, "eventId", row.get("id"), key_values);
+    ngsi_prop_or_kv(&mut entity, "title", row.get("title"), key_values);
+    ngsi_prop_or_kv(&mut entity, "eventType", row.get("event_type"), key_values);
+    ngsi_prop_or_kv(&mut entity, "severity", row.get("severity"), key_values);
+    ngsi_prop_or_kv(&mut entity, "status", row.get("status"), key_values);
+    let address = row
+        .get("location")
+        .and_then(|l| l.get("address"))
+        .or_else(|| row.get("address"));
+    ngsi_prop_or_kv(&mut entity, "address", address, key_values);
+    ngsi_prop_or_kv(&mut entity, "startedAt", row.get("started_at"), key_values);
+    ngsi_prop_or_kv(&mut entity, "updatedAt", row.get("updated_at"), key_values);
+
+    if let Some(geom) = extract_geojson(row.get("geometry").or_else(|| row.get("location"))) {
+        if key_values {
+            entity.insert("location".into(), geom);
+        } else {
+            entity.insert(
+                "location".into(),
+                json!({ "type": "GeoProperty", "value": geom }),
+            );
+        }
+    }
+    Value::Object(entity)
+}
+
+fn hazard_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
+    let id = row
+        .get("hazard_id")
+        .or_else(|| row.get("id"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("unknown");
+    let mut entity = Map::new();
+    entity.insert("@context".into(), json!([web::NGSI_LD_CORE_CONTEXT]));
+    entity.insert("id".into(), json!(format!("urn:ngsi-ld:HazardAlert:{id}")));
+    entity.insert("type".into(), json!("HazardAlert"));
+
+    let hazard_id_val = json!(id);
+    ngsi_prop_or_kv(&mut entity, "hazardId", Some(&hazard_id_val), key_values);
+    ngsi_prop_or_kv(&mut entity, "title", row.get("title"), key_values);
+    ngsi_prop_or_kv(&mut entity, "description", row.get("description"), key_values);
+    ngsi_prop_or_kv(&mut entity, "eventType", row.get("event_type"), key_values);
+    ngsi_prop_or_kv(&mut entity, "severity", row.get("severity"), key_values);
+    ngsi_prop_or_kv(&mut entity, "status", row.get("status"), key_values);
+    ngsi_prop_or_kv(&mut entity, "source", row.get("source"), key_values);
+    ngsi_prop_or_kv(&mut entity, "provinces", row.get("provinces"), key_values);
+    let observed = row.get("observed_at").or_else(|| row.get("published_at")).or_else(|| row.get("created_at"));
+    ngsi_prop_or_kv(&mut entity, "observedAt", observed, key_values);
+
+    if let Some(geom) = extract_geojson(row.get("geometry").or_else(|| row.get("location"))) {
+        if key_values {
+            entity.insert("location".into(), geom);
+        } else {
+            entity.insert(
+                "location".into(),
+                json!({ "type": "GeoProperty", "value": geom }),
+            );
+        }
+    }
+    Value::Object(entity)
+}
+
+fn shelter_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
+    let id = row
+        .get("resource_code")
+        .or_else(|| row.get("id"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("unknown");
+    let mut entity = Map::new();
+    entity.insert("@context".into(), json!([web::NGSI_LD_CORE_CONTEXT]));
+    entity.insert("id".into(), json!(format!("urn:ngsi-ld:EmergencyShelter:{id}")));
+    entity.insert("type".into(), json!("EmergencyShelter"));
+
+    ngsi_prop_or_kv(
+        &mut entity,
+        "resourceCode",
+        row.get("resource_code").or_else(|| row.get("id")),
+        key_values,
+    );
+    ngsi_prop_or_kv(&mut entity, "name", row.get("name"), key_values);
+    ngsi_prop_or_kv(&mut entity, "status", row.get("status"), key_values);
+    ngsi_prop_or_kv(&mut entity, "capacity", row.get("capacity"), key_values);
+    let address = row
+        .get("district")
+        .or_else(|| row.get("ward"))
+        .or_else(|| row.get("address"));
+    ngsi_prop_or_kv(&mut entity, "address", address, key_values);
+
+    if let Some(geom) = extract_geojson(row.get("current_location").or_else(|| row.get("geometry"))) {
+        if key_values {
+            entity.insert("location".into(), geom);
+        } else {
+            entity.insert(
+                "location".into(),
+                json!({ "type": "GeoProperty", "value": geom }),
+            );
+        }
+    }
+    Value::Object(entity)
+}
+
+async fn load_public_sos_events(ctx: &Ctx<'_>) -> ApiResult<Vec<Map<String, Value>>> {
+    let opts = ctx.opts();
+    let rows = tier2::list_all_public(
+        ctx.client(),
+        &opts,
+        tier2::EVENTS,
+        ctx.config().max_scan_records,
+    )
+    .await?;
+    Ok(rows
+        .items
+        .into_iter()
+        .filter(|event| {
+            let status = event.get("status").and_then(Value::as_str).unwrap_or("");
+            !["resolved", "canceled", "archived"].contains(&status)
+        })
+        .collect())
+}
+
+async fn load_public_sos_hazards(ctx: &Ctx<'_>, hours: i64) -> ApiResult<Vec<Map<String, Value>>> {
+    let items = public_hazards_with_feed(ctx, hours).await?;
+    Ok(items
+        .into_iter()
+        .filter(|hazard| {
+            hazard.get("is_active").and_then(Value::as_bool) != Some(false)
+                && hazard.get("status").and_then(Value::as_str) != Some("expired")
+        })
+        .filter_map(|v| v.as_object().cloned())
+        .collect())
+}
+
+async fn load_public_sos_shelters(ctx: &Ctx<'_>) -> ApiResult<Vec<Map<String, Value>>> {
+    let opts = ctx.opts();
+    let resources = tier2::list_all(
+        ctx.client(),
+        &opts,
+        tier2::RESOURCES,
+        ctx.config().max_scan_records,
+    )
+    .await?;
+    Ok(resources
+        .items
+        .into_iter()
+        .filter(|resource| {
+            resource.get("resource_type").and_then(Value::as_str) == Some("shelter")
+                && !["offline", "maintenance", "retired"]
+                    .contains(&resource.get("status").and_then(Value::as_str).unwrap_or(""))
+        })
+        .collect())
+}
+
+async fn public_ngsi_ld_entities(ctx: &Ctx<'_>) -> ApiResult<Response> {
+    let key_values = sos_key_values_mode(ctx);
+    let accept = ctx.headers.get("accept").and_then(|v| v.to_str().ok());
+    let limit = tier2::limit_of(ctx.query, 100) as usize;
+    let offset = tier2::offset_of(ctx.query) as usize;
+    let hours = ctx
+        .query
+        .get("hours")
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(72)
+        .clamp(1, 24 * 365);
+
+    let raw_type = ctx
+        .query
+        .get("type")
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default();
+    let requested: Vec<String> = if raw_type.is_empty() {
+        vec![
+            "emergencyevent".into(),
+            "hazardalert".into(),
+            "emergencyshelter".into(),
+        ]
+    } else {
+        raw_type
+            .split(',')
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .collect()
+    };
+
+    let want_events = requested.iter().any(|t| matches!(t.as_str(), "emergencyevent" | "event"));
+    let want_hazards = requested.iter().any(|t| matches!(t.as_str(), "hazardalert" | "hazard" | "hazardlayer"));
+    let want_shelters = requested.iter().any(|t| matches!(t.as_str(), "emergencyshelter" | "shelter"));
+
+    if !want_events && !want_hazards && !want_shelters {
+        return Ok(web::ngsi_ld_response(Value::Array(Vec::new()), accept, Some(0), true));
+    }
+
+    let mut all_entities: Vec<Value> = Vec::new();
+
+    if want_events {
+        for row in load_public_sos_events(ctx).await? {
+            all_entities.push(emergency_event_to_ngsi_ld(&row, key_values));
+        }
+    }
+    if want_hazards {
+        for row in load_public_sos_hazards(ctx, hours).await? {
+            all_entities.push(hazard_to_ngsi_ld(&row, key_values));
+        }
+    }
+    if want_shelters {
+        for row in load_public_sos_shelters(ctx).await? {
+            all_entities.push(shelter_to_ngsi_ld(&row, key_values));
+        }
+    }
+
+    let total_count = all_entities.len() as i64;
+    let page: Vec<Value> = all_entities.into_iter().skip(offset).take(limit).collect();
+
+    Ok(web::ngsi_ld_response(
+        Value::Array(page),
+        accept,
+        Some(total_count),
+        true,
+    ))
+}
+
+async fn public_ngsi_ld_entity(ctx: &Ctx<'_>, entity_id: &str) -> ApiResult<Response> {
+    let key_values = sos_key_values_mode(ctx);
+    let accept = ctx.headers.get("accept").and_then(|v| v.to_str().ok());
+
+    if let Some(event_key) = entity_id.strip_prefix("urn:ngsi-ld:EmergencyEvent:") {
+        for row in load_public_sos_events(ctx).await? {
+            if row.get("id").and_then(Value::as_str) == Some(event_key) {
+                return Ok(web::ngsi_ld_response(
+                    emergency_event_to_ngsi_ld(&row, key_values),
+                    accept,
+                    None,
+                    true,
+                ));
+            }
+        }
+    } else if let Some(hazard_key) = entity_id.strip_prefix("urn:ngsi-ld:HazardAlert:") {
+        for row in load_public_sos_hazards(ctx, 24 * 30).await? {
+            let matches_id = row
+                .get("hazard_id")
+                .or_else(|| row.get("id"))
+                .and_then(Value::as_str)
+                == Some(hazard_key)
+                || row.get("id").and_then(Value::as_str) == Some(hazard_key);
+            if matches_id {
+                return Ok(web::ngsi_ld_response(
+                    hazard_to_ngsi_ld(&row, key_values),
+                    accept,
+                    None,
+                    true,
+                ));
+            }
+        }
+    } else if let Some(shelter_key) = entity_id.strip_prefix("urn:ngsi-ld:EmergencyShelter:") {
+        for row in load_public_sos_shelters(ctx).await? {
+            let matches_id = row.get("resource_code").and_then(Value::as_str) == Some(shelter_key)
+                || row.get("id").and_then(Value::as_str) == Some(shelter_key);
+            if matches_id {
+                return Ok(web::ngsi_ld_response(
+                    shelter_to_ngsi_ld(&row, key_values),
+                    accept,
+                    None,
+                    true,
+                ));
+            }
+        }
+    }
+
+    Ok(web::ngsi_ld_problem(
+        StatusCode::NOT_FOUND,
+        "ResourceNotFound",
+        "Resource Not Found",
+        &format!("entity '{entity_id}' not found"),
+    ))
+}
+
+async fn public_ngsi_ld_types(ctx: &Ctx<'_>) -> ApiResult<Response> {
+    let accept = ctx.headers.get("accept").and_then(|v| v.to_str().ok());
+    Ok(web::ngsi_ld_response(
+        json!({
+            "@context": [web::NGSI_LD_CORE_CONTEXT],
+            "id": "urn:ngsi-ld:EntityTypeList:synapsecity-sos",
+            "type": "EntityTypeList",
+            "typeList": ["EmergencyEvent", "HazardAlert", "EmergencyShelter"]
+        }),
+        accept,
+        None,
+        true,
+    ))
+}
+
+async fn public_ngsi_ld_attributes(ctx: &Ctx<'_>) -> ApiResult<Response> {
+    let accept = ctx.headers.get("accept").and_then(|v| v.to_str().ok());
+    Ok(web::ngsi_ld_response(
+        json!({
+            "@context": [web::NGSI_LD_CORE_CONTEXT],
+            "id": "urn:ngsi-ld:AttributeList:synapsecity-sos",
+            "type": "AttributeList",
+            "attributeList": [
+                "eventId", "title", "eventType", "severity", "status", "address", "startedAt", "updatedAt",
+                "hazardId", "description", "source", "provinces", "observedAt",
+                "resourceCode", "name", "capacity", "location"
+            ]
+        }),
+        accept,
+        None,
+        true,
+    ))
+}
+
+// ---------------------------------------------------------------------------
 // EOP
 // ---------------------------------------------------------------------------
 
@@ -5352,6 +5731,159 @@ mod route_tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body[0]["id"], "e1");
         assert_eq!(body[0]["title"], "Flood response");
+    }
+
+    #[tokio::test]
+    async fn public_ngsi_ld_entities_types_attributes_and_pddl_work() {
+        let server = MockServer::start().await;
+        mount_dataset(
+            &server,
+            "sos-emergency-events",
+            "SynapseCitySOS emergency events",
+            "EmergencyEvent",
+            "Emergency event command records",
+            true,
+        )
+        .await;
+        mount_dataset(
+            &server,
+            "sos-hazard-layers",
+            "SynapseCitySOS hazard layers",
+            "HazardLayer",
+            "Flood, storm and other hazard observations",
+            true,
+        )
+        .await;
+        mount_dataset(
+            &server,
+            "sos-resource-units",
+            "SynapseCitySOS resource units",
+            "ResourceUnit",
+            "Emergency response resources",
+            false,
+        )
+        .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-emergency-events/entities"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
+                "id": "ev-1",
+                "type": "EmergencyEvent",
+                "title": { "type": "Property", "value": "Flood alert" },
+                "event_type": { "type": "Property", "value": "flood" },
+                "severity": { "type": "Property", "value": "high" },
+                "status": { "type": "Property", "value": "active" },
+                "geometry": { "type": "GeoProperty", "value": { "type": "Point", "coordinates": [108.2, 16.05] } }
+            }])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-hazard-layers/entities"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([{
+                "id": "hz-1",
+                "type": "HazardLayer",
+                "hazard_id": { "type": "Property", "value": "hz-1" },
+                "title": { "type": "Property", "value": "Heavy rain" },
+                "event_type": { "type": "Property", "value": "flood" },
+                "severity": { "type": "Property", "value": "medium" },
+                "status": { "type": "Property", "value": "active" }
+            }])))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/hazards/today"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "hazards": [] })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/capabilities/datasets/sos-resource-units/records"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "items": [{
+                    "id": "sh-1",
+                    "version": 1,
+                    "createdAt": "2026-12-01T00:00:00Z",
+                    "updatedAt": "2026-12-01T00:00:00Z",
+                    "data": {
+                        "id": "sh-1",
+                        "resource_code": "SH-01",
+                        "resource_type": "shelter",
+                        "name": "Hai Chau Shelter",
+                        "status": "available",
+                        "capacity": 200,
+                        "contact_phone": "0905123456",
+                        "current_location": { "type": "Point", "coordinates": [108.21, 16.06] }
+                    }
+                }],
+                "total": 1,
+                "limit": 500,
+                "offset": 0
+            })))
+            .mount(&server)
+            .await;
+
+        let router = app(state(&server.uri()));
+
+        let (status, headers, types_body) =
+            call(router.clone(), Method::GET, "/v1/public/ngsi-ld/v1/types", None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers.get("x-data-license").unwrap(), "PDDL-1.0");
+        assert_eq!(types_body["type"], "EntityTypeList");
+        assert_eq!(
+            types_body["typeList"],
+            json!(["EmergencyEvent", "HazardAlert", "EmergencyShelter"])
+        );
+
+        let (status, headers, entities) = call(
+            router.clone(),
+            Method::GET,
+            "/v1/public/ngsi-ld/v1/entities?type=EmergencyShelter&options=keyValues",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers.get("ngsild-results-count").unwrap(), "1");
+        assert_eq!(entities[0]["id"], "urn:ngsi-ld:EmergencyShelter:SH-01");
+        assert_eq!(entities[0]["type"], "EmergencyShelter");
+        assert!(entities[0].get("contact_phone").is_none());
+
+        let (status, _, entity) = call(
+            router.clone(),
+            Method::GET,
+            "/v1/public/ngsi-ld/v1/entities/urn:ngsi-ld:EmergencyEvent:ev-1?options=keyValues",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(entity["id"], "urn:ngsi-ld:EmergencyEvent:ev-1");
+        assert_eq!(entity["title"], "Flood alert");
+
+        let (status, _, _) = call(
+            router.clone(),
+            Method::GET,
+            "/v1/public/ngsi-ld/v1/entities/urn:ngsi-ld:EmergencyEvent:missing",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+
+        let (status, headers, attrs) = call(
+            router,
+            Method::GET,
+            "/v1/public/ngsi-ld/v1/attributes",
+            None,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(attrs["type"], "AttributeList");
+        assert!(headers
+            .get("link")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .contains("opendatacommons.org/licenses/pddl/1.0/"));
     }
 
     #[tokio::test]

@@ -14,6 +14,134 @@ use serde_json::{Map, Value};
 use crate::error::{ApiError, ApiResult};
 
 pub const DEFAULT_BODY_LIMIT: usize = 4 * 1024 * 1024;
+pub const PDDL_LICENSE_ID: &str = "PDDL-1.0";
+pub const PDDL_LICENSE_URL: &str = "https://opendatacommons.org/licenses/pddl/1.0/";
+pub const NGSI_LD_CORE_CONTEXT: &str =
+    "https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld";
+
+pub fn with_pddl_headers(mut response: Response, include_jsonld_context_link: bool) -> Response {
+    let headers = response.headers_mut();
+    headers.insert("x-data-license", HeaderValue::from_static(PDDL_LICENSE_ID));
+    headers.insert("x-lds-license", HeaderValue::from_static(PDDL_LICENSE_ID));
+    let link = if include_jsonld_context_link {
+        format!(
+            "<{PDDL_LICENSE_URL}>; rel=\"license\", <{NGSI_LD_CORE_CONTEXT}>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\""
+        )
+    } else {
+        format!("<{PDDL_LICENSE_URL}>; rel=\"license\"")
+    };
+    if let Ok(value) = HeaderValue::from_str(&link) {
+        headers.insert(header::LINK, value);
+    }
+    response
+}
+
+fn parse_accept_q(accept: &str, target: &str) -> Option<f64> {
+    let mut best: Option<f64> = None;
+    for part in accept.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        let mut segments = part.split(';').map(str::trim);
+        let media = segments.next().unwrap_or("").to_ascii_lowercase();
+        let matches = media == target || media == "*/*";
+        if !matches {
+            continue;
+        }
+        let mut q = 1.0_f64;
+        for seg in segments {
+            if let Some(raw_q) = seg.strip_prefix("q=") {
+                if let Ok(parsed) = raw_q.trim().parse::<f64>() {
+                    if parsed.is_finite() {
+                        q = parsed;
+                    }
+                }
+            }
+        }
+        if media == target {
+            best = Some(best.map_or(q, |prev| prev.max(q)));
+        } else if best.is_none() {
+            best = Some(q * 0.5);
+        }
+    }
+    best
+}
+
+pub fn prefers_plain_json(accept: Option<&str>) -> bool {
+    let Some(raw) = accept.map(str::trim).filter(|s| !s.is_empty()) else {
+        return false;
+    };
+    let q_ld = parse_accept_q(raw, "application/ld+json").unwrap_or(0.0);
+    let q_json = parse_accept_q(raw, "application/json").unwrap_or(0.0);
+    q_json > q_ld
+}
+
+fn strip_context_recursive(value: &mut Value) {
+    match value {
+        Value::Object(map) => {
+            map.remove("@context");
+        }
+        Value::Array(items) => {
+            for item in items {
+                strip_context_recursive(item);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn ngsi_ld_response(
+    mut value: Value,
+    accept: Option<&str>,
+    total: Option<i64>,
+    cache: bool,
+) -> Response {
+    let plain_json = prefers_plain_json(accept);
+    if plain_json {
+        strip_context_recursive(&mut value);
+    }
+    let body = serde_json::to_vec(&value).unwrap_or_else(|_| b"[]".to_vec());
+    let mut response = Response::new(axum::body::Body::from(body));
+    *response.status_mut() = StatusCode::OK;
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(if plain_json {
+            "application/json; charset=utf-8"
+        } else {
+            "application/ld+json; charset=utf-8"
+        }),
+    );
+    headers.insert("x-lds-context", HeaderValue::from_static(NGSI_LD_CORE_CONTEXT));
+    if let Some(count) = total {
+        let count_str = count.max(0).to_string();
+        if let Ok(v) = HeaderValue::from_str(&count_str) {
+            headers.insert("ngsild-results-count", v.clone());
+            headers.insert("x-total-count", v);
+        }
+    }
+    if cache {
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("public, max-age=30, stale-while-revalidate=120"),
+        );
+    }
+    with_pddl_headers(response, true)
+}
+
+pub fn ngsi_ld_problem(status: StatusCode, error_type: &str, title: &str, detail: &str) -> Response {
+    let body = serde_json::to_vec(&serde_json::json!({
+        "type": format!("https://uri.etsi.org/ngsi-ld/errors/{error_type}"),
+        "title": title,
+        "status": status.as_u16(),
+        "detail": detail,
+    }))
+    .unwrap_or_else(|_| b"{}".to_vec());
+    let mut response = Response::new(axum::body::Body::from(body));
+    *response.status_mut() = status;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/problem+json; charset=utf-8"),
+    );
+    response
+}
 
 pub async fn raw_body(req: Request, limit: usize) -> ApiResult<(Bytes, axum::http::HeaderMap, axum::http::Uri)> {
     let (parts, body) = req.into_parts();
