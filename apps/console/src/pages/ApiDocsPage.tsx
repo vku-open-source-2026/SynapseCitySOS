@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import SosApiDocsAgent from "../components/SosApiDocsAgent";
+import { SosApiCallAgent, SosApiTestChatbotPopup } from "../components/SosApiDocsAgent";
 import {
   ALL_SOS_NGSI_ENDPOINTS,
   buildSosEndpointRequest,
@@ -373,8 +373,8 @@ export default function ApiDocsPage() {
   const [resultByKey, setResultByKey] = useState<Partial<Record<SosEndpointKey, SosTestExecutionResult>>>({});
   const [loadingByKey, setLoadingByKey] = useState<Partial<Record<SosEndpointKey, boolean>>>({});
   const [lastTestRun, setLastTestRun] = useState<SosTestExecutionResult | null>(null);
-  const [agentMode, setAgentMode] = useState<"call" | "test">("call");
-  const [pendingPrompt, setPendingPrompt] = useState<{ id: number; mode: "call" | "test"; text: string } | null>(null);
+  const [testPopupOpen, setTestPopupOpen] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState<{ id: number; text: string } | null>(null);
 
   const runTest = async (key: SosEndpointKey, override?: SosTestInput) => {
     const ep = SOS_ENDPOINT_BY_KEY[key];
@@ -404,17 +404,15 @@ export default function ApiDocsPage() {
 
   const handleAskTestAgent = (res: SosTestExecutionResult) => {
     setLastTestRun(res);
-    setAgentMode("test");
+    setTestPopupOpen(true);
     setPendingPrompt({
       id: Date.now(),
-      mode: "test",
       text: `Hãy kiểm tra và phân tích kết quả Test API NGSI-LD SOS gần nhất (${res.endpointKey}, HTTP ${res.status}).`,
     });
-    document.getElementById("api-agent")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const navItems = [
-    { id: "api-agent", icon: "🤖", label: "Trợ lý AI (Call & Test)" },
+    { id: "api-agent", icon: "🤖", label: "Agent hỗ trợ Call API" },
     { id: "ngsi-core", icon: "🌐", label: "ETSI NGSI-LD v1 Core" },
     { id: "ngsi-domain", icon: "🚨", label: "Dữ liệu SOS mở (NGSI-LD)" },
     { id: "pddl", icon: "📜", label: "Giấy phép PDDL 1.0" },
@@ -507,13 +505,9 @@ export default function ApiDocsPage() {
           </div>
         </section>
 
-        <SosApiDocsAgent
-          activeMode={agentMode}
-          onModeChange={setAgentMode}
-          lastTestRun={lastTestRun}
-          onClearLastTestRun={() => setLastTestRun(null)}
+        <SosApiCallAgent
           onApplySuggestion={handleApplySuggestion}
-          pendingPrompt={pendingPrompt}
+          onOpenTestPopup={() => setTestPopupOpen(true)}
         />
 
         <section id="ngsi-core" className="mx-auto mb-14 max-w-6xl scroll-mt-24 px-4">
@@ -579,6 +573,15 @@ export default function ApiDocsPage() {
       <div className="lg:ml-56">
         <Footer />
       </div>
+
+      <SosApiTestChatbotPopup
+        isOpen={testPopupOpen}
+        onOpenChange={setTestPopupOpen}
+        lastTestRun={lastTestRun}
+        onClearLastTestRun={() => setLastTestRun(null)}
+        onApplySuggestion={handleApplySuggestion}
+        pendingPrompt={pendingPrompt}
+      />
     </div>
   );
 }
