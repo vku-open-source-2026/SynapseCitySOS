@@ -2,7 +2,6 @@
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import { useMemo, useState } from "react";
 import {
-  Bot,
   Check,
   CheckCircle2,
   Code,
@@ -13,11 +12,12 @@ import {
   Play,
   RotateCcw,
   ShieldAlert,
+  Terminal,
   XCircle,
 } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { SosApiCallAgent, SosApiTestChatbotPopup } from "../components/SosApiDocsAgent";
+import { SosApiTestChatbotPopup } from "../components/SosApiDocsAgent";
 import {
   ALL_SOS_NGSI_ENDPOINTS,
   buildSosEndpointRequest,
@@ -298,9 +298,9 @@ function SosEndpointCard({
                 <button
                   type="button"
                   onClick={() => onAskTestAgent(result)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800 hover:bg-red-100"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
-                  <Bot size={13} />
+                  <Terminal size={13} />
                   Nhờ Test Agent kiểm tra
                 </button>
               </div>
@@ -412,7 +412,6 @@ export default function ApiDocsPage() {
   };
 
   const navItems = [
-    { id: "api-agent", icon: "🤖", label: "Agent hỗ trợ Call API" },
     { id: "ngsi-core", icon: "🌐", label: "ETSI NGSI-LD v1 Core" },
     { id: "ngsi-domain", icon: "🚨", label: "Dữ liệu SOS mở (NGSI-LD)" },
     { id: "pddl", icon: "📜", label: "Giấy phép PDDL 1.0" },
@@ -504,11 +503,6 @@ export default function ApiDocsPage() {
             </div>
           </div>
         </section>
-
-        <SosApiCallAgent
-          onApplySuggestion={handleApplySuggestion}
-          onOpenTestPopup={() => setTestPopupOpen(true)}
-        />
 
         <section id="ngsi-core" className="mx-auto mb-14 max-w-6xl scroll-mt-24 px-4">
           <h2 className="mb-2 flex items-center gap-3 text-2xl font-bold text-slate-900">

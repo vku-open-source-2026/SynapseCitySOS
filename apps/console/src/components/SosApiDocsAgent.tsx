@@ -2,17 +2,12 @@
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Bot,
+  ArrowUp,
   CheckCircle2,
-  FlaskConical,
+  CornerDownRight,
   Loader2,
-  MessageSquare,
-  Minimize2,
   Play,
-  Send,
-  Sparkles,
   Terminal,
-  Wand2,
   X,
   XCircle,
 } from "lucide-react";
@@ -33,6 +28,7 @@ import {
 } from "../lib/sosNgsiCatalog";
 
 type AiStatus = "checking" | "ready" | "degraded" | "unavailable";
+type AssistantMode = "test" | "call";
 
 interface AgentMessage {
   id: string;
@@ -83,7 +79,7 @@ function useSosAiStatus(): AiStatus {
 
 async function askSosAiAgent(args: {
   prompt: string;
-  mode: "call" | "test";
+  mode: AssistantMode;
   lastTestRun?: SosTestExecutionResult | null;
   suiteResults?: SosTestExecutionResult[];
 }): Promise<{
@@ -188,7 +184,7 @@ function renderFormattedText(content: string) {
         return (
           <pre
             key={index}
-            className="my-2 overflow-x-auto rounded-lg bg-slate-950 p-2.5 font-mono text-xs leading-relaxed text-slate-100 ring-1 ring-slate-800"
+            className="my-2 overflow-x-auto rounded-md bg-slate-950 p-2 font-mono text-[11px] leading-relaxed text-slate-100 ring-1 ring-slate-800"
           >
             <code>{match[2].trim()}</code>
           </pre>
@@ -196,222 +192,11 @@ function renderFormattedText(content: string) {
       }
     }
     return (
-      <div key={index} className="whitespace-pre-wrap text-sm leading-relaxed">
+      <div key={index} className="whitespace-pre-wrap text-xs leading-relaxed">
         {segment}
       </div>
     );
   });
-}
-
-export interface SosApiCallAgentProps {
-  onApplySuggestion: (suggestion: SosAgentSuggestion, autoRun: boolean) => void;
-  onOpenTestPopup: () => void;
-}
-
-export function SosApiCallAgent({ onApplySuggestion, onOpenTestPopup }: SosApiCallAgentProps) {
-  const aiStatus = useSosAiStatus();
-  const [messages, setMessages] = useState<AgentMessage[]>([]);
-  const [input, setInput] = useState("");
-  const [isSending, setIsSending] = useState(false);
-  const endRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [messages.length, isSending]);
-
-  const sendPrompt = async (promptText: string) => {
-    const trimmed = promptText.trim();
-    if (!trimmed || isSending) return;
-    setMessages((prev) => [...prev, { id: `u-${Date.now()}`, role: "user", content: trimmed }]);
-    setInput("");
-    setIsSending(true);
-
-    const reply = await askSosAiAgent({ prompt: trimmed, mode: "call" });
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `a-${Date.now()}`,
-        role: "assistant",
-        content: reply.text,
-        suggestion: reply.suggestion,
-        usedFallback: reply.usedFallback,
-        model: reply.model,
-      },
-    ]);
-    setIsSending(false);
-  };
-
-  return (
-    <section id="api-agent" className="mx-auto mb-14 max-w-6xl scroll-mt-24 px-4">
-      <div className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700">
-              <Terminal size={13} />
-              Agent hỗ trợ Call API
-            </span>
-            <h2 className="mt-2 text-2xl font-bold text-slate-900">
-              Agent hỗ trợ Call API NGSI-LD (SOS)
-            </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Hỏi cách truy vấn HazardAlert, EmergencyEvent, EmergencyShelter theo NGSI-LD và tự điền tham số vào form Test API.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
-                aiStatus === "ready"
-                  ? "bg-emerald-100 text-emerald-800"
-                  : aiStatus === "degraded"
-                    ? "bg-amber-100 text-amber-800"
-                    : "bg-slate-100 text-slate-700"
-              }`}
-            >
-              <span className="h-2 w-2 rounded-full bg-current" />
-              {aiStatus === "ready"
-                ? "AI sẵn sàng"
-                : aiStatus === "checking"
-                  ? "Đang kiểm tra AI…"
-                  : aiStatus === "degraded"
-                    ? "AI phản hồi chậm"
-                    : "Chế độ trợ lý cục bộ"}
-            </span>
-            <button
-              type="button"
-              onClick={onOpenTestPopup}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
-            >
-              <FlaskConical size={13} />
-              Mở chatbot Test API
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          {CALL_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={isSending}
-              onClick={() => void sendPrompt(q)}
-              className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:border-red-300 hover:bg-red-50 hover:text-red-800 disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-
-        {messages.length > 0 && (
-          <div className="mt-4 max-h-80 space-y-3 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
-            {messages.map((msg) => {
-              const ep = msg.suggestion ? SOS_ENDPOINT_BY_KEY[msg.suggestion.endpointKey] : undefined;
-              const previewReq =
-                ep && msg.suggestion
-                  ? buildSosEndpointRequest(ep, {
-                      params: { ...getDefaultSosInput(ep).params, ...(msg.suggestion.params ?? {}) },
-                      accept: msg.suggestion.accept ?? getDefaultSosInput(ep).accept,
-                    })
-                  : null;
-              return (
-                <div
-                  key={msg.id}
-                  className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
-                >
-                  <div
-                    className={`max-w-[92%] rounded-2xl px-4 py-3 ${
-                      msg.role === "user"
-                        ? "bg-red-600 text-white"
-                        : "border border-slate-200 bg-white text-slate-800"
-                    }`}
-                  >
-                    {msg.role === "assistant" && (
-                      <div className="mb-1.5 flex items-center gap-2 text-xs text-slate-500">
-                        <Bot size={13} className="text-red-500" />
-                        <span className="font-semibold">Agent hỗ trợ Call API</span>
-                        {msg.model && (
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">
-                            {msg.model}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {renderFormattedText(msg.content)}
-                    {msg.usedFallback && (
-                      <p className="mt-2 text-xs text-amber-600">
-                        Đang dùng gợi ý cục bộ (AI tạm bận/giới hạn tần suất).
-                      </p>
-                    )}
-                    {msg.suggestion && ep && previewReq && (
-                      <div className="mt-3 rounded-xl border border-red-200 bg-red-50/70 p-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded bg-red-600 px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">
-                            GET
-                          </span>
-                          <code className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800">
-                            {previewReq.displayUrl}
-                          </code>
-                        </div>
-                        <div className="mt-2.5 flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onApplySuggestion(msg.suggestion!, false)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-50"
-                          >
-                            <Wand2 size={13} />
-                            Điền input vào form
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onApplySuggestion(msg.suggestion!, true)}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
-                          >
-                            <Play size={13} />
-                            Chạy test ngay
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-            {isSending && (
-              <div className="flex items-center gap-2 text-xs text-slate-500">
-                <Loader2 size={14} className="animate-spin text-red-500" />
-                <span>Đang xử lý...</span>
-              </div>
-            )}
-            <div ref={endRef} />
-          </div>
-        )}
-
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void sendPrompt(input);
-          }}
-          className="mt-4 flex flex-col gap-2 sm:flex-row"
-        >
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ví dụ: Làm sao lấy HazardAlert mới nhất hoặc điểm sơ tán EmergencyShelter chuẩn NGSI-LD?"
-            disabled={isSending}
-            className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:border-red-500 focus:ring-2 focus:ring-red-500/20 focus:outline-none"
-          />
-          <button
-            type="submit"
-            disabled={!input.trim() || isSending}
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isSending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
-            Gửi
-          </button>
-        </form>
-      </div>
-    </section>
-  );
 }
 
 export interface SosApiTestChatbotPopupProps {
@@ -432,6 +217,7 @@ export function SosApiTestChatbotPopup({
   pendingPrompt,
 }: SosApiTestChatbotPopupProps) {
   const aiStatus = useSosAiStatus();
+  const [mode, setMode] = useState<AssistantMode>("test");
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -448,16 +234,17 @@ export function SosApiTestChatbotPopup({
   }, [isOpen, messages.length, isSending]);
 
   const sendPrompt = useCallback(
-    async (promptText: string) => {
+    async (promptText: string, overrideMode?: AssistantMode) => {
       const trimmed = promptText.trim();
       if (!trimmed || isSending) return;
+      const activeMode = overrideMode ?? mode;
       setMessages((prev) => [...prev, { id: `tu-${Date.now()}`, role: "user", content: trimmed }]);
       setInput("");
       setIsSending(true);
 
       const reply = await askSosAiAgent({
         prompt: trimmed,
-        mode: "test",
+        mode: activeMode,
         lastTestRun,
         suiteResults,
       });
@@ -475,15 +262,16 @@ export function SosApiTestChatbotPopup({
       ]);
       setIsSending(false);
     },
-    [isSending, lastTestRun, suiteResults]
+    [isSending, lastTestRun, mode, suiteResults]
   );
 
   useEffect(() => {
     if (!pendingPrompt) return;
     if (handledPromptIdRef.current === pendingPrompt.id) return;
     handledPromptIdRef.current = pendingPrompt.id;
+    setMode("test");
     onOpenChange(true);
-    void sendPrompt(pendingPrompt.text);
+    void sendPrompt(pendingPrompt.text, "test");
   }, [pendingPrompt, onOpenChange, sendPrompt]);
 
   const runSmokeSuite = async () => {
@@ -511,22 +299,17 @@ export function SosApiTestChatbotPopup({
         <button
           type="button"
           onClick={() => onOpenChange(true)}
-          aria-label="Mở chatbot Test API"
-          className="group flex items-center gap-2.5 rounded-full bg-gradient-to-r from-red-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-xl ring-4 ring-white/80 transition hover:scale-105 hover:shadow-2xl"
+          title="Mở trợ lý API SOS"
+          aria-label="Mở trợ lý API SOS"
+          className="relative flex h-12 w-12 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:outline-none"
         >
-          <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-white/20">
-            <FlaskConical size={16} />
+          <Terminal size={19} />
+          {lastTestRun && (
             <span
-              className={`absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-red-600 ${
-                aiStatus === "ready" ? "bg-lime-300" : "bg-amber-300"
+              className={`absolute top-0.5 right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white ${
+                lastTestRun.ok ? "bg-emerald-500" : "bg-rose-500"
               }`}
             />
-          </span>
-          <span>Agent Test API</span>
-          {lastTestRun && (
-            <span className="rounded-full bg-white/20 px-2 py-0.5 font-mono text-[11px]">
-              {lastTestRun.status || "ERR"}
-            </span>
           )}
         </button>
       </div>
@@ -534,57 +317,101 @@ export function SosApiTestChatbotPopup({
   }
 
   const suitePassed = suiteResults.filter((r) => r.checks.every((c) => c.passed)).length;
+  const quickPrompts = mode === "call" ? CALL_PROMPTS : TEST_PROMPTS;
+  const activePlaceholder =
+    mode === "call"
+      ? "Ví dụ: Lấy HazardAlert hoặc EmergencyShelter..."
+      : "Ví dụ: Kiểm tra lỗi 404 RFC 7807 hoặc phân tích phản hồi...";
+  const statusText =
+    aiStatus === "ready"
+      ? "Trực tuyến"
+      : aiStatus === "checking"
+        ? "Đang kiểm tra…"
+        : aiStatus === "degraded"
+          ? "Chậm"
+          : "Cục bộ";
 
   return (
     <aside
-      aria-label="Agent hỗ trợ Test API"
-      className="fixed right-5 bottom-5 z-50 flex h-[min(42rem,calc(100vh-5.5rem))] w-[min(27rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      aria-label="Trợ lý API SOS NGSI-LD"
+      className="fixed right-5 bottom-5 z-50 flex h-[min(38rem,calc(100vh-5rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
     >
-      <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-red-600 to-emerald-600 px-4 py-3 text-white">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/20">
-            <FlaskConical size={17} />
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold">Agent hỗ trợ Test API</p>
-            <p className="truncate text-[11px] text-red-50/90">
-              Chatbot kiểm thử SOS NGSI-LD ·{" "}
-              {aiStatus === "ready" ? "AI sẵn sàng" : aiStatus === "checking" ? "Đang kiểm tra…" : "Trợ lý cục bộ"}
-            </p>
-          </div>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <Terminal size={15} className="shrink-0 text-slate-600" />
+          <span className="truncate text-sm font-semibold text-slate-900">Trợ lý API SOS NGSI-LD</span>
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-500">
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                aiStatus === "ready"
+                  ? "bg-emerald-500"
+                  : aiStatus === "degraded"
+                    ? "bg-amber-500"
+                    : "bg-slate-400"
+              }`}
+            />
+            {statusText}
+          </span>
         </div>
         <button
           type="button"
           onClick={() => onOpenChange(false)}
-          title="Thu gọn"
-          aria-label="Thu gọn"
-          className="rounded-lg p-1.5 text-white/90 transition hover:bg-white/20 hover:text-white"
+          title="Đóng"
+          aria-label="Đóng"
+          className="rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
         >
-          <Minimize2 size={16} />
+          <X size={16} />
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2">
-        <button
-          type="button"
-          onClick={() => void runSmokeSuite()}
-          disabled={isRunningSuite}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-        >
-          {isRunningSuite ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
-          {isRunningSuite ? "Đang chạy kiểm thử..." : "Chạy bộ test NGSI-LD tự động (5 API)"}
-        </button>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/80 px-3 py-2">
+        <div className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+          <button
+            type="button"
+            onClick={() => setMode("test")}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+              mode === "test"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Test API
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("call")}
+            className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${
+              mode === "call"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            Call API
+          </button>
+        </div>
+
+        {mode === "test" && (
+          <button
+            type="button"
+            onClick={() => void runSmokeSuite()}
+            disabled={isRunningSuite}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+          >
+            {isRunningSuite ? <Loader2 size={12} className="animate-spin" /> : <Play size={11} />}
+            {isRunningSuite ? "Đang chạy..." : "Smoke Test (5 API)"}
+          </button>
+        )}
       </div>
 
       {lastTestRun && (
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-red-50/70 px-3 py-1.5 text-xs">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px]">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-semibold text-slate-600">Run:</span>
-            <code className="truncate font-mono text-red-700">
+            <span className="shrink-0 font-medium text-slate-500">Run:</span>
+            <code className="truncate font-mono text-slate-800">
               {lastTestRun.displayUrl.replace(PUBLIC_SOS_API_BASE_URL, "")}
             </code>
             <span
-              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
                 lastTestRun.ok ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
               }`}
             >
@@ -602,9 +429,9 @@ export function SosApiTestChatbotPopup({
         </div>
       )}
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-3">
-        {suiteResults.length > 0 && (
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs">
+      <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
+        {mode === "test" && suiteResults.length > 0 && (
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-800">
                 {suitePassed}/{suiteResults.length} Đạt
@@ -614,41 +441,41 @@ export function SosApiTestChatbotPopup({
                   type="button"
                   onClick={() =>
                     void sendPrompt(
-                      `Hãy phân tích kết quả bộ test NGSI-LD SOS vừa chạy (${suitePassed}/${suiteResults.length} đạt).`
+                      `Hãy phân tích kết quả bộ test NGSI-LD SOS vừa chạy (${suitePassed}/${suiteResults.length} đạt).`,
+                      "test"
                     )
                   }
                   disabled={isSending}
-                  className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800"
+                  className="rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                  <Sparkles size={11} />
-                  Nhờ AI phân tích
+                  Phân tích kết quả
                 </button>
               )}
             </div>
-            <div className="mt-2 space-y-1.5">
+            <div className="mt-2 space-y-1">
               {suiteResults.map((res) => {
                 const ok = res.checks.every((c) => c.passed);
                 return (
                   <div
                     key={res.endpointKey + res.timestamp}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2 py-1"
                   >
                     <div className="flex min-w-0 items-center gap-1.5">
                       {ok ? (
-                        <CheckCircle2 size={13} className="shrink-0 text-emerald-500" />
+                        <CheckCircle2 size={12} className="shrink-0 text-emerald-600" />
                       ) : (
-                        <XCircle size={13} className="shrink-0 text-rose-500" />
+                        <XCircle size={12} className="shrink-0 text-rose-600" />
                       )}
                       <span className="truncate font-mono text-[11px] text-slate-800">
                         {res.displayUrl.replace(PUBLIC_SOS_API_BASE_URL, "")}
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <span className="font-mono text-[10px] text-slate-500">{res.status}</span>
                       <button
                         type="button"
                         onClick={() => onApplySuggestion({ endpointKey: res.endpointKey }, true)}
-                        className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-50"
+                        className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
                       >
                         Mở
                       </button>
@@ -660,24 +487,19 @@ export function SosApiTestChatbotPopup({
           </div>
         )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {TEST_PROMPTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              disabled={isSending}
-              onClick={() => void sendPrompt(q)}
-              className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-left text-[11px] font-medium text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800 disabled:opacity-50"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-
         {messages.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
-            <MessageSquare size={20} className="mx-auto mb-1.5 text-emerald-500" />
-            Ví dụ: Tạo test case 404 RFC 7807 hoặc phân tích kết quả test vừa chạy...
+          <div className="space-y-1.5">
+            {quickPrompts.map((q) => (
+              <button
+                key={q}
+                type="button"
+                disabled={isSending}
+                onClick={() => void sendPrompt(q)}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-xs text-slate-700 transition hover:border-slate-400 hover:text-slate-950 disabled:opacity-50"
+              >
+                {q}
+              </button>
+            ))}
           </div>
         ) : (
           messages.map((msg) => {
@@ -695,9 +517,9 @@ export function SosApiTestChatbotPopup({
                 className={`flex flex-col ${msg.role === "user" ? "items-end" : "items-start"}`}
               >
                 <div
-                  className={`max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs ${
+                  className={`max-w-[92%] rounded-lg px-3 py-2 text-xs ${
                     msg.role === "user"
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-slate-900 text-white"
                       : "border border-slate-200 bg-slate-50 text-slate-800"
                   }`}
                 >
@@ -708,7 +530,7 @@ export function SosApiTestChatbotPopup({
                     </p>
                   )}
                   {msg.suggestion && ep && previewReq && (
-                    <div className="mt-2.5 rounded-xl border border-emerald-200 bg-white p-2.5">
+                    <div className="mt-2 rounded-md border border-slate-200 bg-white p-2">
                       <code className="block truncate font-mono text-[11px] text-slate-700">
                         {previewReq.displayUrl.replace(PUBLIC_SOS_API_BASE_URL, "")}
                       </code>
@@ -716,18 +538,18 @@ export function SosApiTestChatbotPopup({
                         <button
                           type="button"
                           onClick={() => onApplySuggestion(msg.suggestion!, false)}
-                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                          className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                         >
-                          <Wand2 size={11} />
-                          Điền input vào form
+                          <CornerDownRight size={11} />
+                          Điền vào form
                         </button>
                         <button
                           type="button"
                           onClick={() => onApplySuggestion(msg.suggestion!, true)}
-                          className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                          className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800"
                         >
                           <Play size={11} />
-                          Chạy test ngay
+                          Chạy ngay
                         </button>
                       </div>
                     </div>
@@ -740,7 +562,7 @@ export function SosApiTestChatbotPopup({
 
         {isSending && (
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <Loader2 size={14} className="animate-spin text-emerald-500" />
+            <Loader2 size={13} className="animate-spin" />
             <span>Đang xử lý...</span>
           </div>
         )}
@@ -752,23 +574,23 @@ export function SosApiTestChatbotPopup({
           e.preventDefault();
           void sendPrompt(input);
         }}
-        className="flex items-center gap-2 border-t border-slate-200 bg-white p-3"
+        className="flex items-center gap-2 border-t border-slate-200 bg-white p-2.5"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Hỏi hoặc yêu cầu Test API..."
+          placeholder={activePlaceholder}
           disabled={isSending}
-          className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none"
+          className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={!input.trim() || isSending}
           aria-label="Gửi"
-          className="inline-flex shrink-0 items-center justify-center rounded-xl bg-emerald-600 p-2.5 text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {isSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+          {isSending ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={14} />}
         </button>
       </form>
     </aside>
