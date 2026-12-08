@@ -459,7 +459,7 @@ test('four-eyes dispatch assignment reserves the unit and assigns the order', { 
     assert.equal(assigned.data.assigned_by, 'member-test');
     assert.equal(assigned.data.approval_id, 'approval-1');
     assert.equal(assigned.data.approved_by, 'member-test');
-    assert.deepEqual(assigned.data.approval_roles, ['manager']);
+    assert.deepEqual(assigned.data.approval_roles, ['duty-manager']);
     assert.equal(typeof assigned.data.approved_at, 'string');
     assert.equal(assigned.data.assignments.length, 1);
     assert.equal(assigned.data.assignments[0].dispatch_order_id, 'dispatch-1');
@@ -648,4 +648,22 @@ test('resource lifecycle audits a valid transition and makes retired terminal', 
     assert.equal(badTransition.status, 'error');
     assert.match(String(badTransition.error || ''), /invalid_resource_transition/);
     assert.equal(badTransition.calls.filter((call) => call.method === 'PATCH').length, 0);
+});
+
+test('dispatch validates approval scope before writing and replays a committed assignment', { skip: available ? false : skipReason }, () => {
+    const entry = entryFor('dispatch.assign');
+    for (const [mode, reason] of Object.entries({
+        unapproved: 'approval_not_approved', rejected: 'approval_not_approved',
+        'wrong-entity': 'approval_entity_mismatch', 'wrong-action': 'approval_action_mismatch',
+        'wrong-module': 'approval_scope_mismatch', 'wrong-role': 'approval_role_mismatch',
+    })) {
+        const run = runHarness(entry.file, entry.dataset, mode);
+        assert.equal(run.status, 'error');
+        assert.match(run.error, new RegExp(reason));
+        assert.deepEqual(run.calls.map(call => call.method), ['GET']);
+    }
+    const replay = runHarness(entry.file, entry.dataset, 'replay');
+    assert.equal(replay.status, 'success');
+    assert.equal(replay.output.idempotent, true);
+    assert.equal(replay.calls.filter(call => call.method === 'PATCH').length, 2);
 });

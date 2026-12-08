@@ -208,7 +208,7 @@
         "resource": "dispatch",
         "workflowRef": {
           "name": "sos-dispatch-assign",
-          "checksum": "4fec69bb602bedfe2b3a374b20639eb814894634278c687db6f2e7ab0fb84c70"
+          "checksum": "d224bebd249ba53d97cdf39c9cef51259d7169a2af6292b18197ea61df4ac444"
         },
         "onSubmit": "act-dispatch-assign-submit"
       },
@@ -868,5 +868,5 @@
     "path": "plugins/sos-dispatch-board.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:8d65a6101f2c2d0446335b0da5b06f2ae082e81d2a4af0b50814561e417a142c"
+  "checksum": "sha256:2bb37b3d38f02ccbe94b03c6df8dac0e5e9378dda829d1e7c44f2219343dd3c8"
 }
