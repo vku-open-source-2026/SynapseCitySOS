@@ -4,8 +4,8 @@ services:
   sos-service:
     image: ghcr.io/${SYNAPSECITYSOS_IMAGE_OWNER:-vku-open-source-2026}/synapsecitysos-sos-service:${SYNAPSECITYSOS_VERSION:-latest}
     build:
-      context: ..
-      dockerfile: SynapseCitySOS/apps/sos-service/Dockerfile
+      context: ./apps/sos-service
+      dockerfile: Dockerfile
     restart: unless-stopped
     env_file: .env
     environment:
@@ -40,8 +40,8 @@ services:
   gateway:
     image: ghcr.io/${SYNAPSECITYSOS_IMAGE_OWNER:-vku-open-source-2026}/synapsecitysos-gateway:${SYNAPSECITYSOS_VERSION:-latest}
     build:
-      context: ..
-      dockerfile: SynapseCitySOS/apps/gateway/Dockerfile
+      context: ./apps/gateway
+      dockerfile: Dockerfile
     restart: unless-stopped
     environment:
       NODE_ENV: production

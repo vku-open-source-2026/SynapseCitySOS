@@ -12,15 +12,11 @@ describe('Navigation Flow', () => {
   });
 
   test('should navigate from homepage to the public hazard map', async () => {
-    const mapLinks = screen.queryAllByRole('link', { name: /bản đồ nguy cơ/i });
-    const mapLink = mapLinks[0];
-
-    if (mapLink) {
-      await userEvent.click(mapLink);
-      await waitFor(() => {
-        expect(window.location.pathname).toMatch(/.*map/);
-      });
-    }
+    const [mapLink] = await screen.findAllByRole('link', { name: /bản đồ nguy cơ/i });
+    await userEvent.click(mapLink);
+    await waitFor(() => {
+      expect(window.location.pathname).toMatch(/.*map/);
+    });
   });
 
   test('should navigate between public SOS pages', async () => {

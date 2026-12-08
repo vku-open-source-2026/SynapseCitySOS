@@ -7,7 +7,7 @@ import 'leaflet/dist/leaflet.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { queryClient } from './lib/queryClient';
-import { ProductLanguageProvider } from './lib/product-copy';
+import { ProductLanguageProvider } from './components/ProductLanguageProvider';
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';

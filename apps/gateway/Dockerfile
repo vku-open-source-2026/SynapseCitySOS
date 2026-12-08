@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 VKU.VIC
 FROM rust:1-bookworm AS builder
 WORKDIR /workspace
-COPY SynapseCitySOS/apps/gateway/Cargo.toml SynapseCitySOS/apps/gateway/Cargo.lock ./
-COPY SynapseCitySOS/apps/gateway/src ./src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim

@@ -3,8 +3,8 @@
 FROM rust:1.100-bookworm AS builder
 ARG CARGO_BUILD_JOBS=1
 WORKDIR /app
-COPY SynapseCitySOS/apps/sos-service/Cargo.toml SynapseCitySOS/apps/sos-service/Cargo.lock ./
-COPY SynapseCitySOS/apps/sos-service/src ./src
+COPY Cargo.toml Cargo.lock ./
+COPY src ./src
 RUN cargo build --release --locked --jobs=${CARGO_BUILD_JOBS}
 
 FROM debian:bookworm-slim

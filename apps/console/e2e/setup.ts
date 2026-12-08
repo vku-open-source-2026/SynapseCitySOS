@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import { beforeAll, afterAll } from "vitest";
-import "../src/main.tsx";
 
-// Global test setup for browser e2e tests
-// Note: Make sure the dev server is running (npm run dev) before running e2e tests
-// The app should be running at http://localhost:5173 (default Vite dev server)
+// Set the language expected by the browser specs before the app mounts.
+localStorage.setItem("synapsecitysos.lang", "vi");
+await import("../src/main.tsx");
 
 // Track if app has been initialized
 let appInitialized = false;
@@ -59,7 +58,7 @@ beforeAll(async () => {
         return;
     }
 
-    // Wait for React to render after static app bootstrap import.
+    // Wait for React to render after app bootstrap.
     let attempts = 0;
     while (attempts < 50) {
         const root = document.getElementById("root");
