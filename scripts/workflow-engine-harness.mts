@@ -24,7 +24,7 @@ import { pathToFileURL } from 'node:url';
 type Row = { id: string; data: Record<string, unknown>; version: number };
 type Call = { url: string; method: string; headers: Record<string, string>; body: string | null };
 
-const MODES = ['good', 'malformed', 'terminal', 'conflict', 'existing-aar', 'resolved', 'unassigned', 'truncated', 'self-approval', 'unapproved', 'wrong-entity', 'published', 'unreviewed', 'no-content', 'closed-request', 'no-kpi', 'no-capacity', 'over-quantity', 'retired', 'bad-transition'];
+const MODES = ['rejected', 'wrong-module', 'wrong-role', 'wrong-action', 'replay', 'good', 'malformed', 'terminal', 'conflict', 'existing-aar', 'resolved', 'unassigned', 'truncated', 'self-approval', 'unapproved', 'wrong-entity', 'published', 'unreviewed', 'no-content', 'closed-request', 'no-kpi', 'no-capacity', 'over-quantity', 'retired', 'bad-transition'];
 const [workflowPath, dataset, credentialRef, mode] = process.argv.slice(2);
 if (!workflowPath || !dataset || !credentialRef || !MODES.includes(mode || '')) {
     console.log(JSON.stringify({ ok: false, error: `usage: <workflow.json> <dataset> <credentialRef> <${MODES.join('|')}>` }));
@@ -251,11 +251,13 @@ const approval = (() => {
     const action = wf.includes('dispatch') ? 'dispatch.assign' : 'eop.approve';
     return {
         id: 'approval-1',
-        status: mode === 'unapproved' ? 'pending' : 'approved',
-        action,
+        status: mode === 'unapproved' ? 'pending' : mode === 'rejected' ? 'rejected' : 'approved',
+        module: mode === 'wrong-module' ? 'unrelated' : 'sos.dispatch',
+        entityType: 'dispatch',
+        action: mode === 'wrong-action' ? 'dispatch.complete' : action,
         entityId: mode === 'wrong-entity' ? 'other-record' : recordId,
         requester: mode === 'self-approval' ? 'member-test' : 'officer-2',
-        approverRoles: ['manager'],
+        approverRoles: wf === 'sos-dispatch-assign' && mode !== 'wrong-role' ? ['duty-manager'] : ['manager'],
         decisions: [],
     };
 })();
@@ -379,6 +381,13 @@ globalThis.fetch = (async (input: RequestInfo | URL, init: RequestInit = {}) => 
         }
         const parsed = body ? JSON.parse(body) : {};
         const lastSegment = url.split('/').pop() || recordId;
+        if (mode === 'replay') {
+            const target = pathDataset === 'sos-resource-units' ? unit : record;
+            if (parsed.ifVersion !== target.version) return Response.json({}, { status: 409 });
+            target.data = parsed.data;
+            target.version += 1;
+            return Response.json(target);
+        }
         return Response.json({ id: lastSegment, data: parsed.data, version: record.version + 1 });
     }
     if (method === 'POST') {
@@ -478,7 +487,7 @@ if (mode === 'malformed') {
 
 let result;
 try {
-    result = await runWorkflow(definition, baseEnvelope, {
+    const execute = () => runWorkflow(definition, baseEnvelope, {
         name: 'tier3-workflow-engine-test',
         principal: { sub: 'member-test', kind: 'user' },
         credentialResolver: async (id: string) => {
@@ -486,6 +495,8 @@ try {
             return id === BOUND_CREDENTIAL_ID ? { kind: 'api-key', secret: 'test-api-key-secret' } : null;
         },
     });
+    result = await execute();
+    if (mode === 'replay' && result.status === 'success') result = await execute();
 } catch (error) {
     console.log(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : String(error), calls, credentialResolutions, sourceCredentialRefs, allowedOrigins }));
     process.exit(1);
