@@ -33,16 +33,16 @@
 
 ### Demo
 
-![SynapseCitySOS 4-scene closed-loop emergency command demo](docs/demos/synapsecitysos.gif)
+![SynapseCitySOS Before-to-During AI + GRASP + 4-Eyes Approval & Auto Campaign Chat demo](docs/demos/synapsecitysos.gif)
 
-Live closed-loop screen recording with real clicks and English captions (`37s`, "One Storm Night in Da Nang"):
-1. **Public Hazard Map (`sos.synapsecity.sbs/map`)** — Live NCHMF & VNDMS warnings, severity filter toggle (`Nghiêm trọng` → `Tất cả`), and fly-to Da Nang hazard popup.
-2. **Citizen Safety (`Nơi trú ẩn gần`)** — Nearest Da Nang evacuation shelters (`Nhà văn hóa Lao động TP. Đà Nẵng`, `Trường THPT Phan Châu Trinh`, `Cung Thể thao Tiên Sơn`) with live distances (`2.2–2.9 km`) and capacities (`300–500`).
-3. **Emergency Command (`synapsedx.sbs/workspace?product=sos`)** — Pinned campaign `DEMO-SOS-2026-001` & 4-phase workflow ribbon (`Canh gác → Chỉ huy & EOP → Điều phối 4 mắt → SITREP / AAR`) across **EOP Console**, **Resource Registry** (`Xuồng cứu nạn Sông Hàn`, `Đội cơ động PCCC & CNCH Hải Châu`, shelters & ambulance), **Dispatch Board**, and **Situation Report Desk** (`SITREP #1`).
-4. **AI Commander Assistant** — Grounded EOP page summary and live NCHMF/KTTV hydrology RAG query with clickable `[1]–[4]` source citations.
+Live end-to-end screen recording with real clicks, visible pointer, and step captions (`74s`, **Before → During Disaster Transition on Campaign `SOS-DN-2026-004`**):
+1. **Before Disaster (`Bản tin gốc KTTV` + `21` Available Resources)** — Selects the dedicated exercise event (`Ứng phó mưa lớn & ngập lụt lưu vực sông Hàn – Hải Châu`), inspects the linked NCHMF/KTTV warning (`nchmf.gov.vn`), and filters the 21 ready Da Nang resources across all 7 capability categories (`personnel`, `vehicle`, `medical_supply`, `rescue_equipment`, `shelter`, `communications`, `food_supply`).
+2. **Phase Transition (`Trước thiên tai` → `Trong thiên tai`)** — Clicks **`Kích hoạt chiến dịch diễn tập`** to activate the campaign live and unlock AI response planning.
+3. **DeepSeek AI Plan + Task Breakdown + GRASP Metaheuristic (`4×` fast-forward during AI thinking)** — Submits field context (`Soạn kế hoạch ứng phó`); DeepSeek drafts the Vietnamese response plan and breaks it into 7 actionable tasks while the **GRASP** optimizer assigns compatible local Da Nang resources to all 7 tasks.
+4. **Admin 1 Human-in-the-Loop Override & 4-Eyes Submission** — Demonstrates that AI is decision-support only: Admin 1 (`admin@synapsedx.sbs`) manually reassigns a resource (`Trường THPT Phan Châu Trinh`), adjusts priority, assigns task leads by username, selects chat participants, and clicks **`Gửi duyệt kế hoạch`**.
+5. **Admin 2 Independent 4-Eyes Approval & Auto-Created Campaign War-Room Chat** — Admin 2 (`admin@synapsecity.sbs`) reviews the plan, enters a review note, and clicks **`Duyệt và tạo kế hoạch cùng nhóm chat`**, automatically compiling the approved **EOP**, **7 Dispatch Orders**, and a dedicated MS-Teams-style campaign chat room (**`SOS · Ứng phó mưa lớn & ngập lụt lưu vực sông Hàn – Hải Châu`**) with auto-invited members (`5`), pinned **`Tài nguyên phân bổ`** (`7`), and **`Công việc & EOP`** tabs.
 
-Strictly read-only against the live deployment (no test records created or modified).
-Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) · Poster: [synapsecitysos-poster.png](docs/demos/synapsecitysos-poster.png). Recorded 2026-12-02 against the live deployment.
+Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) (`1280×720`, `30 fps`) · Poster: [synapsecitysos-poster.png](docs/demos/synapsecitysos-poster.png). Recorded `2026-12-09` against the live production deployment.
 
 ## Key Features
 
