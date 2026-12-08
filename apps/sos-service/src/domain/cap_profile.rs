@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use chrono::{DateTime, Duration, FixedOffset};
+use chrono::{DateTime, Duration, FixedOffset, Utc};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
@@ -121,6 +121,59 @@ pub fn validate(alert: &Value) -> Result<(), String> {
     Ok(())
 }
 
+fn legacy_expiry(row: &Map<String, Value>) -> Option<DateTime<FixedOffset>> {
+    date(row.get("expires_at")).or_else(|| {
+        if text(row, "source") != Some("nchmf") {
+            return None;
+        }
+        let hours = FORWARD_WINDOW
+            .captures(text(row, "description")?)?
+            .get(1)?
+            .as_str()
+            .parse::<i64>()
+            .ok()
+            .filter(|hours| *hours > 0)?;
+        date(row.get("published_at"))?.checked_add_signed(Duration::hours(hours))
+    })
+}
+
+/// Apply proven expiry to the read model without changing source records.
+pub fn apply_expiry(row: &mut Map<String, Value>, now: DateTime<Utc>) {
+    let expiry = row
+        .get(FIELD)
+        .and_then(|alert| {
+            if alert.get("status").and_then(Value::as_str) != Some("Actual")
+                || validate(alert).is_err()
+            {
+                return None;
+            }
+            // Different CAP info blocks can expire at different times. An alert
+            // stays active while any block remains valid or has no stated end.
+            let mut latest = None;
+            for info in fields(alert, "info") {
+                let expiry = date(info.get("expires"))?;
+                latest = Some(latest.map_or(expiry, |previous: DateTime<FixedOffset>| {
+                    previous.max(expiry)
+                }));
+            }
+            latest
+        })
+        .or_else(|| legacy_expiry(row));
+    if let Some(expiry) = expiry {
+        row.insert("expires_at".into(), json!(expiry.to_rfc3339()));
+        let status = row.get("status").and_then(Value::as_str);
+        if expiry <= now
+            && !matches!(
+                status,
+                Some("canceled" | "cancelled" | "resolved" | "archived")
+            )
+        {
+            row.insert("status".into(), json!("expired"));
+            row.insert("is_active".into(), json!(false));
+        }
+    }
+}
+
 pub fn alert_for(row: &Map<String, Value>, id: &str) -> Value {
     if let Some(alert) = row.get(FIELD).filter(|alert| validate(alert).is_ok()) {
         return alert.clone();
@@ -155,23 +208,8 @@ pub fn alert_for(row: &Map<String, Value>, id: &str) -> Value {
     }
     // A legacy list of provinces or a point used for map display does not
     // establish the warning area of an official alert.
-    let explicit_expiry = date(row.get("expires_at"));
-    let bulletin_expiry = || {
-        if source != Some("nchmf") {
-            return None;
-        }
-        let hours = FORWARD_WINDOW
-            .captures(text(row, "description")?)?
-            .get(1)?
-            .as_str()
-            .parse::<i64>()
-            .ok()
-            .filter(|hours| *hours > 0)?;
-        published_at?.checked_add_signed(Duration::hours(hours))
-    };
-    if let Some(expiry) = explicit_expiry
-        .or_else(bulletin_expiry)
-        .filter(|expiry| published_at.is_none_or(|start| *expiry > start))
+    if let Some(expiry) =
+        legacy_expiry(row).filter(|expiry| published_at.is_none_or(|start| *expiry > start))
     {
         info["expires"] = json!(expiry.to_rfc3339());
     }
@@ -230,6 +268,28 @@ mod tests {
         assert_eq!(alert["info"][0]["expires"], "2026-12-07T18:20:00+00:00");
         assert!(!alert["info"][0].as_object().unwrap().contains_key("area"));
         assert!(validate(&alert).is_ok());
+    }
+
+    #[test]
+    fn read_projection_expires_legacy_nchmf_without_changing_a_future_warning() {
+        let mut row = json!({
+            "source": "nchmf",
+            "published_at": "2026-12-08T06:00:00Z",
+            "description": "[Cảnh báo nguy cơ]: Trong 6 giờ tới, cảnh báo tại Gia Lai.",
+            "status": "active",
+            "is_active": true,
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        let before = "2026-12-08T11:59:59Z".parse().unwrap();
+        let expires = "2026-12-08T12:00:00Z".parse().unwrap();
+        apply_expiry(&mut row, before);
+        assert_eq!(row["status"], "active");
+        assert_eq!(row["expires_at"], "2026-12-08T12:00:00+00:00");
+        apply_expiry(&mut row, expires);
+        assert_eq!(row["status"], "expired");
+        assert_eq!(row["is_active"], false);
     }
 
     #[test]

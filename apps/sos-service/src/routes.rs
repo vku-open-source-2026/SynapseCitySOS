@@ -160,7 +160,7 @@ fn is_foreign(path: &str) -> bool {
         .any(|prefix| path == *prefix || path.starts_with(&format!("{prefix}/")))
 }
 
-fn is_public(path: &str) -> bool {
+fn is_public(path: &str, method: &str) -> bool {
     let path = path.to_ascii_lowercase();
     path == "/v1/sos"
         || path.starts_with("/v1/geo")
@@ -170,7 +170,7 @@ fn is_public(path: &str) -> bool {
         || path.starts_with("/v1/emergency/public/")
         || path == "/v1/emergency/stream/hazards"
         || path == "/v1/emergency/resources/shelters/near"
-        || path == "/v1/hazards"
+        || (path == "/v1/hazards" && matches!(method, "GET" | "HEAD"))
         || path == "/v1/hazards/recent"
         || path == "/v1/hazards/vndms-live"
         || path == "/v1/hazards/ingest/status"
@@ -260,7 +260,7 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         rate_limit(&state, "ai", &headers, state.config.ai_rate_max)?;
     } else if path.starts_with("/v1/auth") {
         rate_limit(&state, "auth", &headers, state.config.auth_rate_max)?;
-    } else if is_public(&path) {
+    } else if is_public(&path, method) {
         rate_limit(&state, "public", &headers, state.config.public_rate_max)?;
     }
 
@@ -277,7 +277,7 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     }
     if path.starts_with("/v1")
         && !path.starts_with("/v1/auth")
-        && !is_public(&path)
+        && !is_public(&path, method)
         && session.is_none()
     {
         return Err(ApiError::new(
@@ -288,7 +288,7 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
     }
     if path.starts_with("/v1")
         && !path.starts_with("/v1/auth")
-        && !is_public(&path)
+        && !is_public(&path, method)
     {
         if let Some(claims) = session.as_ref() {
             if let Some(permission) = required_permission(&path, method) {
@@ -3194,6 +3194,13 @@ async fn public_hazards_with_feed(ctx: &Ctx<'_>, hours: i64) -> ApiResult<Vec<Va
     public_hazards_with_feed_state(ctx.state, &opts, hours).await
 }
 
+fn apply_hazard_expiries(items: &mut [Value]) {
+    let now = chrono::Utc::now();
+    for row in items.iter_mut().filter_map(Value::as_object_mut) {
+        domain::cap_profile::apply_expiry(row, now);
+    }
+}
+
 async fn hazards_recent(ctx: Ctx<'_>) -> ApiResult<Response> {
     let hours = ctx
         .query
@@ -3202,7 +3209,8 @@ async fn hazards_recent(ctx: Ctx<'_>) -> ApiResult<Response> {
         .unwrap_or(24)
         .clamp(1, 24 * 365);
     let cutoff = chrono::Utc::now().timestamp_millis() - hours * 3_600_000;
-    let items = public_hazards_with_feed(&ctx, hours).await?;
+    let mut items = public_hazards_with_feed(&ctx, hours).await?;
+    apply_hazard_expiries(&mut items);
     let values: Vec<Value> = items
         .into_iter()
         .filter(|hazard| {
@@ -3230,7 +3238,8 @@ async fn hazards_recent(ctx: Ctx<'_>) -> ApiResult<Response> {
 }
 
 async fn hazards_vndms_live(ctx: Ctx<'_>) -> ApiResult<Response> {
-    let items = public_hazards_with_feed(&ctx, 72).await?;
+    let mut items = public_hazards_with_feed(&ctx, 72).await?;
+    apply_hazard_expiries(&mut items);
     let values: Vec<Value> = items
         .into_iter()
         .filter(|hazard| {
@@ -3273,7 +3282,7 @@ async fn spatial_hazard_rows(ctx: &Ctx<'_>, mut body: Value) -> Option<Vec<Map<S
 async fn hazards_near(ctx: Ctx<'_>) -> ApiResult<Response> {
     let data = query_data(ctx.query);
     let near = domain::geo::parse_near_query(&data).map_err(domain_error)?;
-    let candidates = match spatial_hazard_rows(
+    let mut candidates = match spatial_hazard_rows(
         &ctx,
         json!({
             "mode": "near",
@@ -3287,6 +3296,10 @@ async fn hazards_near(ctx: Ctx<'_>) -> ApiResult<Response> {
         Some(rows) => rows,
         None => all_hazards_with_feed(&ctx, 72).await?.items,
     };
+    let now = chrono::Utc::now();
+    for row in &mut candidates {
+        domain::cap_profile::apply_expiry(row, now);
+    }
     let result = domain::geo::near_hazards(&maps_to_data(&candidates), &near);
     let items = data_to_values(result.items);
     Ok(web::json_response(json!({
@@ -3319,7 +3332,7 @@ async fn hazards_polygon(ctx: Ctx<'_>) -> ApiResult<Response> {
         .and_then(Value::as_f64)
         .unwrap_or(0.0)
         .max(0.0) as usize;
-    let candidates = match spatial_hazard_rows(
+    let mut candidates = match spatial_hazard_rows(
         &ctx,
         json!({
             "mode": "within",
@@ -3331,6 +3344,10 @@ async fn hazards_polygon(ctx: Ctx<'_>) -> ApiResult<Response> {
         Some(rows) => rows,
         None => all_hazards_with_feed(&ctx, 72).await?.items,
     };
+    let now = chrono::Utc::now();
+    for row in &mut candidates {
+        domain::cap_profile::apply_expiry(row, now);
+    }
     let result = domain::geo::in_polygon_hazards(&maps_to_data(&candidates), &area, limit, offset);
     Ok(web::json_response(json!({
         "items": data_to_values(result.items),
@@ -3341,11 +3358,15 @@ async fn hazards_polygon(ctx: Ctx<'_>) -> ApiResult<Response> {
 }
 
 async fn hazards_list(ctx: Ctx<'_>) -> ApiResult<Response> {
-    let rows = all_hazards_with_feed(&ctx, 72).await?;
+    let mut rows = all_hazards_with_feed(&ctx, 72).await?;
+    let now = chrono::Utc::now();
+    for row in &mut rows.items {
+        domain::cap_profile::apply_expiry(row, now);
+    }
     let filtered = domain::filters::filter_rows(
         &maps_to_data(&rows.items),
         &query_data(ctx.query),
-        chrono::Utc::now().timestamp_millis(),
+        now.timestamp_millis(),
     );
     let values = data_to_values(paginate(filtered, ctx.query, 100));
     let mut response = json_array(values);
@@ -3888,7 +3909,8 @@ async fn hazard_deploy(ctx: Ctx<'_>, id: &str) -> ApiResult<Response> {
 /// the last good payload across dependency errors.
 async fn hazard_snapshot_frame(state: &AppState, opts: &RequestOptions, source: &str) -> String {
     match public_hazards_with_feed_state(state, opts, 72).await {
-        Ok(snapshot) => {
+        Ok(mut snapshot) => {
+            apply_hazard_expiries(&mut snapshot);
             let at = crate::now_iso();
             {
                 let mut last_good = state
@@ -3914,11 +3936,14 @@ async fn hazard_snapshot_frame(state: &AppState, opts: &RequestOptions, source: 
             )
         }
         Err(error) => {
-            let last_good = state
+            let mut last_good = state
                 .hazard_last_good
                 .lock()
                 .unwrap_or_else(|poison| poison.into_inner())
                 .clone();
+            if let Some((_, items)) = &mut last_good {
+                apply_hazard_expiries(items);
+            }
             domain::hazards::sse_error_frame(
                 &json!({
                     "error": "hazard_stream_degraded",
@@ -4591,7 +4616,9 @@ fn hazard_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
     ngsi_prop_or_kv(&mut entity, "description", row.get("description"), key_values);
     ngsi_prop_or_kv(&mut entity, "eventType", row.get("event_type"), key_values);
     ngsi_prop_or_kv(&mut entity, "severity", row.get("severity"), key_values);
-    ngsi_prop_or_kv(&mut entity, "status", row.get("status"), key_values);
+    let mut lifecycle = row.clone();
+    domain::cap_profile::apply_expiry(&mut lifecycle, chrono::Utc::now());
+    ngsi_prop_or_kv(&mut entity, "status", lifecycle.get("status"), key_values);
     ngsi_prop_or_kv(&mut entity, "source", row.get("source"), key_values);
     ngsi_prop_or_kv(&mut entity, "provinces", row.get("provinces"), key_values);
     let observed = row.get("observed_at").or_else(|| row.get("published_at")).or_else(|| row.get("created_at"));
@@ -5657,6 +5684,26 @@ mod route_tests {
             })))
             .mount(server)
             .await;
+    }
+
+    #[tokio::test]
+    async fn only_dispatch_sessions_can_create_hazard_records() {
+        let server = MockServer::start().await;
+        let state = state(&server.uri());
+        let operator = officer_token(&state.config, "dispatcher");
+        let responder = responder_token(&state.config);
+        let router = app(state);
+        for (token, expected) in [
+            (None, StatusCode::UNAUTHORIZED),
+            (Some(responder.as_str()), StatusCode::FORBIDDEN),
+            (Some(operator.as_str()), StatusCode::BAD_REQUEST),
+        ] {
+            let (status, _, _) = call(
+                router.clone(), Method::POST, "/v1/hazards", token, Some(json!({})),
+            ).await;
+            assert_eq!(status, expected);
+        }
+        assert!(server.received_requests().await.unwrap().is_empty());
     }
 
     #[tokio::test]
