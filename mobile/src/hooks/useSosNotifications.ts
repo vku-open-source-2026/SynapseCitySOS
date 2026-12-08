@@ -35,7 +35,7 @@ export function useSosNotifications(hazards: Hazard[] | undefined, settings: App
   const seen = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!settings.notificationsEnabled) return;
+    if (Platform.OS === 'web' || !settings.notificationsEnabled) return;
     let active = true;
     loadSeenHazards().then((ids) => {
       if (active) seen.current = new Set(ids);
@@ -47,7 +47,7 @@ export function useSosNotifications(hazards: Hazard[] | undefined, settings: App
   }, [settings.notificationsEnabled]);
 
   useEffect(() => {
-    if (!hazards || hazards.length === 0) return;
+    if (Platform.OS === 'web' || !hazards || hazards.length === 0) return;
     const threshold = settings.severityThreshold === 'all' ? 0 : settings.severityThreshold === 'high' ? 3 : 4;
     const activeHazards = hazards.filter(
       (hazard) => hazard.is_active !== false && hazard.status !== 'expired',

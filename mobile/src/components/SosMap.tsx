@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import type { Hazard, MapConfig, NearbyShelter, PublicEmergencyEvent, Severity } from '../api/types';
@@ -206,7 +206,7 @@ export function SosMap({
     readyRef.current = false;
     setReady(false);
     setFailed(false);
-    if (offline) return;
+    if (offline || Platform.OS === 'web') return;
     const timer = setTimeout(() => {
       if (!readyRef.current) setFailed(true);
     }, 12_000);
@@ -237,7 +237,7 @@ export function SosMap({
     );
   }, [location.latitude, location.longitude]);
 
-  if (offline || failed) {
+  if (offline || failed || Platform.OS === 'web') {
     return (
       <View style={[styles.fallback, { minHeight: height }]}>
         <HazardRadar
@@ -248,9 +248,9 @@ export function SosMap({
           size={Math.min(height - 86, width - 72, 286)}
         />
         <Text style={styles.fallbackText}>
-          Radar theo vị trí · {offline ? 'Ngoại tuyến' : 'Không tải được lớp bản đồ'}
+          Radar theo vị trí · {offline ? 'Ngoại tuyến' : Platform.OS === 'web' ? 'Bản xem trước trên web' : 'Không tải được lớp bản đồ'}
         </Text>
-        {!offline ? (
+        {!offline && Platform.OS !== 'web' ? (
           <TouchableOpacity accessibilityRole="button" style={styles.retry}
             onPress={() => { setFailed(false); setAttempt((current) => current + 1); }}>
             <Text style={styles.retryText}>Thử tải bản đồ</Text>
