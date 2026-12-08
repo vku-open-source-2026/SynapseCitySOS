@@ -471,6 +471,14 @@ pub async fn dispatch(State(state): State<AppState>, req: Request) -> ApiResult<
         ("GET", ["v1", "public", "ngsi-ld", "v1", "entities", _]) => {
             public_ngsi_ld_entity(&ctx, &segments[5]).await
         }
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "cap-alert.schema.json"]) => {
+            Ok(web::text_response("application/schema+json", domain::cap_profile::SCHEMA.to_owned()))
+        }
+        ("GET", ["v1", "public", "ngsi-ld", "v1", "sos-context.jsonld"]) => {
+            Ok(web::text_response("application/ld+json", json!({
+                "@context": [web::NGSI_LD_CORE_CONTEXT, { "capAlert": domain::cap_profile::IRI }]
+            }).to_string()))
+        }
         ("GET", ["v1", "public", "ngsi-ld", "v1", "types"]) => public_ngsi_ld_types(&ctx).await,
         ("GET", ["v1", "public", "ngsi-ld", "v1", "attributes"]) => {
             public_ngsi_ld_attributes(&ctx).await
@@ -491,7 +499,8 @@ fn sos_metadata(ctx: &Ctx<'_>) -> Value {
         "product": "synapsecity-sos",
         "domain": "emergency-operations",
         "publicUrl": "https://sos.synapsecity.sbs",
-        "standards": ["ETSI NGSI-LD v1", "PDDL-1.0"],
+        "standards": ["ETSI NGSI-LD v1", "CAP 1.2 JSON alert profile", "PDDL-1.0"],
+        "alertSchema": domain::cap_profile::SCHEMA_URL,
         "publicNgsiLd": "/v1/public/ngsi-ld/v1",
         "features": [
             "hazards", "mutual aid", "emergency events", "public emergency projection",
@@ -751,6 +760,9 @@ async fn put_record(ctx: Ctx<'_>, spec: DatasetSpec, id: &str) -> ApiResult<Resp
             format!("{field} cannot be changed through a generic update."),
         )
         .with_details(json!({ "field": field })));
+    }
+    if spec.id == tier2::HAZARDS.id {
+        validate_cap_alert(ctx.body)?;
     }
     let opts = ctx.opts();
     let current = tier2::get(ctx.client(), &opts, spec, id).await?;
@@ -3015,6 +3027,11 @@ fn to_sos_hazard(record: &Value) -> Option<Value> {
     if let Some(geometry) = geometry {
         record["geometry"] = geometry;
     }
+    for key in [domain::cap_profile::FIELD, "expires_at"] {
+        if let Some(value) = row.get(key) {
+            record[key] = value.clone();
+        }
+    }
     Some(record)
 }
 
@@ -3099,13 +3116,19 @@ fn merge_hazard_feed(stored: Vec<Value>, feed: Vec<Value>) -> Vec<Value> {
             .to_string();
         merged.insert(key, row);
     }
-    for row in feed {
+    for mut row in feed {
         let key = row
             .get("hazard_id")
             .or_else(|| row.get("id"))
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string();
+        if let Some(profile) = merged.get(&key)
+            .and_then(|stored| stored.get(domain::cap_profile::FIELD))
+            .filter(|profile| domain::cap_profile::validate(profile).is_ok())
+        {
+            row[domain::cap_profile::FIELD] = profile.clone();
+        }
         merged.insert(key, row);
     }
     merged.into_values().collect()
@@ -3342,6 +3365,14 @@ async fn hazards_list(ctx: Ctx<'_>) -> ApiResult<Response> {
     Ok(response)
 }
 
+fn validate_cap_alert(data: &Map<String, Value>) -> ApiResult<()> {
+    if let Some(alert) = data.get(domain::cap_profile::FIELD).filter(|alert| !alert.is_null()) {
+        domain::cap_profile::validate(alert)
+            .map_err(|message| ApiError::bad_request("invalid_cap_alert", message))?;
+    }
+    Ok(())
+}
+
 async fn hazard_create(ctx: Ctx<'_>) -> ApiResult<Response> {
     if ctx
         .body
@@ -3361,6 +3392,7 @@ async fn hazard_create(ctx: Ctx<'_>) -> ApiResult<Response> {
             "title and event_type are required",
         ));
     }
+    validate_cap_alert(ctx.body)?;
     let mut input = ctx.body.clone();
     input.entry("is_active").or_insert_with(|| json!(true));
     input.entry("status").or_insert_with(|| json!("active"));
@@ -4549,7 +4581,7 @@ fn hazard_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
         .filter(|s| !s.is_empty())
         .unwrap_or("unknown");
     let mut entity = Map::new();
-    entity.insert("@context".into(), json!([web::NGSI_LD_CORE_CONTEXT]));
+    entity.insert("@context".into(), json!([domain::cap_profile::CONTEXT_URL]));
     entity.insert("id".into(), json!(format!("urn:ngsi-ld:HazardAlert:{id}")));
     entity.insert("type".into(), json!("HazardAlert"));
 
@@ -4575,6 +4607,11 @@ fn hazard_to_ngsi_ld(row: &Map<String, Value>, key_values: bool) -> Value {
             );
         }
     }
+    let alert = domain::cap_profile::alert_for(row, id);
+    entity.insert(
+        domain::cap_profile::TERM.into(),
+        if key_values { alert } else { json!({ "type": "JsonProperty", "json": alert }) },
+    );
     Value::Object(entity)
 }
 
@@ -4817,7 +4854,7 @@ async fn public_ngsi_ld_attributes(ctx: &Ctx<'_>) -> ApiResult<Response> {
             "attributeList": [
                 "eventId", "title", "eventType", "severity", "status", "address", "startedAt", "updatedAt",
                 "hazardId", "description", "source", "provinces", "observedAt",
-                "resourceCode", "name", "capacity", "location"
+                "resourceCode", "name", "capacity", "location", domain::cap_profile::TERM
             ]
         }),
         accept,
@@ -5831,6 +5868,29 @@ mod route_tests {
             types_body["typeList"],
             json!(["EmergencyEvent", "HazardAlert", "EmergencyShelter"])
         );
+
+        let url = "/v1/public/ngsi-ld/v1/entities?type=HazardAlert";
+        let (status, headers, normalized) = call(router.clone(), Method::GET, url, None, None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(normalized[0]["id"], "urn:ngsi-ld:HazardAlert:hz-1");
+        assert_eq!(normalized[0]["capAlert"]["type"], "JsonProperty");
+        assert_eq!(normalized[0]["capAlert"]["json"]["status"], "Draft");
+        assert!(domain::cap_profile::validate(&normalized[0]["capAlert"]["json"]).is_ok());
+        assert_eq!(normalized[0]["@context"][0], domain::cap_profile::CONTEXT_URL);
+        assert!(headers.get("link").unwrap().to_str().unwrap().contains("cap-alert.schema.json"));
+
+        let (status, _, key_values) = call(
+            router.clone(), Method::GET, &format!("{url}&options=keyValues"), None, None
+        ).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(key_values[0]["capAlert"], normalized[0]["capAlert"]["json"]);
+
+        let (status, headers, schema) = call(
+            router.clone(), Method::GET, "/v1/public/ngsi-ld/v1/cap-alert.schema.json", None, None
+        ).await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(headers.get("content-type").unwrap().to_str().unwrap().starts_with("application/schema+json"));
+        assert_eq!(schema["$id"], domain::cap_profile::SCHEMA_URL);
 
         let (status, headers, entities) = call(
             router.clone(),

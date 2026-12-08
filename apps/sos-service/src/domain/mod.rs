@@ -8,6 +8,7 @@
 //! pass them in as [`serde_json::Map`] values.
 
 pub mod after_action;
+pub mod cap_profile;
 pub mod eop;
 pub mod error;
 pub mod filters;

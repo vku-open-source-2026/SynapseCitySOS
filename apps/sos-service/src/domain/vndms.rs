@@ -473,7 +473,16 @@ pub fn normalize_ingest_batch(
             .filter(|value| js_truthy(value))
             .map(js_string);
 
-        let hazard = json!({
+        let cap_alert = record.get(crate::domain::cap_profile::FIELD).filter(|alert| !alert.is_null());
+        if cap_alert.is_some_and(|alert| crate::domain::cap_profile::validate(alert).is_err()) {
+            rejected.push(RejectedIngestRecord {
+                index,
+                reason: "invalid_cap_alert".into(),
+                hazard_id: Some(hazard_id),
+            });
+            continue;
+        }
+        let mut hazard = json!({
             "id": hazard_id.clone(),
             "hazard_id": hazard_id,
             "title": title,
@@ -503,6 +512,9 @@ pub fn normalize_ingest_batch(
                 "source_ref": record.get("source_ref").cloned().unwrap_or(Value::Null)
             }
         });
+        if let Some(alert) = cap_alert {
+            hazard[crate::domain::cap_profile::FIELD] = alert.clone();
+        }
         accepted.push(NormalizedIngestRecord {
             hazard: hazard.as_object().cloned().unwrap_or_default(),
         });

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/cap-alert.schema.json",
+  "title": "SynapseCity SOS CAP 1.2 JSON alert profile",
+  "description": "CAP alert, info, area and reference fields represented as JSON for the NGSI-LD capAlert attribute.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["identifier", "sender", "status", "msgType", "scope"],
+  "properties": {
+    "identifier": { "$ref": "#/$defs/token" },
+    "sender": { "$ref": "#/$defs/token" },
+    "sent": { "$ref": "#/$defs/dateTime" },
+    "status": { "enum": ["Actual", "Exercise", "System", "Test", "Draft"] },
+    "msgType": { "enum": ["Alert", "Update", "Cancel", "Ack", "Error"] },
+    "source": { "$ref": "#/$defs/text" },
+    "scope": { "const": "Public" },
+    "code": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "note": { "$ref": "#/$defs/text" },
+    "references": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/reference" }
+    },
+    "incidents": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+    "info": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/info" } }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "not": { "const": "Draft" } } } },
+      "then": { "required": ["sent"] }
+    },
+    {
+      "if": { "properties": { "msgType": { "enum": ["Alert", "Update"] } } },
+      "then": { "required": ["info"] }
+    },
+    {
+      "if": { "properties": { "msgType": { "enum": ["Update", "Cancel"] } } },
+      "then": { "required": ["references", "sent"] }
+    }
+  ],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "token": { "type": "string", "minLength": 1, "pattern": "^[^\\s,<&]+$" },
+    "dateTime": { "type": "string", "format": "date-time" },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sender", "identifier", "sent"],
+      "properties": {
+        "sender": { "$ref": "#/$defs/token" },
+        "identifier": { "$ref": "#/$defs/token" },
+        "sent": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "namedValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["valueName", "value"],
+      "properties": {
+        "valueName": { "$ref": "#/$defs/text" },
+        "value": { "$ref": "#/$defs/text" }
+      }
+    },
+    "info": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "event", "urgency", "severity", "certainty"],
+      "properties": {
+        "language": { "type": "string", "pattern": "^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$" },
+        "category": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["Geo", "Met", "Safety", "Security", "Rescue", "Fire", "Health", "Env", "Transport", "Infra", "CBRNE", "Other"] }
+        },
+        "event": { "$ref": "#/$defs/text" },
+        "responseType": {
+          "type": "array",
+          "items": { "enum": ["Shelter", "Evacuate", "Prepare", "Execute", "Avoid", "Monitor", "Assess", "AllClear", "None"] }
+        },
+        "urgency": { "enum": ["Immediate", "Expected", "Future", "Past", "Unknown"] },
+        "severity": { "enum": ["Extreme", "Severe", "Moderate", "Minor", "Unknown"] },
+        "certainty": { "enum": ["Observed", "Likely", "Possible", "Unlikely", "Unknown"] },
+        "audience": { "$ref": "#/$defs/text" },
+        "eventCode": { "type": "array", "items": { "$ref": "#/$defs/namedValue" } },
+        "effective": { "$ref": "#/$defs/dateTime" },
+        "onset": { "$ref": "#/$defs/dateTime" },
+        "expires": { "$ref": "#/$defs/dateTime" },
+        "senderName": { "$ref": "#/$defs/text" },
+        "headline": { "$ref": "#/$defs/text" },
+        "description": { "$ref": "#/$defs/text" },
+        "instruction": { "$ref": "#/$defs/text" },
+        "web": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "contact": { "$ref": "#/$defs/text" },
+        "parameter": { "type": "array", "items": { "$ref": "#/$defs/namedValue" } },
+        "resource": { "type": "array", "items": { "$ref": "#/$defs/resource" } },
+        "area": { "type": "array", "items": { "$ref": "#/$defs/area" } }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["resourceDesc", "mimeType"],
+      "properties": {
+        "resourceDesc": { "$ref": "#/$defs/text" },
+        "mimeType": { "$ref": "#/$defs/text" },
+        "size": { "type": "integer", "minimum": 0 },
+        "uri": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "digest": { "$ref": "#/$defs/text" }
+      }
+    },
+    "area": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["areaDesc"],
+      "dependentRequired": { "ceiling": ["altitude"] },
+      "properties": {
+        "areaDesc": { "$ref": "#/$defs/text" },
+        "polygon": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "circle": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "geocode": { "type": "array", "items": { "$ref": "#/$defs/namedValue" } },
+        "altitude": { "type": "number" },
+        "ceiling": { "type": "number" }
+      }
+    }
+  }
+}

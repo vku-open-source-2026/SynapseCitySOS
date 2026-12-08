@@ -229,6 +229,11 @@ npm run test:public-only
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md), and [CHANGELOG.md](CHANGELOG.md) for contribution guidelines and release history.
 
+## Public warning data
+
+The public NGSI-LD API publishes `HazardAlert` with the CAP 1.2 JSON alert
+profile in `capAlert`. See the [profile and wire examples](docs/CAP_NGSI_LD.md).
+
 ## License
 
 The source code is licensed under the [Apache License 2.0](LICENSE).

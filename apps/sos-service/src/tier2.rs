@@ -527,6 +527,11 @@ pub fn from_ngsi_ld(entity: &Value) -> Option<Map<String, Value>> {
         }
         let mapped = match value {
             Value::Object(descriptor)
+                if descriptor.get("type").and_then(Value::as_str) == Some("JsonProperty") =>
+            {
+                descriptor.get("json").cloned().unwrap_or(Value::Null)
+            }
+            Value::Object(descriptor)
                 if descriptor.get("type").and_then(Value::as_str).is_some()
                     && (descriptor.contains_key("value") || descriptor.contains_key("object")) =>
             {

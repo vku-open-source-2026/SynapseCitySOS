@@ -145,7 +145,6 @@
     "Tra cứu thực thể đơn theo URN (urn:ngsi-ld:HazardAlert:..., EmergencyEvent:..., EmergencyShelter:...). Trả lỗi RFC 7807 application/problem+json nếu không tìm thấy.": "Look up a single entity by URN (urn:ngsi-ld:HazardAlert:..., EmergencyEvent:..., EmergencyShelter:...). Returns an RFC 7807 application/problem+json error if not found.",
     "Trung bình": "Medium",
     "Truy vấn các sự kiện khẩn cấp đang công bố dưới dạng thực thể NGSI-LD EmergencyEvent.": "Query published emergency events as NGSI-LD EmergencyEvent entities.",
-    "Truy vấn cảnh báo thiên tai (lũ, bão, sạt lở, thời tiết nguy hiểm) dưới dạng thực thể NGSI-LD HazardAlert kèm GeoProperty location.": "Query hazard alerts (floods, storms, landslides, severe weather) as NGSI-LD HazardAlert entities with GeoProperty location.",
     "Truy vấn danh sách điểm sơ tán mở dưới dạng thực thể NGSI-LD EmergencyShelter (đã ẩn số điện thoại cá nhân, giữ vị trí GeoProperty và sức chứa).": "Query the list of open evacuation points as NGSI-LD EmergencyShelter entities (personal phone numbers hidden; GeoProperty location and capacity retained).",
     "Truy vấn thực thể ETSI NGSI-LD v1": "Query ETSI NGSI-LD v1 entities",
     "Truy vấn thực thể mở của SynapseCitySOS (EmergencyEvent, HazardAlert, EmergencyShelter) theo chuẩn application/ld+json hoặc JSON rút gọn (options=keyValues).": "Query open SynapseCitySOS entities (EmergencyEvent, HazardAlert, EmergencyShelter) using application/ld+json or compact JSON (options=keyValues).",
@@ -207,7 +206,13 @@
     "Ẩn trình test": "Hide test runner",
     "Ứng phó thiên tai": "Disaster response",
     "⚠️ Cảnh báo thiên tai hôm nay": "⚠️ Disaster warning today",
-    "🚨 Chiến dịch cứu hộ đang diễn ra": "🚨 Rescue operation in progress"
+    "🚨 Chiến dịch cứu hộ đang diễn ra": "🚨 Rescue operation in progress",
+    "Schema cảnh báo CAP 1.2": "CAP 1.2 alert schema",
+    "Thực thể HazardAlert được chia sẻ qua NGSI-LD. Thuộc tính capAlert chứa thông điệp JSON theo mô hình CAP 1.2, gồm định danh, trạng thái, loại bản tin, thời gian và thông tin cảnh báo.": "HazardAlert entities are shared via NGSI-LD. The capAlert attribute contains a CAP 1.2 JSON message with its identity, status, message type, times, and alert information.",
+    "Đọc capAlert.json ở dạng chuẩn và capAlert ở dạng keyValues. Cảnh báo chuyển từ dữ liệu cũ mang trạng thái Draft. Mức độ, độ khẩn cấp và độ chắc chắn chưa được xác minh có giá trị Unknown.": "Read capAlert.json in the normalized representation and capAlert with keyValues. Alerts derived from legacy data carry Draft status. Unverified severity, urgency, and certainty use Unknown.",
+    "Mở JSON Schema của capAlert": "Open the capAlert JSON Schema",
+    "Kiểm tra capAlert theo schema CAP 1.2": "Check capAlert against the CAP 1.2 schema",
+    "Truy vấn cảnh báo thiên tai dưới dạng HazardAlert của NGSI-LD, kèm hồ sơ CAP 1.2 trong thuộc tính capAlert.": "Query hazards as NGSI-LD HazardAlert entities with the CAP 1.2 profile in capAlert."
   },
   "vi": {
     "(default)": "(mặc định)",

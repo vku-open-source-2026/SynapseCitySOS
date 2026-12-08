@@ -37,11 +37,13 @@ import {
 
 const PDDL_LICENSE_URL = "https://opendatacommons.org/licenses/pddl/1.0/";
 
+const CAP_SCHEMA_PATH = "/v1/public/ngsi-ld/v1/cap-alert.schema.json";
+
 const PDDL_HEADERS_SAMPLE = `HTTP/1.1 200 OK
 Content-Type: application/ld+json; charset=utf-8
 X-Data-License: PDDL-1.0
 X-LDS-License: PDDL-1.0
-Link: <${PDDL_LICENSE_URL}>; rel="license", <https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"
+Link: <${PDDL_LICENSE_URL}>; rel="license", <https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/sos-context.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json", <https://sos.synapsecity.sbs${CAP_SCHEMA_PATH}>; rel="describedby"; type="application/schema+json"
 NGSILD-Results-Count: 1`;
 
 const PYTHON_NGSI_SAMPLE = `import requests
@@ -420,6 +422,7 @@ export default function ApiDocsPage() {
   const navItems = [
     { id: "ngsi-core", icon: "🌐", label: "ETSI NGSI-LD v1 Core" },
     { id: "ngsi-domain", icon: "🚨", label: "Dữ liệu SOS mở (NGSI-LD)" },
+    { id: "cap", icon: "🔔", label: "Schema cảnh báo CAP 1.2" },
     { id: "pddl", icon: "📜", label: "Giấy phép PDDL 1.0" },
     { id: "scope", icon: "🛡️", label: "Phạm vi dữ liệu mở" },
   ];
@@ -530,6 +533,19 @@ export default function ApiDocsPage() {
             {uiCopy("Dữ liệu cảnh báo thiên tai, sự kiện khẩn cấp công khai và điểm sơ tán sẵn sàng trong chuẩn JSON-LD / keyValues.")}
           </p>
           {renderGroup(SOS_DOMAIN_ENDPOINTS)}
+        </section>
+
+        <section id="cap" className="mx-auto mb-14 max-w-6xl scroll-mt-24 space-y-3 px-4">
+          <h2 className="text-2xl font-bold text-slate-900">{uiCopy("Schema cảnh báo CAP 1.2")}</h2>
+          <p className="text-slate-600">
+            {uiCopy("Thực thể HazardAlert được chia sẻ qua NGSI-LD. Thuộc tính capAlert chứa thông điệp JSON theo mô hình CAP 1.2, gồm định danh, trạng thái, loại bản tin, thời gian và thông tin cảnh báo.")}
+          </p>
+          <p className="text-slate-600">
+            {uiCopy("Đọc capAlert.json ở dạng chuẩn và capAlert ở dạng keyValues. Cảnh báo chuyển từ dữ liệu cũ mang trạng thái Draft. Mức độ, độ khẩn cấp và độ chắc chắn chưa được xác minh có giá trị Unknown.")}
+          </p>
+          <a className="inline-block text-sky-700 underline" href={CAP_SCHEMA_PATH}>
+            {uiCopy("Mở JSON Schema của capAlert")}
+          </a>
         </section>
 
         <section id="pddl" className="mx-auto mb-14 max-w-6xl scroll-mt-24 space-y-4 px-4">

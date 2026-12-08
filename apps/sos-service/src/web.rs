@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Json;
 use serde_json::{Map, Value};
 
+use crate::domain::cap_profile::{CONTEXT_URL, SCHEMA_URL};
 use crate::error::{ApiError, ApiResult};
 
 pub const DEFAULT_BODY_LIMIT: usize = 4 * 1024 * 1024;
@@ -25,11 +26,12 @@ pub fn with_pddl_headers(mut response: Response, include_jsonld_context_link: bo
     headers.insert("x-lds-license", HeaderValue::from_static(PDDL_LICENSE_ID));
     let link = if include_jsonld_context_link {
         format!(
-            "<{PDDL_LICENSE_URL}>; rel=\"license\", <{NGSI_LD_CORE_CONTEXT}>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\""
+            "<{PDDL_LICENSE_URL}>; rel=\"license\", <{CONTEXT_URL}>; rel=\"http://www.w3.org/ns/json-ld#context\"; type=\"application/ld+json\""
         )
     } else {
         format!("<{PDDL_LICENSE_URL}>; rel=\"license\"")
     };
+    let link = format!("{link}, <{SCHEMA_URL}>; rel=\"describedby\"; type=\"application/schema+json\"");
     if let Ok(value) = HeaderValue::from_str(&link) {
         headers.insert(header::LINK, value);
     }
@@ -109,7 +111,7 @@ pub fn ngsi_ld_response(
             "application/ld+json; charset=utf-8"
         }),
     );
-    headers.insert("x-lds-context", HeaderValue::from_static(NGSI_LD_CORE_CONTEXT));
+    headers.insert("x-lds-context", HeaderValue::from_static(CONTEXT_URL));
     if let Some(count) = total {
         let count_str = count.max(0).to_string();
         if let Ok(v) = HeaderValue::from_str(&count_str) {

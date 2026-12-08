@@ -48,7 +48,7 @@ const CALL_PROMPTS = [
 ];
 
 const TEST_PROMPTS = [
-  "Kiểm tra tuân thủ NGSI-LD, JSON-LD @context và PDDL 1.0",
+  "Kiểm tra capAlert theo schema CAP 1.2",
   "Tạo test case kiểm tra lỗi 404 RFC 7807 với URN không tồn tại",
   "Thử truy vấn EmergencyShelter với options=keyValues",
   "Phân tích kết quả Test API gần nhất của tôi",
@@ -112,7 +112,7 @@ async function askSosAiAgent(args: {
 
   const systemPrompt = [
     "You are the SynapseCitySOS Open Data NGSI-LD API Assistant.",
-    "The Tier-3 open data API uses ETSI NGSI-LD v1. ODC PDDL 1.0 covers SynapseCitySOS's rights in its published open datasets. Third-party material such as NCHMF and VNDMS bulletins is subject to the source's terms.",
+    "The Tier-3 open data API shares JSON/JSON-LD via ETSI NGSI-LD v1. HazardAlert carries the CAP 1.2 JSON profile in capAlert.json (normalized) or capAlert (keyValues). A derived Draft is not an authorized CAP alert. ODC PDDL 1.0 covers SynapseCitySOS's rights in its published open datasets. Third-party material such as NCHMF and VNDMS bulletins is subject to the source's terms.",
     `Mode: ${mode === "call" ? "Call API Helper" : "Test API Helper"}.`,
     `Base URL: ${PUBLIC_SOS_API_BASE_URL}`,
     `Endpoints: ${JSON.stringify(catalogSummary)}`,

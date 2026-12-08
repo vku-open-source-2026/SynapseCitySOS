@@ -196,7 +196,7 @@ export const SOS_DOMAIN_ENDPOINTS: SosNgsiEndpoint[] = [
     fixedQuery: { type: "HazardAlert" },
     title: "Cảnh báo thiên tai (HazardAlert)",
     description:
-      "Truy vấn cảnh báo thiên tai (lũ, bão, sạt lở, thời tiết nguy hiểm) dưới dạng thực thể NGSI-LD HazardAlert kèm GeoProperty location.",
+      "Truy vấn cảnh báo thiên tai dưới dạng HazardAlert của NGSI-LD, kèm hồ sơ CAP 1.2 trong thuộc tính capAlert.",
     params: [
       {
         name: "hours",
