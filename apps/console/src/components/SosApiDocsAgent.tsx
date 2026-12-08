@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy } from "../lib/product-copy";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -216,6 +217,7 @@ export function SosApiTestChatbotPopup({
   onApplySuggestion,
   pendingPrompt,
 }: SosApiTestChatbotPopupProps) {
+  const uiCopy = useProductCopy();
   const aiStatus = useSosAiStatus();
   const [mode, setMode] = useState<AssistantMode>("test");
   const [messages, setMessages] = useState<AgentMessage[]>([]);
@@ -299,8 +301,8 @@ export function SosApiTestChatbotPopup({
         <button
           type="button"
           onClick={() => onOpenChange(true)}
-          title="Mở trợ lý API SOS"
-          aria-label="Mở trợ lý API SOS"
+          title={uiCopy("Mở trợ lý API SOS")}
+          aria-label={uiCopy("Mở trợ lý API SOS")}
           className="relative flex h-12 w-12 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-white shadow-lg transition hover:bg-slate-800 focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 focus:outline-none"
         >
           <Terminal size={19} />
@@ -333,13 +335,13 @@ export function SosApiTestChatbotPopup({
 
   return (
     <aside
-      aria-label="Trợ lý API SOS NGSI-LD"
+      aria-label={uiCopy("Trợ lý API SOS NGSI-LD")}
       className="fixed right-5 bottom-5 z-50 flex h-[min(38rem,calc(100vh-5rem))] w-[min(25rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
     >
       <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-white px-3.5 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <Terminal size={15} className="shrink-0 text-slate-600" />
-          <span className="truncate text-sm font-semibold text-slate-900">Trợ lý API SOS NGSI-LD</span>
+          <span className="truncate text-sm font-semibold text-slate-900">{uiCopy("Trợ lý API SOS NGSI-LD")}</span>
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-500">
             <span
               className={`h-1.5 w-1.5 rounded-full ${
@@ -356,8 +358,8 @@ export function SosApiTestChatbotPopup({
         <button
           type="button"
           onClick={() => onOpenChange(false)}
-          title="Đóng"
-          aria-label="Đóng"
+          title={uiCopy("Đóng")}
+          aria-label={uiCopy("Đóng")}
           className="rounded-md p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
         >
           <X size={16} />
@@ -375,7 +377,7 @@ export function SosApiTestChatbotPopup({
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Test API
+            {uiCopy("Test API")}
           </button>
           <button
             type="button"
@@ -386,7 +388,7 @@ export function SosApiTestChatbotPopup({
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            Call API
+            {uiCopy("Call API")}
           </button>
         </div>
 
@@ -398,7 +400,7 @@ export function SosApiTestChatbotPopup({
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
           >
             {isRunningSuite ? <Loader2 size={12} className="animate-spin" /> : <Play size={11} />}
-            {isRunningSuite ? "Đang chạy..." : "Smoke Test (5 API)"}
+            {isRunningSuite ? uiCopy("Đang chạy...") : uiCopy("Smoke Test (5 API)")}
           </button>
         )}
       </div>
@@ -406,7 +408,7 @@ export function SosApiTestChatbotPopup({
       {lastTestRun && (
         <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px]">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="shrink-0 font-medium text-slate-500">Run:</span>
+            <span className="shrink-0 font-medium text-slate-500">{uiCopy("Run:")}</span>
             <code className="truncate font-mono text-slate-800">
               {lastTestRun.displayUrl.replace(PUBLIC_SOS_API_BASE_URL, "")}
             </code>
@@ -421,7 +423,7 @@ export function SosApiTestChatbotPopup({
           <button
             type="button"
             onClick={onClearLastTestRun}
-            aria-label="Bỏ gắn"
+            aria-label={uiCopy("Bỏ gắn")}
             className="shrink-0 text-slate-400 hover:text-slate-700"
           >
             <X size={13} />
@@ -434,7 +436,7 @@ export function SosApiTestChatbotPopup({
           <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-slate-800">
-                {suitePassed}/{suiteResults.length} Đạt
+                {suitePassed}/{suiteResults.length} {" "}{uiCopy("Đạt")}
               </span>
               {!isRunningSuite && (
                 <button
@@ -448,7 +450,7 @@ export function SosApiTestChatbotPopup({
                   disabled={isSending}
                   className="rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                  Phân tích kết quả
+                  {uiCopy("Phân tích kết quả")}
                 </button>
               )}
             </div>
@@ -477,7 +479,7 @@ export function SosApiTestChatbotPopup({
                         onClick={() => onApplySuggestion({ endpointKey: res.endpointKey }, true)}
                         className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100"
                       >
-                        Mở
+                        {uiCopy("Mở")}
                       </button>
                     </div>
                   </div>
@@ -526,7 +528,7 @@ export function SosApiTestChatbotPopup({
                   {renderFormattedText(msg.content)}
                   {msg.usedFallback && (
                     <p className="mt-1.5 text-[11px] text-amber-600">
-                      Đang dùng gợi ý cục bộ (AI tạm bận/giới hạn tần suất).
+                      {uiCopy("Đang dùng gợi ý cục bộ (AI tạm bận/giới hạn tần suất).")}
                     </p>
                   )}
                   {msg.suggestion && ep && previewReq && (
@@ -541,7 +543,7 @@ export function SosApiTestChatbotPopup({
                           className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
                         >
                           <CornerDownRight size={11} />
-                          Điền vào form
+                          {uiCopy("Điền vào form")}
                         </button>
                         <button
                           type="button"
@@ -549,7 +551,7 @@ export function SosApiTestChatbotPopup({
                           className="inline-flex items-center gap-1 rounded bg-slate-900 px-2 py-1 text-[11px] font-medium text-white hover:bg-slate-800"
                         >
                           <Play size={11} />
-                          Chạy ngay
+                          {uiCopy("Chạy ngay")}
                         </button>
                       </div>
                     </div>
@@ -563,7 +565,7 @@ export function SosApiTestChatbotPopup({
         {isSending && (
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <Loader2 size={13} className="animate-spin" />
-            <span>Đang xử lý...</span>
+            <span>{uiCopy("Đang xử lý...")}</span>
           </div>
         )}
         <div ref={messagesEndRef} />
@@ -587,7 +589,7 @@ export function SosApiTestChatbotPopup({
         <button
           type="submit"
           disabled={!input.trim() || isSending}
-          aria-label="Gửi"
+          aria-label={uiCopy("Gửi")}
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isSending ? <Loader2 size={14} className="animate-spin" /> : <ArrowUp size={14} />}

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy, useProductLanguage, type ProductLanguage } from "../lib/product-copy";
 import React, { useState, useCallback, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -92,14 +93,12 @@ const EVENT_TYPE_LABEL: Record<EmergencyEventType, string> = {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function timeAgo(ms: number): string {
-    const diff = Date.now() - ms;
-    const m = Math.floor(diff / 60000);
-    if (m < 1) return "Vừa xong";
-    if (m < 60) return `${m} phút trước`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h} giờ trước`;
-    return `${Math.floor(h / 24)} ngày trước`;
+function timeAgo(ms: number, language: ProductLanguage): string {
+    const minutes = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+    const relative = new Intl.RelativeTimeFormat(language, { numeric: 'auto' });
+    if (minutes < 60) return relative.format(-minutes, 'minute');
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? relative.format(-hours, 'hour') : relative.format(-Math.floor(hours / 24), 'day');
 }
 
 /** Model output is plain text in the panel; strip Markdown markers safely. */
@@ -165,6 +164,7 @@ const EventCard: React.FC<{
     event: PublicEmergencyEvent;
     onLocate: (e: PublicEmergencyEvent) => void;
 }> = ({ event, onLocate }) => {
+  const uiCopy = useProductCopy();
     const sevColor =
         event.severity === "critical"
             ? "#7c3aed"
@@ -177,6 +177,7 @@ const EventCard: React.FC<{
     const locText = [loc?.address, loc?.ward, loc?.district, loc?.city]
         .filter(Boolean)
         .join(", ");
+    const { lang } = useProductLanguage();
     const startedAt = event.started_at ?? event.created_at;
     const hasGeom = !!pointFromEvent(event);
     return (
@@ -193,10 +194,10 @@ const EventCard: React.FC<{
                                 SEVERITY_BG[event.severity] ?? "bg-slate-100 text-slate-700"
                             }`}
                         >
-                            {SEVERITY_LABEL[event.severity] ?? event.severity}
+                            {uiCopy(SEVERITY_LABEL[event.severity] ?? event.severity)}
                         </span>
                         <span className="text-[10px] text-slate-500">
-                            {EVENT_TYPE_LABEL[event.event_type] ?? event.event_type}
+                            {uiCopy(EVENT_TYPE_LABEL[event.event_type] ?? event.event_type)}
                         </span>
                         <span className={`text-[10px] font-semibold ${
                             emergencyStatusTone(event.status) === "amber"
@@ -218,14 +219,14 @@ const EventCard: React.FC<{
                     )}
                     {startedAt && (
                         <p className="text-[10px] text-slate-400 mt-0.5">
-                            Bắt đầu: {timeAgo(new Date(startedAt).getTime())}
+                            {uiCopy("Bắt đầu:")}{" "} {timeAgo(new Date(startedAt).getTime(), lang)}
                         </p>
                     )}
                 </div>
                 <button
                     onClick={() => onLocate(event)}
                     disabled={!hasGeom}
-                    title={hasGeom ? "Xem trên bản đồ" : "Không có tọa độ"}
+                    title={hasGeom ? uiCopy("Xem trên bản đồ") : uiCopy("Không có tọa độ")}
                     className="flex-shrink-0 p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                     <MapPin size={14} />
@@ -238,7 +239,7 @@ const EventCard: React.FC<{
 const VndmsCard: React.FC<{
     hazard: VndmsHazard;
     onLocate: (h: VndmsHazard) => void;
-}> = ({ hazard, onLocate }) => (
+}> = ({ hazard, onLocate }) => { const uiCopy = useProductCopy(); return (
     <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-shadow">
         <div className="p-3 flex items-start gap-2.5">
             <span className="text-xl flex-shrink-0 mt-0.5">
@@ -251,36 +252,38 @@ const VndmsCard: React.FC<{
                             SEVERITY_BG[hazard.severity] ?? "bg-slate-100 text-slate-700"
                         }`}
                     >
-                        {SEVERITY_LABEL[hazard.severity] ?? hazard.severity}
+                        {uiCopy(SEVERITY_LABEL[hazard.severity] ?? hazard.severity)}
                     </span>
                     <span className="text-[10px] text-slate-500">
-                        {TYPE_LABEL_VI[hazard.warning_type] ?? hazard.warning_type}
+                        {uiCopy(TYPE_LABEL_VI[hazard.warning_type] ?? hazard.warning_type)}
                     </span>
                 </div>
                 <h3 className="font-semibold text-slate-900 text-sm leading-snug truncate">
-                    {hazard.label || "(Không tên)"}
+                    {hazard.label || uiCopy("(Không tên)")}
                 </h3>
                 {hazard.value && (
                     <p className="text-xs text-slate-600 mt-0.5">
-                        Giá trị: <span className="font-medium">{hazard.value}</span>
+                        {uiCopy("Giá trị:")}{" "} <span className="font-medium">{hazard.value}</span>
                     </p>
                 )}
             </div>
             <button
                 onClick={() => onLocate(hazard)}
-                title="Xem trên bản đồ"
+                title={uiCopy("Xem trên bản đồ")}
                 className="flex-shrink-0 p-1.5 text-blue-600 hover:bg-blue-50 rounded transition-colors"
             >
                 <MapPin size={14} />
             </button>
         </div>
     </div>
-);
+); };
 
 const StoredHazardCard: React.FC<{
     hazard: Hazard;
     onLocate: (h: Hazard) => void;
-}> = ({ hazard, onLocate }) => (
+}> = ({ hazard, onLocate }) => {
+    const uiCopy = useProductCopy();
+    return (
     <div
         className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden border-l-4"
         style={{
@@ -304,10 +307,10 @@ const StoredHazardCard: React.FC<{
                             "bg-slate-100 text-slate-700"
                         }`}
                     >
-                        {SEVERITY_LABEL[hazard.severity] ?? hazard.severity}
+                        {uiCopy(SEVERITY_LABEL[hazard.severity] ?? hazard.severity)}
                     </span>
                     <span className="text-[10px] text-slate-500">
-                        {TYPE_LABEL_VI[hazard.event_type] ?? EVENT_TYPE_LABEL[hazard.event_type as EmergencyEventType] ?? hazard.event_type}
+                        {uiCopy(TYPE_LABEL_VI[hazard.event_type] ?? EVENT_TYPE_LABEL[hazard.event_type as EmergencyEventType] ?? hazard.event_type)}
                     </span>
                 </div>
                 <h3 className="font-semibold text-slate-900 text-sm leading-snug">
@@ -328,8 +331,11 @@ const StoredHazardCard: React.FC<{
         </div>
     </div>
 );
+};
 
-const SafetyHelpModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
+const SafetyHelpModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+    const uiCopy = useProductCopy();
+    return (
     <div
         className="fixed inset-0 z-[2000] bg-black/50 flex items-center justify-center p-4"
         onClick={onClose}
@@ -345,49 +351,44 @@ const SafetyHelpModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
                     </div>
                     <div>
                         <h2 className="font-bold text-slate-900 text-lg">
-                            Hướng dẫn an toàn
+                            {uiCopy("Hướng dẫn an toàn")}
                         </h2>
                         <p className="text-xs text-slate-500">
-                            Trợ giúp khẩn cấp và nơi trú ẩn
+                            {uiCopy("Trợ giúp khẩn cấp và nơi trú ẩn")}
                         </p>
                     </div>
                 </div>
                 <button
                     onClick={onClose}
                     className="p-1 hover:bg-white/60 rounded transition-colors"
-                    aria-label="Đóng hướng dẫn"
+                    aria-label={uiCopy("Đóng hướng dẫn")}
                 >
                     <X size={18} />
                 </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-3 text-sm text-slate-700">
                 <p className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-red-700 font-medium">
-                    Khi tính mạng bị đe dọa, gọi ngay 114 (cứu hỏa &amp; cứu nạn)
-                    hoặc 112 (cứu hộ khẩn cấp).
+                    {uiCopy("Khi tính mạng bị đe dọa, gọi ngay 114 (cứu hỏa & cứu nạn) hoặc 112 (cứu hộ khẩn cấp).")}
                 </p>
                 <ul className="space-y-2">
                     <li className="rounded-lg bg-slate-50 p-3">
-                        Theo dõi cảnh báo mới nhất trên bản đồ này và làm theo
-                        hướng dẫn của chính quyền địa phương.
+                        {uiCopy("Theo dõi cảnh báo mới nhất trên bản đồ này và làm theo hướng dẫn của chính quyền địa phương.")}
                     </li>
                     <li className="rounded-lg bg-slate-50 p-3">
-                        Di chuyển đến nơi trú ẩn kiên cố gần nhất; tránh khu vực
-                        ngập sâu, sạt lở và ven sông suối.
+                        {uiCopy("Di chuyển đến nơi trú ẩn kiên cố gần nhất; tránh khu vực ngập sâu, sạt lở và ven sông suối.")}
                     </li>
                     <li className="rounded-lg bg-slate-50 p-3">
-                        Không tự ý vượt qua dòng nước chảy xiết hoặc khu vực đã
-                        được phong tỏa.
+                        {uiCopy("Không tự ý vượt qua dòng nước chảy xiết hoặc khu vực đã được phong tỏa.")}
                     </li>
                     <li className="rounded-lg bg-slate-50 p-3">
-                        Giữ điện thoại và pin dự phòng; chuẩn bị nước uống, thuốc
-                        và giấy tờ tùy thân.
+                        {uiCopy("Giữ điện thoại và pin dự phòng; chuẩn bị nước uống, thuốc và giấy tờ tùy thân.")}
                     </li>
                 </ul>
 
             </div>
         </div>
     </div>
-);
+); };
 
 const ShelterModal: React.FC<{
     shelters: NearbyShelter[];
@@ -395,7 +396,7 @@ const ShelterModal: React.FC<{
     error: string | null;
     onClose: () => void;
     onRetry: () => void;
-}> = ({ shelters, loading, error, onClose, onRetry }) => (
+}> = ({ shelters, loading, error, onClose, onRetry }) => { const uiCopy = useProductCopy(); return (
     <div className="fixed inset-0 z-[2000] bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
         <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-5 border-b border-slate-100 flex items-start justify-between bg-gradient-to-r from-emerald-50 to-sky-50">
@@ -404,26 +405,26 @@ const ShelterModal: React.FC<{
                         <Home className="text-emerald-600" size={20} />
                     </div>
                     <div>
-                        <h2 className="font-bold text-slate-900 text-lg">Nơi trú ẩn gần bạn</h2>
-                        <p className="text-xs text-slate-500">Đơn vị trú ẩn SOS trong bán kính 20 km</p>
+                        <h2 className="font-bold text-slate-900 text-lg">{uiCopy("Nơi trú ẩn gần bạn")}</h2>
+                        <p className="text-xs text-slate-500">{uiCopy("Đơn vị trú ẩn SOS trong bán kính 20 km")}</p>
                     </div>
                 </div>
-                <button onClick={onClose} className="p-1 hover:bg-white/60 rounded transition-colors" aria-label="Đóng danh sách nơi trú ẩn">
+                <button onClick={onClose} className="p-1 hover:bg-white/60 rounded transition-colors" aria-label={uiCopy("Đóng danh sách nơi trú ẩn")}>
                     <X size={18} />
                 </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-2 text-sm">
-                {loading ? <p className="text-slate-500">Đang tìm nơi trú ẩn...</p> : null}
+                {loading ? <p className="text-slate-500">{uiCopy("Đang tìm nơi trú ẩn...")}</p> : null}
                 {error ? (
                     <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
                         <p>{error}</p>
                         <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-amber-300 px-2.5 py-1 text-xs font-medium">
-                            Thử lại
+                            {uiCopy("Thử lại")}
                         </button>
                     </div>
                 ) : null}
                 {!loading && !error && shelters.length === 0 ? (
-                    <p className="text-slate-500">Chưa có nơi trú ẩn nào được khai báo gần vị trí của bạn.</p>
+                    <p className="text-slate-500">{uiCopy("Chưa có nơi trú ẩn nào được khai báo gần vị trí của bạn.")}</p>
                 ) : null}
                 {shelters.map((shelter) => (
                     <div key={shelter.id} className="rounded-lg border border-slate-200 p-3">
@@ -431,21 +432,21 @@ const ShelterModal: React.FC<{
                             <div>
                                 <p className="font-semibold text-slate-900">{shelter.name}</p>
                                 <p className="text-xs text-slate-500">
-                                    {[shelter.ward, shelter.district].filter(Boolean).join(", ") || "Chưa rõ khu vực"}
+                                    {[shelter.ward, shelter.district].filter(Boolean).join(", ") || uiCopy("Chưa rõ khu vực")}
                                 </p>
                             </div>
                             <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
-                                {(shelter.distance_m / 1000).toFixed(1)} km
+                                {(shelter.distance_m / 1000).toFixed(1)} {" "}{uiCopy("km")}
                             </span>
                         </div>
                         {shelter.capacity ? (
                             <p className="mt-1 text-xs text-slate-600">
-                                Sức chứa: {shelter.capacity} {shelter.capacity_unit ?? "người"}
+                                {uiCopy("Sức chứa:")}{" "} {shelter.capacity} {shelter.capacity_unit ?? uiCopy("người")}
                             </p>
                         ) : null}
                         {shelter.contact_phone ? (
                             <a href={`tel:${shelter.contact_phone}`} className="mt-1 inline-block text-xs font-medium text-blue-600">
-                                Gọi {shelter.contact_phone}
+                                {uiCopy("Gọi")}{" "} {shelter.contact_phone}
                             </a>
                         ) : null}
                     </div>
@@ -453,11 +454,13 @@ const ShelterModal: React.FC<{
             </div>
         </div>
     </div>
-);
+); };
 
 // ── Main page ────────────────────────────────────────────────────────────────
 
 const PublicHazardMap: React.FC = () => {
+  const { lang } = useProductLanguage();
+  const uiCopy = useProductCopy();
     const containerRef = React.useRef<HTMLDivElement | null>(null);
     const mapRef = React.useRef<L.Map | null>(null);
     const tileLayerRef = React.useRef<L.TileLayer | null>(null);
@@ -804,7 +807,7 @@ const PublicHazardMap: React.FC = () => {
             <header className="bg-gradient-to-r from-red-600 via-red-500 to-orange-500 text-white px-4 py-3 flex items-center gap-3 z-50 relative shadow-md shrink-0">
                 <Link to="/" className="hidden sm:block">
                     <h1 className="text-lg font-bold text-white drop-shadow-sm">
-                        SynapseCity SOS
+                        {uiCopy("SynapseCity SOS")}
                     </h1>
                 </Link>
                 <div className="hidden sm:block w-px h-6 bg-white/30" />
@@ -813,15 +816,15 @@ const PublicHazardMap: React.FC = () => {
                     <Siren className="text-white" size={22} />
                     <div>
                         <h2 className="font-bold text-white text-sm sm:text-base leading-tight">
-                            Cảnh báo thiên tai khu vực của bạn
+                            {uiCopy("Cảnh báo thiên tai khu vực của bạn")}
                         </h2>
                         <p className="text-[11px] text-white/80 hidden sm:block">
-                            Cập nhật công khai · Dành cho người dân
+                            {uiCopy("Cập nhật công khai · Dành cho người dân")}
                             {!vndmsConfigured
-                                ? " · nguồn KTTV trực tiếp chưa bật (đang hiển thị cảnh báo lưu trữ)"
+                                ? uiCopy("· nguồn KTTV trực tiếp chưa bật (đang hiển thị cảnh báo lưu trữ)")
                                 : vndmsError || vndmsStatus?.status === "degraded"
-                                  ? " · nguồn KTTV gián đoạn (hiển thị bản chụp cuối)"
-                                  : " · nguồn KTTV/VNDMS trực tuyến"}
+                                  ? uiCopy("· nguồn KTTV gián đoạn (hiển thị bản chụp cuối)")
+                                  : uiCopy("· nguồn KTTV/VNDMS trực tuyến")}
                         </p>
                     </div>
                 </div>
@@ -830,20 +833,20 @@ const PublicHazardMap: React.FC = () => {
                     <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-white/15 backdrop-blur border border-white/30 rounded-full text-white text-xs font-bold">
                         <AlertTriangle size={13} />
                         <span>{totalAlerts}</span>
-                        <span className="font-medium opacity-90">cảnh báo</span>
+                        <span className="font-medium opacity-90">{uiCopy("cảnh báo")}</span>
                     </div>
                     <button
                         onClick={handleLocateMe}
-                        title="Xác định vị trí của tôi"
+                        title={uiCopy("Xác định vị trí của tôi")}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-sm font-semibold border border-white/30 transition-colors"
                     >
                         <Crosshair size={14} />
-                        <span className="hidden md:inline">Vị trí tôi</span>
+                        <span className="hidden md:inline">{uiCopy("Vị trí tôi")}</span>
                     </button>
                     <a
                         href="tel:114"
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white text-red-600 text-sm font-bold hover:bg-red-50 transition-colors shadow"
-                        title="Gọi cứu hỏa khẩn cấp"
+                        title={uiCopy("Gọi cứu hỏa khẩn cấp")}
                     >
                         <Phone size={14} />
                         <span>114</span>
@@ -851,7 +854,7 @@ const PublicHazardMap: React.FC = () => {
                     <button
                         onClick={handleRefreshAll}
                         disabled={isFetchingAny}
-                        title="Làm mới"
+                        title={uiCopy("Làm mới")}
                         className="p-2 rounded-lg text-white hover:bg-white/15 transition-colors disabled:opacity-50"
                     >
                         <RefreshCw
@@ -919,7 +922,7 @@ const PublicHazardMap: React.FC = () => {
                                         }}
                                         title={
                                             needsLocation
-                                                ? "Cho phép định vị để dùng bộ lọc này"
+                                                ? uiCopy("Cho phép định vị để dùng bộ lọc này")
                                                 : undefined
                                         }
                                         className={`flex-1 text-xs font-semibold px-2 py-1.5 rounded-lg border transition-colors ${
@@ -943,13 +946,13 @@ const PublicHazardMap: React.FC = () => {
                             ) : (
                                 <>
                                     <span>
-                                        {filteredEvents.length} chiến dịch ·{" "}
+                                        {filteredEvents.length} {" "}{uiCopy("chiến dịch ·")}{" "}
                                         {filteredStored.length + filteredVndms.length}{" "}
-                                        cảnh báo
+                                        {uiCopy("cảnh báo")}
                                     </span>
                                     {vndmsUpdatedAt > 0 && (
                                         <span className="ml-auto text-slate-400">
-                                            {timeAgo(vndmsUpdatedAt)}
+                                            {timeAgo(vndmsUpdatedAt, lang)}
                                         </span>
                                     )}
                                 </>
@@ -959,10 +962,9 @@ const PublicHazardMap: React.FC = () => {
 
                     {dataError ? (
                         <div className="mx-3 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                            <p className="font-semibold">Dữ liệu cảnh báo không khả dụng.</p>
+                            <p className="font-semibold">{uiCopy("Dữ liệu cảnh báo không khả dụng.")}</p>
                             <p className="mt-0.5">
-                                Không thể xác minh khu vực an toàn. Hãy gọi 114 nếu tính mạng bị đe dọa và
-                                thử làm mới khi có kết nối.
+                                {uiCopy("Không thể xác minh khu vực an toàn. Hãy gọi 114 nếu tính mạng bị đe dọa và thử làm mới khi có kết nối.")}
                             </p>
                         </div>
                     ) : null}
@@ -973,31 +975,31 @@ const PublicHazardMap: React.FC = () => {
                         <section>
                             <div className="flex items-center justify-between mb-2">
                                 <h3 className="text-[11px] uppercase font-bold tracking-wide text-violet-700 flex items-center gap-1">
-                                    <Sparkles size={12} /> AI nhận định tình hình
+                                    <Sparkles size={12} /> {" "}{uiCopy("AI nhận định tình hình")}
                                 </h3>
                                 <button
                                     type="button"
                                     onClick={() => void refetchAiBrief()}
                                     disabled={aiBriefFetching}
                                     className="p-1.5 rounded-lg text-violet-600 hover:bg-violet-50 disabled:opacity-40"
-                                    title="Làm mới nhận định AI"
+                                    title={uiCopy("Làm mới nhận định AI")}
                                 >
                                     <RefreshCw size={12} className={aiBriefFetching ? "animate-spin" : ""} />
                                 </button>
                             </div>
                             <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3">
                                 {aiBriefLoading ? (
-                                    <p className="text-[11px] text-slate-500">Đang tổng hợp tình hình…</p>
+                                    <p className="text-[11px] text-slate-500">{uiCopy("Đang tổng hợp tình hình…")}</p>
                                 ) : aiBriefError ? (
                                     <div className="text-[11px] text-slate-600">
-                                        <p className="font-semibold text-violet-800">AI tạm thời không khả dụng.</p>
-                                        <p className="mt-0.5">Bản đồ và cảnh báo chính thức vẫn hoạt động bình thường.</p>
+                                        <p className="font-semibold text-violet-800">{uiCopy("AI tạm thời không khả dụng.")}</p>
+                                        <p className="mt-0.5">{uiCopy("Bản đồ và cảnh báo chính thức vẫn hoạt động bình thường.")}</p>
                                         <button
                                             type="button"
                                             onClick={() => void refetchAiBrief()}
                                             className="mt-2 text-[11px] font-bold text-violet-700 underline"
                                         >
-                                            Thử lại
+                                            {uiCopy("Thử lại")}
                                         </button>
                                     </div>
                                 ) : aiBrief ? (
@@ -1019,7 +1021,7 @@ const PublicHazardMap: React.FC = () => {
                                                 onClick={() => setAiBriefExpanded((value) => !value)}
                                                 className="mt-1 text-[10px] font-bold text-violet-700 underline"
                                             >
-                                                {aiBriefExpanded ? "Thu gọn" : "Xem thêm"}
+                                                {aiBriefExpanded ? uiCopy("Thu gọn") : uiCopy("Xem thêm")}
                                             </button>
                                         )}
                                         {aiBrief.hazards.length > 0 && (
@@ -1041,7 +1043,7 @@ const PublicHazardMap: React.FC = () => {
                                         )}
                                         <p className="mt-2 text-[10px] text-slate-500">
                                             {aiBrief.fallback
-                                                ? "Tóm tắt tất định từ feed cảnh báo"
+                                                ? uiCopy("Tóm tắt tất định từ feed cảnh báo")
                                                 : `AI · ${aiBrief.model ?? "trợ lý"}`}
                                             {" · "}
                                             {new Date(aiBrief.generated_at).toLocaleString("vi-VN")}
@@ -1059,7 +1061,7 @@ const PublicHazardMap: React.FC = () => {
                                                 void handleAskAi();
                                             }
                                         }}
-                                        placeholder="Hỏi AI về tình hình…"
+                                        placeholder={uiCopy("Hỏi AI về tình hình…")}
                                         className="flex-1 min-w-0 rounded-lg border border-violet-200 bg-white px-2.5 py-1.5 text-[11px] text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-violet-300"
                                     />
                                     <button
@@ -1067,7 +1069,7 @@ const PublicHazardMap: React.FC = () => {
                                         onClick={() => void handleAskAi()}
                                         disabled={aiAsking || !aiQuestion.trim()}
                                         className="px-2.5 py-1.5 rounded-lg bg-violet-600 text-white hover:bg-violet-700 disabled:opacity-40"
-                                        title="Hỏi AI"
+                                        title={uiCopy("Hỏi AI")}
                                     >
                                         <Send size={13} />
                                     </button>
@@ -1109,11 +1111,11 @@ const PublicHazardMap: React.FC = () => {
                         {/* Section 1: ongoing rescue operations */}
                         <section>
                             <h3 className="text-[11px] uppercase font-bold tracking-wide text-red-600 mb-2 flex items-center gap-1">
-                                🚨 Chiến dịch cứu hộ đang diễn ra
+                                {uiCopy("🚨 Chiến dịch cứu hộ đang diễn ra")}
                             </h3>
                             {filteredEvents.length === 0 ? (
                                 <div className="text-[11px] text-slate-400 italic py-2">
-                                    Không có chiến dịch nào đang diễn ra
+                                    {uiCopy("Không có chiến dịch nào đang diễn ra")}
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -1131,11 +1133,11 @@ const PublicHazardMap: React.FC = () => {
                         {/* Section 2: hazards 24h */}
                         <section>
                             <h3 className="text-[11px] uppercase font-bold tracking-wide text-amber-700 mb-2 flex items-center gap-1">
-                                ⚠️ Cảnh báo thiên tai hôm nay
+                                {uiCopy("⚠️ Cảnh báo thiên tai hôm nay")}
                             </h3>
                             <p className="text-[10px] text-slate-500 mb-2">
                                 {!vndmsConfigured
-                                    ? "Cảnh báo lưu trữ · nguồn KTTV trực tiếp chưa bật"
+                                    ? uiCopy("Cảnh báo lưu trữ · nguồn KTTV trực tiếp chưa bật")
                                     : `Nguồn NCHMF/VNDMS · ${
                                           vndmsStatus?.last_success_at
                                               ? new Date(vndmsStatus.last_success_at).toLocaleString("vi-VN")
@@ -1146,10 +1148,10 @@ const PublicHazardMap: React.FC = () => {
                                 <div className="text-center py-6 text-slate-400">
                                     <ShieldAlert size={28} className="mx-auto mb-2 opacity-30" />
                                     <p className="text-sm text-amber-800 font-semibold">
-                                        Không thể xác minh tình trạng an toàn
+                                        {uiCopy("Không thể xác minh tình trạng an toàn")}
                                     </p>
                                     <p className="mt-1 text-[11px] text-slate-500">
-                                        Nguồn cảnh báo đang lỗi hoặc chưa tải xong.
+                                        {uiCopy("Nguồn cảnh báo đang lỗi hoặc chưa tải xong.")}
                                     </p>
                                 </div>
                             ) : hasNoAlerts ? (
@@ -1159,15 +1161,15 @@ const PublicHazardMap: React.FC = () => {
                                         className="mx-auto mb-2 opacity-30"
                                     />
                                     <p className="text-sm text-emerald-700 font-semibold">
-                                        Không có cảnh báo đang hoạt động
+                                        {uiCopy("Không có cảnh báo đang hoạt động")}
                                     </p>
                                     <p className="mt-1 text-[11px] text-slate-500">
-                                        Dữ liệu đã được tải từ nguồn công khai.
+                                        {uiCopy("Dữ liệu đã được tải từ nguồn công khai.")}
                                     </p>
                                 </div>
                             ) : filteredStored.length + filteredVndms.length === 0 ? (
                                 <div className="text-[11px] text-slate-400 italic py-2">
-                                    Không có cảnh báo phù hợp bộ lọc
+                                    {uiCopy("Không có cảnh báo phù hợp bộ lọc")}
                                 </div>
                             ) : (
                                 <div className="space-y-2">
@@ -1199,21 +1201,21 @@ const PublicHazardMap: React.FC = () => {
                             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 transition-colors shadow-sm"
                         >
                             <Phone size={16} />
-                            <span className="text-sm">Gọi 114</span>
+                            <span className="text-sm">{uiCopy("Gọi 114")}</span>
                         </a>
                         <button
                             onClick={() => setShowHelp(true)}
                             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 text-white font-bold hover:bg-amber-600 transition-colors shadow-sm"
                         >
                             <LifeBuoy size={16} />
-                            <span className="text-sm">Hướng dẫn an toàn</span>
+                            <span className="text-sm">{uiCopy("Hướng dẫn an toàn")}</span>
                         </button>
                         <button
                             onClick={handleFindShelters}
                             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 font-bold hover:bg-slate-200 transition-colors"
                         >
                             <Home size={16} />
-                            <span className="text-sm">Nơi trú ẩn gần</span>
+                            <span className="text-sm">{uiCopy("Nơi trú ẩn gần")}</span>
                         </button>
                     </div>
                 </div>

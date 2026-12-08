@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy } from "../lib/product-copy";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -57,6 +58,7 @@ if entities:
     expanded = jsonld.expand(r.json()[0])`;
 
 function CopyButton({ text, light = false }: { text: string; light?: boolean }) {
+  const uiCopy = useProductCopy();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -78,10 +80,10 @@ function CopyButton({ text, light = false }: { text: string; light?: boolean }) 
           ? "border border-slate-200 text-slate-600 hover:bg-slate-50"
           : "bg-slate-700 text-slate-200 hover:bg-slate-600"
       }`}
-      title="Sao chép vào clipboard"
+      title={uiCopy("Sao chép vào clipboard")}
     >
       {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-      {copied ? "Đã copy" : "Copy"}
+      {copied ? uiCopy("Đã copy") : uiCopy("Copy")}
     </button>
   );
 }
@@ -111,6 +113,7 @@ function SosEndpointCard({
   onRunTest,
   onAskTestAgent,
 }: SosEndpointCardProps) {
+  const uiCopy = useProductCopy();
   const built = useMemo(() => buildSosEndpointRequest(endpoint, input), [endpoint, input]);
   const canOpen = built.missingPathParams.length === 0;
 
@@ -144,7 +147,7 @@ function SosEndpointCard({
             }`}
           >
             <Play size={13} />
-            {isOpen ? "Ẩn trình test" : "Test API"}
+            {isOpen ? uiCopy("Ẩn trình test") : uiCopy("Test API")}
           </button>
           <CopyButton text={built.displayUrl} light />
           {canOpen && (
@@ -154,19 +157,19 @@ function SosEndpointCard({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
             >
-              Mở <ExternalLink size={12} />
+              {uiCopy("Mở")}{" "} <ExternalLink size={12} />
             </a>
           )}
         </span>
       </div>
 
-      <h3 className="mt-3 text-lg font-semibold text-slate-900">{endpoint.title}</h3>
-      <p className="mt-1 text-sm text-slate-600">{endpoint.description}</p>
+      <h3 className="mt-3 text-lg font-semibold text-slate-900">{uiCopy(endpoint.title)}</h3>
+      <p className="mt-1 text-sm text-slate-600">{uiCopy(endpoint.description)}</p>
 
       {endpoint.params && endpoint.params.length > 0 && (
         <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
           <p className="bg-slate-50 px-4 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-            Tham số
+            {uiCopy("Tham số")}
           </p>
           <dl className="divide-y divide-slate-200">
             {endpoint.params.map((p) => (
@@ -185,7 +188,7 @@ function SosEndpointCard({
         <div className="mt-4 rounded-xl border border-red-200 bg-red-50/40 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold tracking-wide text-red-900 uppercase">
-              Input kiểm thử NGSI-LD (có thể chỉnh sửa)
+              {uiCopy("Input kiểm thử NGSI-LD (có thể chỉnh sửa)")}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -194,7 +197,7 @@ function SosEndpointCard({
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
               >
                 <RotateCcw size={12} />
-                Input mẫu
+                {uiCopy("Input mẫu")}
               </button>
               <button
                 type="button"
@@ -203,7 +206,7 @@ function SosEndpointCard({
                 className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
               >
                 {isLoading ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />}
-                {isLoading ? "Đang gọi API..." : "Chạy Test API"}
+                {isLoading ? uiCopy("Đang gọi API...") : uiCopy("Chạy Test API")}
               </button>
             </div>
           </div>
@@ -218,7 +221,7 @@ function SosEndpointCard({
                       {p.where === "path" && <span className="ml-1 text-rose-500">*</span>}
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      {p.where === "path" ? "Path param" : "Query param"}
+                      {p.where === "path" ? uiCopy("Path param") : uiCopy("Query param")}
                     </span>
                   </label>
                   <input
@@ -230,7 +233,7 @@ function SosEndpointCard({
                   />
                   {p.presets && p.presets.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="text-[10px] text-slate-400">Gợi ý:</span>
+                      <span className="text-[10px] text-slate-400">{uiCopy("Gợi ý:")}</span>
                       {p.presets.map((preset) => (
                         <button
                           key={preset || "empty"}
@@ -242,7 +245,7 @@ function SosEndpointCard({
                               : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-red-50"
                           }`}
                         >
-                          {preset === "" ? "(default)" : preset}
+                          {preset === "" ? uiCopy("(default)") : preset}
                         </button>
                       ))}
                     </div>
@@ -254,7 +257,7 @@ function SosEndpointCard({
 
           {endpoint.supportsAccept && (
             <div className="mt-3">
-              <label className="mb-1 block text-xs font-medium text-slate-700">Accept header</label>
+              <label className="mb-1 block text-xs font-medium text-slate-700">{uiCopy("Accept header")}</label>
               <div className="flex flex-wrap gap-2">
                 {["application/ld+json", "application/json"].map((mime) => (
                   <button
@@ -275,7 +278,7 @@ function SosEndpointCard({
           )}
 
           <div className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-2">
-            <span className="mr-2 text-[11px] font-semibold text-slate-400 uppercase">URL thực thi:</span>
+            <span className="mr-2 text-[11px] font-semibold text-slate-400 uppercase">{uiCopy("URL thực thi:")}</span>
             <code className="font-mono text-xs break-all text-slate-800">
               GET {built.displayUrl}
             </code>
@@ -285,7 +288,7 @@ function SosEndpointCard({
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-700">Kết quả phản hồi</span>
+                  <span className="text-xs font-semibold text-slate-700">{uiCopy("Kết quả phản hồi")}</span>
                   <span
                     className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
                       result.ok ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
@@ -293,7 +296,7 @@ function SosEndpointCard({
                   >
                     HTTP {result.status || "ERR"} {result.statusText}
                   </span>
-                  <span className="font-mono text-xs text-slate-500">{result.durationMs} ms</span>
+                  <span className="font-mono text-xs text-slate-500">{result.durationMs} {" "}{uiCopy("ms")}</span>
                 </div>
                 <button
                   type="button"
@@ -301,7 +304,7 @@ function SosEndpointCard({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                 >
                   <Terminal size={13} />
-                  Nhờ Test Agent kiểm tra
+                  {uiCopy("Nhờ Test Agent kiểm tra")}
                 </button>
               </div>
 
@@ -336,11 +339,11 @@ function SosEndpointCard({
 
               <div className="relative bg-slate-900">
                 <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-                  <span className="text-xs text-slate-400">Response body</span>
+                  <span className="text-xs text-slate-400">{uiCopy("Response body")}</span>
                   <CopyButton text={result.rawBody} />
                 </div>
                 <pre className="max-h-80 overflow-auto p-4 text-xs text-slate-200">
-                  <code>{result.error && !result.rawBody ? result.error : result.rawBody || "(empty)"}</code>
+                  <code>{result.error && !result.rawBody ? result.error : result.rawBody || uiCopy("(empty)")}</code>
                 </pre>
               </div>
             </div>
@@ -350,7 +353,7 @@ function SosEndpointCard({
 
       <div className="mt-4 overflow-hidden rounded-xl bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-          <span className="text-xs text-slate-400">shell</span>
+          <span className="text-xs text-slate-400">{uiCopy("shell")}</span>
           <CopyButton text={built.curl} />
         </div>
         <pre className="overflow-x-auto p-4 text-xs text-slate-200">
@@ -362,6 +365,7 @@ function SosEndpointCard({
 }
 
 export default function ApiDocsPage() {
+  const uiCopy = useProductCopy();
   const [openTesters, setOpenTesters] = useState<Partial<Record<SosEndpointKey, boolean>>>({});
   const [inputByKey, setInputByKey] = useState<Record<SosEndpointKey, SosTestInput>>(() => {
     const init = {} as Record<SosEndpointKey, SosTestInput>;
@@ -451,7 +455,7 @@ export default function ApiDocsPage() {
       <aside className="fixed top-20 left-0 z-40 hidden h-[calc(100vh-5rem)] w-56 overflow-y-auto border-r border-slate-200 bg-white p-4 lg:block">
         <nav className="space-y-1">
           <h3 className="mb-3 px-3 text-xs font-semibold tracking-wider text-slate-400 uppercase">
-            Điều hướng
+            {uiCopy("Điều hướng")}
           </h3>
           {navItems.map((item) => (
             <button
@@ -461,7 +465,7 @@ export default function ApiDocsPage() {
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition-colors hover:bg-slate-100 hover:text-red-600"
             >
               <span>{item.icon}</span>
-              <span>{item.label}</span>
+              <span>{uiCopy(item.label)}</span>
             </button>
           ))}
         </nav>
@@ -472,33 +476,33 @@ export default function ApiDocsPage() {
           <div className="mb-8 text-center">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-red-100 px-4 py-2 text-sm font-medium text-red-700">
               <Database size={16} />
-              Dữ liệu mở khẩn cấp · ETSI NGSI-LD v1 · PDDL 1.0
+              {uiCopy("Dữ liệu mở khẩn cấp · ETSI NGSI-LD v1 · PDDL 1.0")}
             </div>
             <h1 className="mb-4 text-4xl font-bold text-slate-900 md:text-5xl">
-              SynapseCity SOS NGSI-LD Open API
+              {uiCopy("SynapseCity SOS NGSI-LD Open API")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg text-slate-600">
-              100% API dữ liệu mở của SynapseCity SOS (cảnh báo thiên tai HazardAlert, sự kiện khẩn cấp EmergencyEvent và điểm sơ tán EmergencyShelter) được xuất theo chuẩn ETSI NGSI-LD v1 và cấp phép ODC PDDL 1.0.
+              {uiCopy("100% API dữ liệu mở của SynapseCity SOS (cảnh báo thiên tai HazardAlert, sự kiện khẩn cấp EmergencyEvent và điểm sơ tán EmergencyShelter) được xuất theo chuẩn ETSI NGSI-LD v1 và cấp phép ODC PDDL 1.0.")}
             </p>
           </div>
 
           <div className="grid gap-4 md:grid-cols-3">
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs tracking-wide text-slate-500 uppercase">NGSI-LD Base URL</p>
+              <p className="text-xs tracking-wide text-slate-500 uppercase">{uiCopy("NGSI-LD Base URL")}</p>
               <code className="mt-1 block font-mono text-sm break-all text-slate-800">
                 {PUBLIC_SOS_API_BASE_URL}/ngsi-ld/v1
               </code>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs tracking-wide text-slate-500 uppercase">Entity Types</p>
+              <p className="text-xs tracking-wide text-slate-500 uppercase">{uiCopy("Entity Types")}</p>
               <code className="mt-1 block font-mono text-sm text-slate-800">
-                HazardAlert · EmergencyEvent · EmergencyShelter
+                {uiCopy("HazardAlert · EmergencyEvent · EmergencyShelter")}
               </code>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-4">
-              <p className="text-xs tracking-wide text-slate-500 uppercase">Định dạng & Giấy phép</p>
+              <p className="text-xs tracking-wide text-slate-500 uppercase">{uiCopy("Định dạng & Giấy phép")}</p>
               <p className="mt-1 text-sm text-slate-800">
-                ETSI NGSI-LD v1 (JSON-LD) · PDDL 1.0
+                {uiCopy("ETSI NGSI-LD v1 (JSON-LD) · PDDL 1.0")}
               </p>
             </div>
           </div>
@@ -507,10 +511,10 @@ export default function ApiDocsPage() {
         <section id="ngsi-core" className="mx-auto mb-14 max-w-6xl scroll-mt-24 px-4">
           <h2 className="mb-2 flex items-center gap-3 text-2xl font-bold text-slate-900">
             <Code size={26} className="text-red-600" />
-            ETSI NGSI-LD v1 Core
+            {uiCopy("ETSI NGSI-LD v1 Core")}
           </h2>
           <p className="mb-6 text-slate-500">
-            Khám phá kiểu thực thể, danh mục thuộc tính và truy vấn thực thể SOS theo URN chuẩn NGSI-LD.
+            {uiCopy("Khám phá kiểu thực thể, danh mục thuộc tính và truy vấn thực thể SOS theo URN chuẩn NGSI-LD.")}
           </p>
           {renderGroup(SOS_CORE_ENDPOINTS)}
         </section>
@@ -518,22 +522,22 @@ export default function ApiDocsPage() {
         <section id="ngsi-domain" className="mx-auto mb-14 max-w-6xl scroll-mt-24 px-4">
           <h2 className="mb-2 flex items-center gap-3 text-2xl font-bold text-slate-900">
             <Database size={26} className="text-red-600" />
-            Dữ liệu SOS mở (HazardAlert · EmergencyEvent · EmergencyShelter)
+            {uiCopy("Dữ liệu SOS mở (HazardAlert · EmergencyEvent · EmergencyShelter)")}
           </h2>
           <p className="mb-6 text-slate-500">
-            Dữ liệu cảnh báo thiên tai, sự kiện khẩn cấp công khai và điểm sơ tán sẵn sàng trong chuẩn JSON-LD / keyValues.
+            {uiCopy("Dữ liệu cảnh báo thiên tai, sự kiện khẩn cấp công khai và điểm sơ tán sẵn sàng trong chuẩn JSON-LD / keyValues.")}
           </p>
           {renderGroup(SOS_DOMAIN_ENDPOINTS)}
         </section>
 
         <section id="pddl" className="mx-auto mb-14 max-w-6xl scroll-mt-24 space-y-4 px-4">
-          <h2 className="text-2xl font-bold text-slate-900">Giấy phép dữ liệu mở PDDL 1.0 & Python Client</h2>
+          <h2 className="text-2xl font-bold text-slate-900">{uiCopy("Giấy phép dữ liệu mở PDDL 1.0 & Python Client")}</h2>
           <p className="text-slate-600">
-            Mọi phản hồi từ /v1/public/ngsi-ld/v1/* đều gắn X-Data-License: PDDL-1.0 và Link rel="license" riêng biệt với mảng @context JSON-LD để tương thích hoàn toàn với PyLD và ngsildclient.
+            {uiCopy("Mọi phản hồi từ /v1/public/ngsi-ld/v1/* đều gắn X-Data-License: PDDL-1.0 và Link rel=\"license\" riêng biệt với mảng @context JSON-LD để tương thích hoàn toàn với PyLD và ngsildclient.")}
           </p>
           <div className="overflow-hidden rounded-2xl bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-              <span className="text-xs text-slate-400">HTTP Response Headers</span>
+              <span className="text-xs text-slate-400">{uiCopy("HTTP Response Headers")}</span>
               <CopyButton text={PDDL_HEADERS_SAMPLE} />
             </div>
             <pre className="overflow-x-auto p-4 text-xs text-slate-200">
@@ -542,7 +546,7 @@ export default function ApiDocsPage() {
           </div>
           <div className="overflow-hidden rounded-2xl bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">
-              <span className="text-xs text-slate-400">Python (ngsildclient & PyLD)</span>
+              <span className="text-xs text-slate-400">{uiCopy("Python (ngsildclient & PyLD)")}</span>
               <CopyButton text={PYTHON_NGSI_SAMPLE} />
             </div>
             <pre className="overflow-x-auto p-4 text-xs text-slate-200">
@@ -555,10 +559,10 @@ export default function ApiDocsPage() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
             <div className="flex items-center gap-2 text-amber-800">
               <ShieldAlert size={18} />
-              <h2 className="font-semibold">Chỉ xuất bản API đọc NGSI-LD cho dữ liệu mở Tầng 3</h2>
+              <h2 className="font-semibold">{uiCopy("Chỉ xuất bản API đọc NGSI-LD cho dữ liệu mở Tầng 3")}</h2>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-amber-900">
-              Các API vận hành khẩn cấp nội bộ (quản lý EOP, điều phối lực lượng, SITREP, AAR, phiên đăng nhập) thuộc phạm vi điều hành được bảo vệ bởi SynapseDX workspace và không mở qua tài liệu Open Data này. Mọi ứng dụng tích hợp dữ liệu mở Tầng 3 sử dụng duy nhất giao thức ETSI NGSI-LD v1.
+              {uiCopy("Các API vận hành khẩn cấp nội bộ (quản lý EOP, điều phối lực lượng, SITREP, AAR, phiên đăng nhập) thuộc phạm vi điều hành được bảo vệ bởi SynapseDX workspace và không mở qua tài liệu Open Data này. Mọi ứng dụng tích hợp dữ liệu mở Tầng 3 sử dụng duy nhất giao thức ETSI NGSI-LD v1.")}
             </p>
           </div>
         </section>

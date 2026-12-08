@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy } from "../lib/product-copy";
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { escapeHtml } from '../lib/escapeHtml';
@@ -95,9 +96,9 @@ const VndmsHazardLayer: React.FC<Props> = ({ map, hazards }) => {
 export default VndmsHazardLayer;
 
 // ── Legend (optional standalone component) ───────────────────────────────────
-export const VndmsLegend: React.FC = () => (
+export const VndmsLegend: React.FC = () => { const uiCopy = useProductCopy(); return (
   <div className="bg-white/95 border border-slate-200 rounded-lg shadow px-3 py-2 text-xs">
-    <div className="font-bold text-slate-800 mb-1.5">Chú giải thiên tai</div>
+    <div className="font-bold text-slate-800 mb-1.5">{uiCopy("Chú giải thiên tai")}</div>
     {[
       { color: TYPE_COLOR.water_level, label: 'Mực nước' },
       { color: TYPE_COLOR.warning_rain, label: 'Mưa' },
@@ -113,4 +114,4 @@ export const VndmsLegend: React.FC = () => (
       </div>
     ))}
   </div>
-);
+); };

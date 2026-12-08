@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy } from "../lib/product-copy";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
@@ -83,6 +84,7 @@ const capabilities = [
 ];
 
 const HomePage = () => {
+  const uiCopy = useProductCopy();
     const [activeEvents, setActiveEvents] = useState<number | null>(null);
     const [activeHazards, setActiveHazards] = useState<number | null>(null);
     const [criticalHazards, setCriticalHazards] = useState<number | null>(null);
@@ -148,19 +150,16 @@ const HomePage = () => {
                         <div className="space-y-6">
                             <div className="inline-flex items-center gap-2 px-3 py-1 bg-red-100 text-red-700 rounded-full text-sm font-medium">
                                 <Siren className="w-4 h-4" />
-                                Điều hành khẩn cấp
+                                {uiCopy("Điều hành khẩn cấp")}
                             </div>
                             <h1 className="text-4xl md:text-5xl font-bold text-slate-900 leading-tight">
-                                Ứng phó thiên tai{" "}
+                                {uiCopy("Ứng phó thiên tai")}{" "}
                                 <span className="bg-gradient-to-r from-red-500 to-orange-500 bg-clip-text text-transparent">
-                                    nhanh và có tổ chức
+                                    {uiCopy("nhanh và có tổ chức")}
                                 </span>
                             </h1>
                             <p className="text-lg text-slate-600 leading-relaxed">
-                                SynapseCity SOS hợp nhất cảnh báo thiên tai, sự kiện
-                                khẩn cấp, kế hoạch ứng phó (EOP), điều phối nguồn
-                                lực, SITREP và báo cáo sau sự kiện trong một trung
-                                tâm chỉ huy duy nhất.
+                                {uiCopy("SynapseCity SOS hợp nhất cảnh báo thiên tai, sự kiện khẩn cấp, kế hoạch ứng phó (EOP), điều phối nguồn lực, SITREP và báo cáo sau sự kiện trong một trung tâm chỉ huy duy nhất.")}
                             </p>
                             <div className="flex flex-wrap gap-3 pt-2">
                                 <a
@@ -168,14 +167,14 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center whitespace-nowrap px-6 py-3 text-white font-semibold rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-shadow"
                                 >
                                     <Siren className="w-4 h-4 mr-2 shrink-0" />
-                                    Vào không gian làm việc
+                                    {uiCopy("Vào không gian làm việc")}
                                 </a>
                                 <Link
                                     to="/map"
                                     className="inline-flex items-center justify-center whitespace-nowrap px-6 py-3 border border-slate-200 text-slate-700 rounded-full hover:border-red-400 hover:text-red-600 transition-colors"
                                 >
                                     <MapPin className="w-4 h-4 mr-2 shrink-0" />
-                                    Bản đồ nguy cơ
+                                    {uiCopy("Bản đồ nguy cơ")}
                                 </Link>
                                 <a
                                     href={LINKS.androidApk}
@@ -184,7 +183,7 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center px-6 py-3 bg-slate-900 text-white font-semibold rounded-full hover:bg-slate-800 transition-colors shadow-lg"
                                 >
                                     <Download className="w-4 h-4 mr-2" />
-                                    Tải APK Android
+                                    {uiCopy("Tải APK Android")}
                                 </a>
                             </div>
                         </div>
@@ -193,11 +192,11 @@ const HomePage = () => {
                             <div className="rounded-2xl bg-gradient-to-br from-slate-900 via-red-900 to-orange-700 p-6 shadow-2xl text-white">
                                 <div className="flex items-center justify-between mb-5">
                                     <span className="text-sm font-semibold">
-                                        Tình hình vận hành
+                                        {uiCopy("Tình hình vận hành")}
                                     </span>
                                     <span className="flex items-center gap-1.5 text-xs font-medium text-red-100">
                                         <span className="w-2 h-2 rounded-full bg-red-400" />
-                                        CẬP NHẬT
+                                        {uiCopy("CẬP NHẬT")}
                                     </span>
                                 </div>
                                 <div className="grid grid-cols-1 gap-3">
@@ -207,7 +206,7 @@ const HomePage = () => {
                                             className="flex items-center justify-between rounded-lg bg-white/10 px-4 py-3"
                                         >
                                             <span className="text-sm text-white/85">
-                                                {stat.label}
+                                                {uiCopy(stat.label)}
                                             </span>
                                             <span className="text-2xl font-bold">
                                                 {stat.value}
@@ -216,8 +215,7 @@ const HomePage = () => {
                                     ))}
                                 </div>
                                 <p className="mt-5 text-xs text-white/70">
-                                    Số liệu lấy trực tiếp từ API sự kiện khẩn cấp
-                                    và cảnh báo thiên tai của SOS.
+                                    {uiCopy("Số liệu lấy trực tiếp từ API sự kiện khẩn cấp và cảnh báo thiên tai của SOS.")}
                                 </p>
                             </div>
                         </div>
@@ -229,11 +227,10 @@ const HomePage = () => {
                     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                         <div className="text-center mb-14">
                             <h2 className="text-3xl md:text-4xl font-bold mb-4 text-slate-900">
-                                Năng lực điều hành khẩn cấp
+                                {uiCopy("Năng lực điều hành khẩn cấp")}
                             </h2>
                             <p className="text-lg text-slate-600">
-                                Từ chuẩn bị, ứng phó đến phục hồi — tất cả trong
-                                một luồng nghiệp vụ.
+                                {uiCopy("Từ chuẩn bị, ứng phó đến phục hồi — tất cả trong một luồng nghiệp vụ.")}
                             </p>
                         </div>
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -244,16 +241,16 @@ const HomePage = () => {
                                 >
                                     <capability.icon className="w-8 h-8 text-red-500 mb-4" />
                                     <h3 className="text-lg font-semibold text-slate-900 mb-2">
-                                        {capability.title}
+                                        {uiCopy(capability.title)}
                                     </h3>
                                     <p className="text-slate-600 text-sm flex-1">
-                                        {capability.description}
+                                        {uiCopy(capability.description)}
                                     </p>
                                     <a
                                         href={capability.to}
                                         className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-red-600 hover:text-red-700"
                                     >
-                                        {capability.cta}
+                                        {uiCopy(capability.cta)}
                                         <ArrowRight className="w-4 h-4" />
                                     </a>
                                 </div>
@@ -268,17 +265,16 @@ const HomePage = () => {
                         <div className="space-y-5">
                             <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-100 text-amber-700 rounded-full text-sm font-medium">
                                 <ShieldAlert className="w-4 h-4" />
-                                Dành cho người dân
+                                {uiCopy("Dành cho người dân")}
                             </div>
                             <h2 className="text-3xl md:text-4xl font-bold text-slate-900 leading-tight">
-                                Bản đồ cảnh báo thiên tai{" "}
+                                {uiCopy("Bản đồ cảnh báo thiên tai")}{" "}
                                 <span className="bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
-                                    công khai
+                                    {uiCopy("công khai")}
                                 </span>
                             </h2>
                             <p className="text-lg text-slate-600 leading-relaxed">
-                                Theo dõi mưa, gió, lũ và mực nước từ dữ liệu VNDMS đã nhập,
-                                xem các chiến dịch cứu hộ đang diễn ra và tìm nơi trú ẩn gần nhất.
+                                {uiCopy("Theo dõi mưa, gió, lũ và mực nước từ dữ liệu VNDMS đã nhập, xem các chiến dịch cứu hộ đang diễn ra và tìm nơi trú ẩn gần nhất.")}
                             </p>
                             <div className="flex flex-col sm:flex-row gap-4">
                                 <Link
@@ -286,20 +282,20 @@ const HomePage = () => {
                                     className="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-semibold rounded-full shadow-lg hover:shadow-xl transition-all"
                                 >
                                     <MapPin className="w-4 h-4 mr-2" />
-                                    Mở bản đồ nguy cơ
+                                    {uiCopy("Mở bản đồ nguy cơ")}
                                 </Link>
                                 <a
                                     href="tel:114"
                                     className="inline-flex items-center justify-center px-6 py-3 border border-red-200 text-red-600 font-semibold rounded-full hover:bg-red-50 transition-colors"
                                 >
                                     <Phone className="w-4 h-4 mr-2" />
-                                    Gọi 114
+                                    {uiCopy("Gọi 114")}
                                 </a>
                             </div>
                         </div>
                         <div className="bg-white rounded-2xl border border-amber-100 shadow-xl p-6 space-y-4">
                             <h3 className="text-lg font-semibold text-slate-900">
-                                Trên bản đồ công khai
+                                {uiCopy("Trên bản đồ công khai")}
                             </h3>
                             {[
                                 "Cảnh báo lũ, bão, sạt lở và động đất",
@@ -323,24 +319,23 @@ const HomePage = () => {
                 <section className="bg-slate-50 py-20 border-t border-slate-100">
                     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-8">
                         <h2 className="text-3xl md:text-5xl font-bold text-slate-900">
-                            Sẵn sàng cho mùa mưa bão
+                            {uiCopy("Sẵn sàng cho mùa mưa bão")}
                         </h2>
                         <p className="text-xl text-slate-600 max-w-2xl mx-auto">
-                            Bắt đầu từ bảng chuẩn bị, chuyển sang điều phối khi
-                            thiên tai xảy ra và khép lại bằng báo cáo sau sự kiện.
+                            {uiCopy("Bắt đầu từ bảng chuẩn bị, chuyển sang điều phối khi thiên tai xảy ra và khép lại bằng báo cáo sau sự kiện.")}
                         </p>
                         <div className="flex flex-col sm:flex-row gap-6 justify-center pt-4">
                             <a
                                 href={SOS_WORKSPACE_URL}
                                 className="inline-flex items-center justify-center whitespace-nowrap px-8 py-4 text-white font-bold text-lg rounded-full bg-gradient-to-r from-red-600 to-orange-500 shadow-lg hover:shadow-xl transition-all"
                             >
-                                Mở không gian làm việc
+                                {uiCopy("Mở không gian làm việc")}
                             </a>
                             <Link
                                 to="/docs"
                                 className="inline-flex items-center justify-center px-8 py-4 border-2 border-slate-300 text-slate-700 font-bold text-lg rounded-full hover:border-red-400 hover:text-red-600 transition-all"
                             >
-                                Tài liệu API
+                                {uiCopy("Tài liệu API")}
                             </Link>
                         </div>
                     </div>
@@ -350,15 +345,13 @@ const HomePage = () => {
                 <section className="bg-white py-16">
                     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
                         <div className="inline-block px-4 py-1 bg-rose-100 text-rose-700 rounded-full text-sm font-medium">
-                            Mã nguồn mở
+                            {uiCopy("Mã nguồn mở")}
                         </div>
                         <h2 className="text-3xl md:text-4xl font-bold text-slate-900">
-                            Cùng xây dựng năng lực ứng phó
+                            {uiCopy("Cùng xây dựng năng lực ứng phó")}
                         </h2>
                         <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-                            SynapseCity SOS là dự án mã nguồn mở. Bạn có thể đóng
-                            góp mã, báo lỗi hoặc bổ sung kịch bản ứng phó cho
-                            cộng đồng.
+                            {uiCopy("SynapseCity SOS là dự án mã nguồn mở. Bạn có thể đóng góp mã, báo lỗi hoặc bổ sung kịch bản ứng phó cho cộng đồng.")}
                         </p>
                         <div className="flex flex-col sm:flex-row gap-6 justify-center pt-2">
                             <a
@@ -367,7 +360,7 @@ const HomePage = () => {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center justify-center gap-3 px-8 py-4 bg-slate-900 text-white font-bold rounded-full hover:bg-slate-800 transition-all"
                             >
-                                Xem mã nguồn
+                                {uiCopy("Xem mã nguồn")}
                             </a>
                             <a
                                 href="https://github.com/vku-open-source-2026/SynapseCitySOS/issues"
@@ -375,7 +368,7 @@ const HomePage = () => {
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center justify-center gap-3 px-8 py-4 bg-white border border-slate-200 text-slate-700 font-bold rounded-full hover:border-red-300 hover:text-red-600 transition-all"
                             >
-                                Báo lỗi
+                                {uiCopy("Báo lỗi")}
                             </a>
                         </div>
                         <div className="flex flex-wrap items-center justify-center gap-6 pt-4 text-sm text-slate-500">
@@ -385,7 +378,7 @@ const HomePage = () => {
                                 rel="noopener noreferrer"
                                 className="hover:text-red-600 transition-colors"
                             >
-                                Mã nguồn: Apache 2.0
+                                {uiCopy("Mã nguồn: Apache 2.0")}
                             </a>
                             <span className="text-slate-400">·</span>
                             <a
@@ -394,7 +387,7 @@ const HomePage = () => {
                                 rel="noopener noreferrer"
                                 className="hover:text-red-600 transition-colors"
                             >
-                                Dữ liệu: OGL v3.0
+                                {uiCopy("Dữ liệu: OGL v3.0")}
                             </a>
                         </div>
                     </div>

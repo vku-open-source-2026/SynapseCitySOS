@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
+import { useProductCopy } from "../lib/product-copy";
 import React from "react";
 // import { Link } from 'react-router-dom';
 import Footer from "../components/Footer";
@@ -25,6 +26,7 @@ const teamMembers: TeamMember[] = [
 ];
 
 const AboutUs: React.FC = () => {
+  const uiCopy = useProductCopy();
     return (
         <div className="min-h-screen flex flex-col bg-white">
             <Header />
@@ -33,11 +35,10 @@ const AboutUs: React.FC = () => {
             <section className="pt-32 pb-16 px-6">
                 <div className="container mx-auto max-w-4xl text-center">
                     <h1 className="text-4xl md:text-5xl font-semibold text-slate-800 mb-4">
-                        Về <span className="text-sky-500">SynapseCity SOS</span>
+                        {uiCopy("Về")}{" "} <span className="text-sky-500">{uiCopy("SynapseCity SOS")}</span>
                     </h1>
                     <p className="text-lg text-slate-500 max-w-2xl mx-auto">
-                        Nền tảng điều hành khẩn cấp mã nguồn mở: chuẩn bị, ứng phó
-                        và phục hồi sau thiên tai
+                        {uiCopy("Nền tảng điều hành khẩn cấp mã nguồn mở: chuẩn bị, ứng phó và phục hồi sau thiên tai")}
                     </p>
                 </div>
             </section>
@@ -47,19 +48,13 @@ const AboutUs: React.FC = () => {
                 <div className="container mx-auto max-w-3xl">
                     <div className="bg-sky-50/50 rounded-2xl p-8 md:p-12">
                         <h2 className="text-2xl font-semibold text-slate-700 mb-4">
-                            Sứ mệnh của chúng tôi
+                            {uiCopy("Sứ mệnh của chúng tôi")}
                         </h2>
                         <p className="text-slate-600 leading-relaxed mb-4">
-                            SynapseCity SOS giúp chính quyền địa phương và các đội
-                            ứng cứu theo dõi thiên tai, điều hành sự kiện khẩn cấp
-                            và phối hợp nguồn lực cứu hộ trên một nền tảng duy nhất.
+                            {uiCopy("SynapseCity SOS giúp chính quyền địa phương và các đội ứng cứu theo dõi thiên tai, điều hành sự kiện khẩn cấp và phối hợp nguồn lực cứu hộ trên một nền tảng duy nhất.")}
                         </p>
                         <p className="text-slate-600 leading-relaxed">
-                            Chúng tôi cung cấp cảnh báo lũ, bão, sạt lở và dữ liệu
-                            VNDMS đã nhập, kế hoạch ứng phó (EOP), điều
-                            phối cứu hộ, SITREP và báo cáo sau sự kiện — được phát
-                            triển theo các chuẩn mở để đảm bảo minh bạch và dễ tiếp
-                            cận.
+                            {uiCopy("Chúng tôi cung cấp cảnh báo lũ, bão, sạt lở và dữ liệu VNDMS đã nhập, kế hoạch ứng phó (EOP), điều phối cứu hộ, SITREP và báo cáo sau sự kiện — được phát triển theo các chuẩn mở để đảm bảo minh bạch và dễ tiếp cận.")}
                         </p>
                     </div>
                 </div>
@@ -69,7 +64,7 @@ const AboutUs: React.FC = () => {
             <section className="py-12 px-6">
                 <div className="container mx-auto max-w-3xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-8">
-                        Tính năng
+                        {uiCopy("Tính năng")}
                     </h2>
                     <div className="grid md:grid-cols-2 gap-4">
                         {[
@@ -96,10 +91,10 @@ const AboutUs: React.FC = () => {
             <section className="py-16 px-6 bg-slate-50/50">
                 <div className="container mx-auto max-w-4xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-3">
-                        Đội ngũ
+                        {uiCopy("Đội ngũ")}
                     </h2>
                     <p className="text-slate-500 text-center mb-10">
-                        Các bạn sinh viên VKU đam mê mã nguồn mở
+                        {uiCopy("Các bạn sinh viên VKU đam mê mã nguồn mở")}
                     </p>
                     <div className="grid md:grid-cols-3 gap-6">
                         {teamMembers.map((member, idx) => (
@@ -149,10 +144,10 @@ const AboutUs: React.FC = () => {
             <section className="py-16 px-6">
                 <div className="container mx-auto max-w-4xl">
                     <h2 className="text-2xl font-semibold text-slate-700 text-center mb-3">
-                        Đơn vị đồng hành
+                        {uiCopy("Đơn vị đồng hành")}
                     </h2>
                     <p className="text-slate-500 text-center mb-10">
-                        Nhận được sự ủng hộ từ các tổ chức tin tưởng vào mã nguồn mở
+                        {uiCopy("Nhận được sự ủng hộ từ các tổ chức tin tưởng vào mã nguồn mở")}
                     </p>
                     <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16">
                         <a
@@ -169,7 +164,7 @@ const AboutUs: React.FC = () => {
                                 />
                             </div>
                             <span className="mt-3 text-sm text-slate-400">
-                                Đại học VKU
+                                {uiCopy("Đại học VKU")}
                             </span>
                         </a>
 
@@ -187,7 +182,7 @@ const AboutUs: React.FC = () => {
                                 />
                             </div>
                             <span className="mt-3 text-sm text-slate-400">
-                                CLB IT VKU
+                                {uiCopy("CLB IT VKU")}
                             </span>
                         </a>
 
@@ -200,12 +195,12 @@ const AboutUs: React.FC = () => {
                             <div className="bg-white rounded-xl p-6 border border-slate-100 hover:border-sky-200 transition-colors">
                                 <img
                                     src="/olp-icpc-logo.svg"
-                                    alt="OLP-ICPC VKU"
+                                    alt={uiCopy("OLP-ICPC VKU")}
                                     className="h-16 w-auto object-contain opacity-80 group-hover:opacity-100 transition-opacity"
                                 />
                             </div>
                             <span className="mt-3 text-sm text-slate-400">
-                                Đội tuyển OLP-ICPC VKU
+                                {uiCopy("Đội tuyển OLP-ICPC VKU")}
                             </span>
                         </a>
                     </div>
@@ -216,7 +211,7 @@ const AboutUs: React.FC = () => {
             <section className="py-12 px-6">
                 <div className="container mx-auto max-w-2xl text-center">
                     <p className="text-slate-500 mb-6">
-                        SynapseCity SOS là dự án mở. Mọi đóng góp đều được trân trọng!
+                        {uiCopy("SynapseCity SOS là dự án mở. Mọi đóng góp đều được trân trọng!")}
                     </p>
                     <div className="flex flex-wrap justify-center gap-3">
                         <a
@@ -232,13 +227,13 @@ const AboutUs: React.FC = () => {
                             >
                                 <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
                             </svg>
-                            GitHub
+                            {uiCopy("GitHub")}
                         </a>
                         <Link
                             to="/docs"
                             className="inline-flex items-center gap-2 bg-sky-500 text-white px-5 py-2.5 rounded-lg text-sm font-medium hover:bg-sky-600 transition-colors"
                         >
-                            Tài liệu API
+                            {uiCopy("Tài liệu API")}
                         </Link>
                         {/* <Link
                             to="/map"
@@ -254,23 +249,23 @@ const AboutUs: React.FC = () => {
             <section className="py-6 px-6 border-t border-slate-100">
                 <div className="container mx-auto max-w-4xl text-center">
                     <p className="text-slate-400 text-xs">
-                        Mã nguồn theo giấy phép{" "}
+                        {uiCopy("Mã nguồn theo giấy phép")}{" "}
                         <a
                             href="https://www.apache.org/licenses/LICENSE-2.0"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sky-500 hover:underline"
                         >
-                            Apache 2.0
+                            {uiCopy("Apache 2.0")}
                         </a>{" "}
-                        · Dữ liệu theo giấy phép{" "}
+                        {uiCopy("· Dữ liệu theo giấy phép")}{" "}
                         <a
                             href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-sky-500 hover:underline"
                         >
-                            Open Government Licence v3.0 (OGL)
+                            {uiCopy("Open Government Licence v3.0 (OGL)")}
                         </a>
                     </p>
                 </div>

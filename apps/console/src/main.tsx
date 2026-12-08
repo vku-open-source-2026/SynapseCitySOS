@@ -7,12 +7,12 @@ import 'leaflet/dist/leaflet.css';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createRouter } from '@tanstack/react-router';
 import { queryClient } from './lib/queryClient';
+import { ProductLanguageProvider } from './lib/product-copy';
 
 // Import the generated route tree
 import { routeTree } from './routeTree.gen';
 
 document.documentElement.dataset.product = 'sos';
-document.title = 'SynapseCity SOS · Emergency Command';
 
 function getRootElement() {
   const existingRoot = document.getElementById('root');
@@ -46,7 +46,9 @@ declare module '@tanstack/react-router' {
 ReactDOM.createRoot(getRootElement()).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <ProductLanguageProvider>
+        <RouterProvider router={router} />
+      </ProductLanguageProvider>
     </QueryClientProvider>
   </React.StrictMode>,
 )

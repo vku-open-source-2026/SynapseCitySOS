@@ -6,6 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBars, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { CircleAlert, LogIn } from "lucide-react";
 import { BrandSymbol } from "./BrandSymbol";
+import { useProductCopy, useProductLanguage } from "../lib/product-copy";
 import { SOS_WORKSPACE_URL } from "../lib/workspace";
 
 interface NavigationItem {
@@ -40,6 +41,9 @@ const navigationItems: NavigationItem[] = [
 ];
 
 const Header: React.FC = () => {
+    const { lang, toggleLanguage } = useProductLanguage();
+    const uiCopy = useProductCopy();
+    const switchLanguage = lang === 'vi' ? 'Switch to English' : 'Chuyển sang tiếng Việt';
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
     const toggleMobileMenu = useCallback(() => {
@@ -58,8 +62,8 @@ const Header: React.FC = () => {
                     <Link to="/" onClick={closeMobileMenu} className="flex items-center gap-2.5">
                         <BrandSymbol className="h-9 w-9 shrink-0" />
                         <div className="ml-0">
-                            <h1 className="text-xl font-bold font-montserrat text-[#EA580C]">SynapseCity SOS</h1>
-                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">EMERGENCY COMMAND</span>
+                            <h1 className="text-xl font-bold font-montserrat text-[#EA580C]">{uiCopy("SynapseCity SOS")}</h1>
+                            <span className="text-[10px] font-semibold tracking-[0.18em] text-amber-700">{uiCopy("EMERGENCY COMMAND")}</span>
                         </div>
                     </Link>
                 </div>
@@ -69,7 +73,7 @@ const Header: React.FC = () => {
                     type="button"
                     className="text-xl hidden max-lg:block absolute right-4 text-[#6C7580] cursor-pointer hover:text-[#4FACFE] transition-colors"
                     onClick={toggleMobileMenu}
-                    aria-label="Chuyển đổi menu trên di động"
+                    aria-label={uiCopy("Chuyển đổi menu trên di động")}
                     aria-expanded={isMobileMenuOpen}
                 >
                     <FontAwesomeIcon icon={faBars} />
@@ -88,7 +92,7 @@ const Header: React.FC = () => {
                         type="button"
                         className="absolute top-6 right-6 text-3xl text-[#6C7580] hidden max-lg:block cursor-pointer hover:text-[#4FACFE] transition-colors"
                         onClick={closeMobileMenu}
-                        aria-label="Đóng menu trên di động"
+                        aria-label={uiCopy("Đóng menu trên di động")}
                     >
                         <FontAwesomeIcon icon={faXmark} />
                     </button>
@@ -112,7 +116,7 @@ const Header: React.FC = () => {
                                     z-70"
                                 >
                                     <span className="text-white font-semibold text-center">
-                                        {item.label}
+                                        {uiCopy(item.label)}
                                     </span>
                                 </Link>
                             );
@@ -127,7 +131,7 @@ const Header: React.FC = () => {
                                     className="ml-8 text-base text-[#6C7580] max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-[#4FACFE] transition-colors flex items-center gap-1.5"
                                 >
                                     <LogIn className="w-4 h-4" />
-                                    {item.label}
+                                    {uiCopy(item.label)}
                                 </a>
                             );
                         }
@@ -141,7 +145,7 @@ const Header: React.FC = () => {
                                     className="ml-8 text-base text-amber-600 max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-amber-700 transition-colors flex items-center gap-1.5 font-medium"
                                 >
                                     <CircleAlert className="w-4 h-4" />
-                                    {item.label}
+                                    {uiCopy(item.label)}
                                 </Link>
                             );
                         }
@@ -153,10 +157,19 @@ const Header: React.FC = () => {
                                 onClick={closeMobileMenu}
                                 className="ml-8 text-base text-[#6C7580] max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-[#4FACFE] transition-colors"
                             >
-                                {item.label}
+                                {uiCopy(item.label)}
                             </Link>
                         );
                     })}
+
+                    <a href={`https://synapsedx.sbs/wiki/sos?lang=${lang}`} onClick={closeMobileMenu}
+                        className="ml-8 text-base text-[#6C7580] max-lg:ml-2 max-lg:my-2 hover:text-orange-700">
+                        {lang === "vi" ? uiCopy("Hướng dẫn") : uiCopy("User guide")}
+                    </a>
+                    <button type="button" onClick={toggleLanguage} aria-label={switchLanguage} title={switchLanguage}
+                        className="ml-4 min-h-11 min-w-11 rounded-lg font-semibold text-slate-700 hover:bg-orange-50 max-lg:ml-0">
+                        {lang === "vi" ? "EN" : "VI"}
+                    </button>
 
                     {/* Public cross-product navigation only (never an API dependency). */}
                     <a
@@ -166,7 +179,7 @@ const Header: React.FC = () => {
                         onClick={closeMobileMenu}
                         className="ml-8 text-base text-[#6C7580] max-lg:text-lg max-lg:ml-2 max-lg:my-2 hover:text-[#4FACFE] transition-colors"
                     >
-                        SynapseCity
+                        {uiCopy("SynapseCity")}
                     </a>
                 </nav>
             </div>
