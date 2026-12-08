@@ -5,9 +5,11 @@ Source code is licensed under the Apache License, Version 2.0. A complete copy
 of the license is provided in LICENSE. The license grants the rights to use,
 modify, and distribute this software, subject to the terms in that file.
 
-Published emergency-operation datasets that are served as open data are
-intended to be dedicated under the Open Government Licence v3.0 (OGL-3.0):
-https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
+SynapseCitySOS makes its rights in the datasets it publishes as open data
+available under the Open Data Commons Public Domain Dedication and License
+(PDDL) v1.0: https://opendatacommons.org/licenses/pddl/1.0/
+Material from third-party sources, including NCHMF and VNDMS bulletins,
+remains subject to the source's terms.
 
 Team: VKU.VIC
 Members:

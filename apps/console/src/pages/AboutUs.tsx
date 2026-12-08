@@ -257,16 +257,15 @@ const AboutUs: React.FC = () => {
                             className="text-sky-500 hover:underline"
                         >
                             {uiCopy("Apache 2.0")}
-                        </a>{" "}
-                        {uiCopy("· Dữ liệu theo giấy phép")}{" "}
-                        <a
-                            href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        </a>
+                        {" · "}
+                        <Link
+                            to="/docs"
+                            hash="pddl"
                             className="text-sky-500 hover:underline"
                         >
-                            {uiCopy("Open Government Licence v3.0 (OGL)")}
-                        </a>
+                            {uiCopy("Dữ liệu mở: PDDL 1.0")}
+                        </Link>
                     </p>
                 </div>
             </section>

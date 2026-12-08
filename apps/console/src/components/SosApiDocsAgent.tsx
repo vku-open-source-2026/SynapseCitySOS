@@ -112,7 +112,7 @@ async function askSosAiAgent(args: {
 
   const systemPrompt = [
     "You are the SynapseCitySOS Open Data NGSI-LD API Assistant.",
-    "ALL open data on Tier-3 uses ETSI NGSI-LD v1 + ODC PDDL-1.0 exclusively.",
+    "The Tier-3 open data API uses ETSI NGSI-LD v1. ODC PDDL 1.0 covers SynapseCitySOS's rights in its published open datasets. Third-party material such as NCHMF and VNDMS bulletins is subject to the source's terms.",
     `Mode: ${mode === "call" ? "Call API Helper" : "Test API Helper"}.`,
     `Base URL: ${PUBLIC_SOS_API_BASE_URL}`,
     `Endpoints: ${JSON.stringify(catalogSummary)}`,

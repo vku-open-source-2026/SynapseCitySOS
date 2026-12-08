@@ -381,14 +381,13 @@ const HomePage = () => {
                                 {uiCopy("Mã nguồn: Apache 2.0")}
                             </a>
                             <span className="text-slate-400">·</span>
-                            <a
-                                href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
-                                target="_blank"
-                                rel="noopener noreferrer"
+                            <Link
+                                to="/docs"
+                                hash="pddl"
                                 className="hover:text-red-600 transition-colors"
                             >
-                                {uiCopy("Dữ liệu: OGL v3.0")}
-                            </a>
+                                {uiCopy("Dữ liệu mở: PDDL 1.0")}
+                            </Link>
                         </div>
                     </div>
                 </section>

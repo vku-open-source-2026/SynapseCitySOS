@@ -35,11 +35,13 @@ import {
   type SosTestInput,
 } from "../lib/sosNgsiCatalog";
 
+const PDDL_LICENSE_URL = "https://opendatacommons.org/licenses/pddl/1.0/";
+
 const PDDL_HEADERS_SAMPLE = `HTTP/1.1 200 OK
 Content-Type: application/ld+json; charset=utf-8
 X-Data-License: PDDL-1.0
 X-LDS-License: PDDL-1.0
-Link: <https://opendatacommons.org/licenses/pddl/1.0/>; rel="license", <https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"
+Link: <${PDDL_LICENSE_URL}>; rel="license", <https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld>; rel="http://www.w3.org/ns/json-ld#context"; type="application/ld+json"
 NGSILD-Results-Count: 1`;
 
 const PYTHON_NGSI_SAMPLE = `import requests
@@ -482,7 +484,7 @@ export default function ApiDocsPage() {
               {uiCopy("SynapseCity SOS NGSI-LD Open API")}
             </h1>
             <p className="mx-auto max-w-2xl text-lg text-slate-600">
-              {uiCopy("100% API dữ liệu mở của SynapseCity SOS (cảnh báo thiên tai HazardAlert, sự kiện khẩn cấp EmergencyEvent và điểm sơ tán EmergencyShelter) được xuất theo chuẩn ETSI NGSI-LD v1 và cấp phép ODC PDDL 1.0.")}
+              {uiCopy("API dữ liệu mở của SynapseCity SOS cung cấp cảnh báo thiên tai (HazardAlert), sự kiện khẩn cấp (EmergencyEvent) và điểm sơ tán (EmergencyShelter) theo chuẩn ETSI NGSI-LD v1.")}
             </p>
           </div>
 
@@ -533,7 +535,17 @@ export default function ApiDocsPage() {
         <section id="pddl" className="mx-auto mb-14 max-w-6xl scroll-mt-24 space-y-4 px-4">
           <h2 className="text-2xl font-bold text-slate-900">{uiCopy("Giấy phép dữ liệu mở PDDL 1.0 & Python Client")}</h2>
           <p className="text-slate-600">
-            {uiCopy("Mọi phản hồi từ /v1/public/ngsi-ld/v1/* đều gắn X-Data-License: PDDL-1.0 và Link rel=\"license\" riêng biệt với mảng @context JSON-LD để tương thích hoàn toàn với PyLD và ngsildclient.")}
+            {uiCopy("ODC PDDL 1.0 áp dụng cho các quyền của SynapseCity SOS đối với các bộ dữ liệu mà dự án công bố dưới dạng dữ liệu mở. Nội dung từ bên thứ ba, bao gồm bản tin NCHMF và VNDMS, tuân theo điều khoản của nguồn cung cấp.")}
+          </p>
+          <a
+            href={PDDL_LICENSE_URL}
+            className="inline-block text-sky-700 underline"
+            rel="license"
+          >
+            {uiCopy("Toàn văn giấy phép ODC PDDL 1.0")}
+          </a>
+          <p className="text-slate-600">
+            {uiCopy("Phản hồi dữ liệu từ /v1/public/ngsi-ld/v1/* có header X-Data-License: PDDL-1.0 và Link rel=\"license\" tách riêng khỏi mảng @context JSON-LD.")}
           </p>
           <div className="overflow-hidden rounded-2xl bg-slate-900">
             <div className="flex items-center justify-between border-b border-slate-700 px-4 py-2">

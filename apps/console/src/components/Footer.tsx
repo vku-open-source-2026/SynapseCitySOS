@@ -85,14 +85,13 @@ const Footer = () => {
                         >
                             {uiCopy("Apache 2.0 (Mã nguồn)")}
                         </a>
-                        <a
-                            href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        <Link
+                            to="/docs"
+                            hash="pddl"
                             className="text-sm text-[#6C7580] flex w-fit items-center space-x-2 capitalize hover:underline"
                         >
-                            {uiCopy("OGL (Dữ liệu)")}
-                        </a>
+                            {uiCopy("PDDL 1.0 (Dữ liệu mở)")}
+                        </Link>
                     </div>
                 </div>
             </div>
@@ -107,16 +106,14 @@ const Footer = () => {
                     >
                         {uiCopy("Apache 2.0")}
                     </a>
-                    {uiCopy(". Dữ liệu theo giấy phép")}{" "}
-                    <a
-                        href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"
-                        target="_blank"
-                        rel="noopener noreferrer"
+                    {" · "}
+                    <Link
+                        to="/docs"
+                        hash="pddl"
                         className="text-blue-500 hover:underline"
                     >
-                        OGL
-                    </a>
-                    .
+                        {uiCopy("Dữ liệu mở: PDDL 1.0")}
+                    </Link>
                 </p>
                 <p className="mt-2 text-center text-xs text-[#6C7580]">
                     {uiCopy("Font Awesome Free by Fonticons, Inc. and contributors — CC-BY-4.0 and MIT.")}{" "}

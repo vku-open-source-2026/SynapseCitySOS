@@ -231,4 +231,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.m
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD-PARTY.md](THIRD-PARTY.md) for third-party attributions.
+The source code is licensed under the [Apache License 2.0](LICENSE).
+SynapseCitySOS makes its rights in the datasets it publishes as open data
+available under [ODC PDDL 1.0](https://opendatacommons.org/licenses/pddl/1.0/).
+Third-party material, including NCHMF and VNDMS bulletins, is subject to the
+source's terms. See [NOTICE](NOTICE) for the data notice and
+[THIRD-PARTY.md](THIRD-PARTY.md) for software attributions.
