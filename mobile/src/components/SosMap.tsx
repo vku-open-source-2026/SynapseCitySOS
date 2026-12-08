@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import type { Hazard, MapConfig, NearbyShelter, PublicEmergencyEvent, Severity } from '../api/types';
@@ -23,6 +23,8 @@ interface SosMapProps {
   onSelectEvent: (id: string) => void;
   height?: number;
   focusDataOnly?: boolean;
+  offline?: boolean;
+  onSelectShelter?: () => void;
 }
 
 function escapeJson(value: unknown): string {
@@ -69,7 +71,13 @@ var events=${escapeJson(events)};
 var shelters=${escapeJson(shelters)};
 var origin=${escapeJson(location)};
 var map=L.map('map',{zoomControl:false,attributionControl:true}).setView([origin.latitude,origin.longitude],11);
-L.tileLayer(${escapeJson(tileUrl(config))},{maxZoom:${Number(config?.maxZoom) || 20},attribution:${escapeJson(config?.attribution || '&copy; OpenStreetMap')}}).addTo(map);
+var tiles=L.tileLayer(${escapeJson(tileUrl(config))},{maxZoom:${Number(config?.maxZoom) || 20},attribution:${escapeJson(config?.attribution || '&copy; OpenStreetMap')}});
+var tileLoaded=false;
+tiles.on('tileload',function(){
+  if (!tileLoaded) window.ReactNativeWebView.postMessage(JSON.stringify({type:'ready'}));
+  tileLoaded=true;
+});
+tiles.addTo(map);
 L.control.zoom({position:'bottomright'}).addTo(map);
 var focusDataOnly=${focusDataOnly ? 'true' : 'false'};
 var bounds=focusDataOnly ? [] : [[origin.latitude,origin.longitude]];
@@ -94,6 +102,7 @@ function addEvent(e){
 }
 function addShelter(s){
   var marker=L.marker([s.lat,s.lng],{icon:L.divIcon({className:'',html:'<div class="shelter">⌂</div>',iconSize:[22,22],iconAnchor:[11,11]})}).addTo(map);
+  marker.on('click',function(){window.ReactNativeWebView.postMessage(JSON.stringify({type:'shelter',id:s.id}))});
   bounds.push([s.lat,s.lng]);
 }
 
@@ -101,7 +110,7 @@ if(${showHazards}) hazards.forEach(addHazard);
 if(${showEvents}) events.forEach(addEvent);
 if(${showShelters}) shelters.forEach(addShelter);
 if(bounds.length>1){map.fitBounds(bounds,{padding:[44,44],maxZoom:14});}else if(focusDataOnly){map.setView([16.0544,108.2022],11);}
-setTimeout(function(){map.invalidateSize();window.ReactNativeWebView.postMessage(JSON.stringify({type:'ready'}))},180);
+setTimeout(function(){map.invalidateSize()},180);
 </script></body></html>`;
 }
 
@@ -118,11 +127,15 @@ export function SosMap({
   onSelectEvent,
   height = 440,
   focusDataOnly = false,
+  offline = false,
+  onSelectShelter,
 }: SosMapProps) {
   const webRef = useRef<React.ComponentRef<typeof WebView>>(null);
   const readyRef = useRef(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { width } = useWindowDimensions();
 
   const hazardPayload = useMemo(
     () =>
@@ -193,11 +206,12 @@ export function SosMap({
     readyRef.current = false;
     setReady(false);
     setFailed(false);
+    if (offline) return;
     const timer = setTimeout(() => {
       if (!readyRef.current) setFailed(true);
     }, 12_000);
     return () => clearTimeout(timer);
-  }, [html]);
+  }, [html, attempt, offline]);
 
   const handleMessage = useCallback(
     (event: WebViewMessageEvent) => {
@@ -209,11 +223,12 @@ export function SosMap({
         }
         if (message.type === 'hazard' && message.id) onSelectHazard(message.id);
         if (message.type === 'event' && message.id) onSelectEvent(message.id);
+        if (message.type === 'shelter') onSelectShelter?.();
       } catch {
         // Ignore malformed map messages.
       }
     },
-    [onSelectHazard, onSelectEvent],
+    [onSelectHazard, onSelectEvent, onSelectShelter],
   );
 
   const recenter = useCallback(() => {
@@ -222,13 +237,25 @@ export function SosMap({
     );
   }, [location.latitude, location.longitude]);
 
-  if (failed) {
+  if (offline || failed) {
     return (
-      <View style={[styles.fallback, { height }]}>
-        <HazardRadar location={location} hazards={hazards} events={events} size={Math.min(height - 40, 300)} />
+      <View style={[styles.fallback, { minHeight: height }]}>
+        <HazardRadar
+          location={location}
+          hazards={showHazards ? hazards : []}
+          events={showEvents ? events : []}
+          shelters={showShelters ? shelters : []}
+          size={Math.min(height - 86, width - 72, 286)}
+        />
         <Text style={styles.fallbackText}>
-          Bản đồ trực tuyến không tải được. Đang hiển thị radar tương đối; dữ liệu cảnh báo vẫn lấy từ API.
+          Radar theo vị trí · {offline ? 'Ngoại tuyến' : 'Không tải được lớp bản đồ'}
         </Text>
+        {!offline ? (
+          <TouchableOpacity accessibilityRole="button" style={styles.retry}
+            onPress={() => { setFailed(false); setAttempt((current) => current + 1); }}>
+            <Text style={styles.retryText}>Thử tải bản đồ</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -236,6 +263,7 @@ export function SosMap({
   return (
     <View style={[styles.wrapper, { height }]}>
       <WebView
+        key={attempt}
         ref={webRef}
         originWhitelist={['*']}
         source={{ html }}
@@ -257,9 +285,9 @@ export function SosMap({
         <Ionicons name="locate" size={20} color={colors.accent} />
       </TouchableOpacity>
       <View style={styles.legend}>
-        <Legend color={colors.primary} label="Nguy hiểm" />
-        <Legend color={colors.orange} label="Sự kiện" />
-        <Legend color={colors.green} label="Trú ẩn" />
+        {showHazards ? <Legend color={colors.primary} label="Nguy hiểm" /> : null}
+        {showEvents ? <Legend color={colors.orange} label="Sự kiện" /> : null}
+        {showShelters ? <Legend color={colors.green} label="Trú ẩn" /> : null}
       </View>
     </View>
   );
@@ -292,8 +320,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 12,
     top: 12,
-    width: 42,
-    height: 42,
+    width: 46,
+    height: 46,
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
@@ -329,5 +357,7 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 10,
   },
+  retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  retryText: { color: colors.accent, fontWeight: '700' },
   fallbackText: { color: colors.textMuted, fontSize: 11, textAlign: 'center' },
 });

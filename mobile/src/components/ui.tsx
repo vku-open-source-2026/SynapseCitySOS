@@ -3,10 +3,8 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -17,8 +15,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../lib/format';
-
-export const topInset = Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + 8 : 52;
 
 export function Screen({
   children,
@@ -285,7 +281,7 @@ export function Divider() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scrollContent: { paddingBottom: 120 },
-  screenContent: { paddingTop: topInset, paddingHorizontal: 18, gap: 16 },
+  screenContent: { paddingTop: 10, paddingHorizontal: 18, gap: 16 },
   card: {
     backgroundColor: colors.card,
     borderRadius: 12,

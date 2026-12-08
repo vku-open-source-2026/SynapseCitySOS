@@ -28,6 +28,8 @@ interface AlertsScreenProps {
   hazards: Hazard[];
   feed?: FeedStatus;
   loading: boolean;
+  stale: boolean;
+  hasSnapshot: boolean;
   error?: string | null;
   onRetry: () => void;
   onRefreshStatus: () => void;
@@ -40,6 +42,8 @@ export function AlertsScreen({
   hazards,
   feed,
   loading,
+  stale,
+  hasSnapshot,
   error,
   onRetry,
   onRefreshStatus,
@@ -58,8 +62,8 @@ export function AlertsScreen({
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return hazards
-      .filter((hazard) => hazard.is_active !== false && hazard.status !== 'expired')
-      .filter((hazard) => (filter === 'all' ? true : hazard.severity === filter))
+      .filter((hazard) => stale || (hazard.is_active !== false && hazard.status !== 'expired'))
+      .filter((hazard) => (filter === 'all' ? true : normalizeSeverity(hazard.severity) === filter))
       .filter((hazard) => (typeFilter === 'all' ? true : hazard.event_type === typeFilter))
       .filter((hazard) =>
         needle
@@ -69,15 +73,14 @@ export function AlertsScreen({
           : true,
       )
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-  }, [hazards, filter, typeFilter, search]);
+  }, [hazards, filter, typeFilter, search, stale]);
 
   return (
     <Screen>
       <PageHeader
         eyebrow="CẢNH BÁO"
         title="Thiên tai & sự cố"
-        subtitle={`${filtered.length} cảnh báo đang hoạt động · nguồn VNDMS/NCHMF`}
-        right={<Chip label={health.state === 'ok' ? 'LIVE' : 'KHÔNG XÁC ĐỊNH'} color={health.state === 'ok' ? colors.green : colors.amber} />}
+        subtitle={hasSnapshot ? `${filtered.length} cảnh báo ${stale ? 'trong bản lưu' : '· VNDMS/NCHMF'}` : undefined}
       />
       <Card tone={health.state === 'ok' ? 'default' : 'danger'} style={styles.feedCard}>
         <View style={styles.feedRow}>
@@ -93,7 +96,7 @@ export function AlertsScreen({
             <Text style={styles.feedBody}>
               {health.state === 'ok'
                 ? `${feedStatusLabel(feed?.hazard_feed?.status)} · lần chạy cuối ${timeAgo(feed?.hazard_feed?.last_success_at || feed?.hazard_feed?.last_run_at)}`
-                : 'API SOS đang suy giảm — cảnh báo có thể chưa đầy đủ.'}
+                : 'Chưa xác nhận được tình trạng nguồn tin. Hãy kiểm tra bản tin chính thức.'}
             </Text>
           </View>
           <Pressable onPress={onRefreshStatus} hitSlop={8}>
@@ -134,7 +137,7 @@ export function AlertsScreen({
       </View>
 
       {error ? <ErrorNotice message={error} onRetry={onRetry} /> : null}
-      {loading ? <Text style={styles.muted}>Đang tải cảnh báo từ production…</Text> : null}
+      {loading ? <Text style={styles.muted}>Đang tải cảnh báo…</Text> : null}
 
       {filtered.map((hazard) => {
         const meta = severityMeta[normalizeSeverity(hazard.severity)];
@@ -161,14 +164,14 @@ export function AlertsScreen({
             ) : null}
             <View style={styles.footer}>
               <Chip label={hazard.district || 'Toàn quốc'} />
-              <Chip label={hazard.is_active === false ? 'Hết hiệu lực' : 'Đang hoạt động'} color={hazard.is_active === false ? colors.textDim : colors.green} />
+              <Chip label={stale ? 'Dữ liệu cũ' : hazard.is_active === false ? 'Hết hiệu lực' : 'Đang hoạt động'} color={stale ? colors.amber : hazard.is_active === false ? colors.textDim : colors.green} />
               <View style={{ flex: 1 }} />
               <Ionicons name="chevron-forward" size={16} color={colors.textDim} />
             </View>
           </Pressable>
         );
       })}
-      {!loading && filtered.length === 0 ? (
+      {!loading && hasSnapshot && filtered.length === 0 ? (
         <EmptyState
           icon="shield-checkmark-outline"
           title="Không có cảnh báo phù hợp"

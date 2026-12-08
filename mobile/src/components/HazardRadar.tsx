@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Hazard } from '../api/types';
+import type { Hazard, NearbyShelter } from '../api/types';
 import { firstPoint, pointInDirection } from '../lib/geo';
 import { colors, normalizeSeverity, severityMeta } from '../lib/format';
 import type { AppLocation } from '../hooks/useLocation';
@@ -11,6 +11,7 @@ export function HazardRadar({
   location,
   hazards,
   events = [],
+  shelters = [],
   size = 220,
   radiusMeters = 100_000,
   showLabels = true,
@@ -18,6 +19,7 @@ export function HazardRadar({
   location: AppLocation;
   hazards: Hazard[];
   events?: Array<{ id: string; geometry?: { type: string; coordinates: unknown } | null }>;
+  shelters?: NearbyShelter[];
   size?: number;
   radiusMeters?: number;
   showLabels?: boolean;
@@ -53,6 +55,13 @@ export function HazardRadar({
     .filter((entry): entry is { x: number; y: number; distance: number } => Boolean(entry))
     .slice(0, 10);
 
+  const shelterDots = shelters.flatMap((shelter) => {
+    const point = firstPoint(shelter.current_location);
+    if (!point) return [];
+    const position = pointInDirection(location, point, radiusMeters);
+    return position.distance <= radiusMeters ? [{ id: shelter.id, ...position }] : [];
+  }).slice(0, 20);
+
   return (
     <View style={[styles.container, { width: size, height: size }]}>
       <View style={[styles.ring, { width: size - 12, height: size - 12, borderRadius: size / 2 }]} />
@@ -68,6 +77,12 @@ export function HazardRadar({
             { left: center + entry.x * innerRadius - 5, top: center + entry.y * innerRadius - 5 },
           ]}
         />
+      ))}
+      {shelterDots.map((shelter) => (
+        <View key={shelter.id} style={[styles.shelterDot, {
+          left: center + shelter.x * innerRadius - 5,
+          top: center + shelter.y * innerRadius - 5,
+        }]} />
       ))}
       {visible.map((entry) => {
         const meta = severityMeta[normalizeSeverity(entry.hazard.severity)];
@@ -112,6 +127,7 @@ const styles = StyleSheet.create({
   axisH: { position: 'absolute', height: 1, backgroundColor: '#F1E1D8' },
   axisV: { position: 'absolute', width: 1, backgroundColor: '#F1E1D8' },
   dot: { position: 'absolute', width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: '#FFFFFF' },
+  shelterDot: { position: 'absolute', width: 10, height: 10, borderRadius: 3, backgroundColor: colors.green },
   eventDot: {
     position: 'absolute',
     width: 10,

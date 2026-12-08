@@ -119,3 +119,31 @@ Evidence and limitations are in [`../docs/MOBILE_AUDIT.md`](../docs/MOBILE_AUDIT
 
 Apache-2.0. Copyright 2026 VKU.VIC. See `LICENSE` and `NOTICE` in the repository
 root.
+
+## Android verification on WSL or Linux
+
+Use Node 22 and JDK 17, with Android SDK packages `platforms;android-37.0`,
+`build-tools;37.0.0`, `ndk;27.1.12297006`, `cmake;3.22.1` and
+`platform-tools`. Set `ANDROID_HOME` to the Linux SDK directory. From `mobile/`:
+
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run verify
+(cd android && ./gradlew :app:assembleRelease --max-workers=1 -PreactNativeArchitectures=arm64-v8a,x86_64)
+```
+
+The release variant embeds the JavaScript bundle. Without the release
+keystore configuration it uses the Android debug certificate for local
+installation testing. The existing Mobile build workflow publishes its
+unsigned APK when dispatched against the feature branch.
+
+The public alert, event and shelter lists retain their last successful response
+on the device for up to seven days. Alerts, events and shelter capacities shown
+from a saved copy are for reference. The shelter tab labels a previous search
+and asks the user to confirm availability directly. Reconnection revalidates
+the public data, and the native radar takes over when tiles are unavailable.
+
+Added dependencies are `expo-network` (MIT) and
+`react-native-safe-area-context` (MIT).
