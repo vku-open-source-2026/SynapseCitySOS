@@ -1,66 +1,55 @@
-# SynapseCitySOS OLP 2026 DX-Lab demo pack
+# Diễn tập điều phối nguồn lực với SynapseCity SOS
 
-A reproducible 15-minute emergency-operations story that shows H-P-D-I, the
-Tier-2 HITL contract and the strict SOS-only boundary.
+Bộ dữ liệu tái hiện một bản tin lũ quét, sạt lở ở Lâm Đồng do NCHMF phát.
+Mười tám sự kiện ở ba giai đoạn, 90 nguồn lực, 12 kế hoạch, 60 nhiệm vụ,
+36 bản tin tình huống (SITREP) và 6 báo cáo sau ứng phó đều là mẫu diễn tập.
+Kho có 42 lô thuộc 7 loại, gồm nước uống, cơm ăn liền, cháo ăn liền, cá hộp,
+bánh dinh dưỡng, gạo và sữa. [Bản tin NCHMF ngày 08/12/2026](https://kttv.gov.vn/kttv/vi-VN/1/tin-canh-bao-lu-quet-sat-lo-dat-sut-lun-dat-do-mua-lu-hoac-dong-chay-tren-khu-vuc-tinh-lam-dong-post56627.html)
 
-## Prerequisites
-
-1. SynapseOne and SynapseDX are healthy at their public HTTPS URLs.
-2. SOS is running (`docker compose up -d` or `npm run start:service`).
-3. An incident-commander/duty-manager session token is available as
-   `SOS_DEMO_TOKEN` (or pass it in the environment). Never commit the token.
-
-## One-command seed
+## Chuẩn bị workspace quay
 
 ```bash
-SOS_DEMO_TOKEN=... npm run demo:seed
+npm run --silent demo:seed > sos-exercise.json
+# Truyền ID của một bản tin NCHMF khác nếu muốn đổi tình huống.
+npm run --silent demo:seed -- urn:ngsi-ld:HazardAlert:nchmf-cf7e5c9e38c95827
 ```
 
-The script is idempotent: it reuses the stable demo ids and updates existing
-records. Reset with:
+Bản JSON có `focusEventId` và sáu bộ dữ liệu SOS với `publish: false`.
+Để nhập, dùng một tổ chức diễn tập trên SynapseDX với sáu dataset SOS ở
+trạng thái draft và riêng tư. Đặt `SOS_DEMO_DX_URL`, `SOS_DEMO_TENANT` và
+`SOS_DEMO_TOKEN` bằng URL, định danh tổ chức và token của quản trị viên diễn tập.
+Chuẩn bị hai phiên trình duyệt cho hai quản trị viên và một phiên cho đầu mối
+hậu cần. Lệnh nhập giữ nguyên các hàng cùng kịch bản đã có.
 
 ```bash
-SOS_DEMO_TOKEN=... npm run demo:reset
+npm run --silent demo:seed -- --apply
 ```
 
-## 15-minute script
+Mở `/workspace?product=sos&section=response-ai&record=<focusEventId>` trên
+môi trường diễn tập. Dùng nút **Mở nhóm chat SOS** sau khi duyệt để kiểm tra
+trực tiếp quyền truy cập của tài khoản đầu mối.
 
-| Minute | Lane | Action | Visible result |
-| --- | --- | --- | --- |
-| 0–2 | Context | Open `/v1/sos` | SOS feature list; City features are marked not owned |
-| 2–4 | Hazard ingest | `POST /v1/hazards/ingest` or open the public hazard map | Hazard appears on the public map within the TTL |
-| 4–6 | H (Human) | Create/refresh emergency event `SOS-DEMO-EVENT` | Incident command record and public status |
-| 6–8 | P (Process) | `POST /v1/emergency/dispatch/SOS-DEMO-DISPATCH/approval` | Tier-2 approval id, pending, due in 15 minutes |
-| 8–10 | HITL gate | Approve as a different duty manager, then `POST .../approve` with `approval_id` | Assignment succeeds; self-approval is refused; roles/time/note recorded |
-| 10–12 | P (Process) | `POST /v1/emergency/eop/SOS-DEMO-EOP/approval` then approve and publish | EOP records approver, role, time and note |
-| 12–14 | D (Data) | Publish a SITREP and open the public status | SITREP version/delta visible; public projection has no PII |
-| 14–15 | AAR | `POST /v1/emergency/after-action/generate` | AAR with SLA breaches and handoff notes |
+## Kịch bản quay khoảng ba phút
 
-## Mutual-aid exercise (optional +5 minutes)
+| Thời gian | Tài khoản | Thao tác |
+| --- | --- | --- |
+| 00:00–00:25 | Admin soạn | Mở bản tin gốc từ sự kiện mẫu. Cho thấy giờ phát, hạn hiệu lực và giai đoạn **Trước thiên tai**. |
+| 00:25–00:50 | Admin soạn | Mở **Kiểm tra nguồn lực sẵn sàng**. Chỉ vào một tổ hậu cần, một xe và vài lô thực phẩm có đơn vị tồn kho. Chọn **Kích hoạt chiến dịch diễn tập** và dừng ở trạng thái **Trong thiên tai**. |
+| 00:50–01:35 | Admin soạn | Nhập tình hình xác minh tại các khu diễn tập, chọn **Soạn kế hoạch ứng phó**. Mở một nhiệm vụ thực phẩm và một nhiệm vụ nhân lực để thấy kết quả GRASP. Đổi một lô thực phẩm và chọn đầu mối thật trong tổ chức diễn tập. Chọn **Gửi duyệt kế hoạch**. |
+| 01:35–02:05 | Admin duyệt | Mở cùng sự kiện trong phiên thứ hai. Đọc nhiệm vụ và phần chỉnh sửa, rồi duyệt. Mở nhóm chat vừa được tạo, cho thấy kế hoạch, đầu mối và bảng gợi ý phân bổ. |
+| 02:05–02:35 | Đầu mối | Mở nhóm được thêm tự động, chuyển sang nhiệm vụ và nguồn lực. Nhiệm vụ điều phối được tạo ở trạng thái chờ xử lý. |
+| 02:35–03:00 | Admin | Chọn một sự kiện mẫu đã kết thúc. Cho thấy giai đoạn **Sau thiên tai**, SITREP và dữ liệu tổng kết. |
 
-1. `POST /v1/emergency/mutual-aid/requests` with a resource type, quantity and
-   contact.
-2. Accept partially as a partner agency; verify `filled_quantity` and resource
-   availability both change.
-3. Retry the same accept with a stale `expected_version`; expect `409`.
-4. Open `/v1/emergency/public/mutual-aid/:id`; confirm contact, agency and
-   precise coordinates are absent.
-5. Run `POST /v1/emergency/hitl/handoff` for shift handoff; pending/escalated
-   approvals are packaged for the incoming duty manager.
+## Logic hỗ trợ quyết định
 
-## Evidence checklist
+DeepSeek soạn EOP và tách nhiệm vụ từ tình hình, bản tin nguồn và các loại
+nguồn lực sẵn sàng. GRASP ghép nhiệm vụ với nguồn lực tương thích, mỗi nhiệm vụ
+tối đa một đơn vị nguồn lực và ưu tiên lựa chọn cùng khu vực. Các lô thực phẩm
+hiện được đề xuất theo lô. Số lượng tồn kho hiển thị để quản trị viên cân nhắc.
+Việc dự báo nhu cầu, chia số lượng từ cùng một lô và định tuyến giao hàng cần
+dữ liệu cùng ràng buộc khác.
 
-- [ ] Dispatch without `approval_id` returns `428 approval_required`
-      (four-eyes is unconditional; there is no env override).
-- [ ] Self-approval returns `403 self_approval_forbidden`.
-- [ ] Rejected approval cannot assign a dispatch/EOP.
-- [ ] Overdue approvals show `escalated: true`.
-- [ ] EOP publication has `approved_by`, `approved_role`, `approved_at` and note.
-- [ ] Public mutual-aid projection has no phone/email/agency/coordinates.
-- [ ] `GET /v1/sos` never lists City-owned features as SOS features.
-- [ ] Production uses `SYNAPSEDX_BASE_URL=https://synapsedx.sbs` (public HTTPS).
-
-## Screenshots
-
-Capture and link: public hazard map, dispatch approval lane, EOP approval,
-SITREP public status, mutual-aid public projection, AAR summary.
+Đây là luồng LLM kết hợp tối ưu tổ hợp. Quyết định duyệt và danh sách người
+được thêm vào nhóm đến từ hai quản trị viên. Có nghiên cứu ứng dụng tối ưu
+phân phối hàng cứu trợ trên dữ liệu lũ Alappuzha 2019 và nghiên cứu dùng GRASP
+cho bài toán vận chuyển cứu trợ. [Nghiên cứu lũ Alappuzha](https://doi.org/10.1108/JHLSCM-10-2024-0131) · [Nghiên cứu GRASP](https://www.sciencedirect.com/science/article/abs/pii/S0952197615000524)

@@ -198,11 +198,11 @@ Imported bundles are created in **`draft`** state and are never auto-published:
 
 #### 4. Demo Seed
 
-Seed or reset the 15-minute emergency response scenario ([docs/DEMO_PACK.md](docs/DEMO_PACK.md)):
+Tạo bộ dữ liệu diễn tập cho ba giai đoạn với bản tin NCHMF làm nguồn. Xem cách
+nhập vào workspace diễn tập và quay video trong [hướng dẫn diễn tập](docs/DEMO_PACK.md).
 
 ```bash
-SOS_DEMO_TOKEN=<token> npm run demo:seed
-SOS_DEMO_TOKEN=<token> npm run demo:reset
+npm run --silent demo:seed > sos-exercise.json
 ```
 
 ### Android Client & Home-Screen Widget
