@@ -13,6 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { canonicalJson, validateBundle } from './lib/plugin-bundle.mjs';
@@ -476,12 +477,62 @@ test('workspace lifecycle guards reject invalid transitions and non-draft delete
     );
 });
 
+test('hazard forms validate and persist CAP JSON through the scoped workflow', () => {
+    const artifact = readWorkflow(manifest.hazardActionWorkflow.file);
+    const validator = artifact.nodes.find(node => node.name === 'Validate envelope and select operation').parameters.code;
+    assert.ok(Buffer.byteLength(validator) < 50 * 1024);
+    const cap = {
+        identifier: 'qa-cap-01',
+        sender: 'sos.synapsecity.sbs',
+        sent: '2026-12-08T13:00:00Z',
+        status: 'Test',
+        msgType: 'Alert',
+        scope: 'Public',
+        info: [{
+            category: ['Met'], event: 'Flood', urgency: 'Expected',
+            severity: 'Moderate', certainty: 'Likely', expires: '2026-12-08T15:00:00Z',
+        }],
+    };
+    const execute = (action, input) => {
+        const $input = { product: 'sos', resource: 'hazards', action, submittedBy: 'qa', fields: input };
+        const result = runInNewContext(`(() => { ${validator} })()`, { $input, $now: '2026-12-08T13:00:00Z' }, { timeout: 1000 });
+        return JSON.parse(JSON.stringify(result));
+    };
+    const fields = { hazard_id: 'qa-01', title: 'Flood', event_type: 'flood', severity: 'medium' };
+    const create = execute('create', { ...fields, cap_alert_json: JSON.stringify(cap) });
+    assert.deepEqual(create.body.data.cap_alert, cap);
+    assert.equal(create.url, `${API}/sos-hazard-layers/records`);
+    const update = execute('update', { record_id: 'qa-01', cap_alert_json: cap });
+    assert.deepEqual(update.patch.cap_alert, cap);
+    assert.deepEqual(execute('update', { record_id: 'qa-01', cap_alert_json: 'null' }).patch, { cap_alert: null });
+    assert.equal(execute('create', fields).body.data.cap_alert, undefined);
+    assert.throws(() => execute('create', { ...fields, cap_alert_json: '{bad' }), /cap_alert_json_invalid_json/);
+    for (const invalid of [
+        { ...cap, scope: 'Private' },
+        { ...cap, msgType: 'Update' },
+        { ...cap, sent: '2026-02-30T00:00:00Z' },
+        { ...cap, info: [{ ...cap.info[0], expires: '2026-12-08T12:00:00Z' }] },
+        { ...cap, info: [{ ...cap.info[0], area: [{ areaDesc: 'Test area', polygon: ['14,108 14,108.2 14.2,108 14,109'] }] }] },
+    ]) {
+        assert.throws(() => execute('create', { ...fields, cap_alert_json: invalid }), /invalid_cap_alert/);
+    }
+    const bundle = readWorkflow('plugins/sos-hazard-watch.plugin.json');
+    for (const id of ['hazard-create', 'hazard-update']) {
+        const form = bundle.plugin.widgets.find(widget => widget.id === id);
+        assert.equal(form.workflowRef.name, artifact.name);
+        assert.ok(form.fields.some(field => field.name === 'cap_alert_json' && field.type === 'json'));
+        const submit = bundle.plugin.widgets.find(widget => widget.id === form.onSubmit);
+        assert.ok(submit.operation.mappings.some(mapping => mapping.field === 'cap_alert_json'));
+    }
+});
+
 test('product forms bind executable workflows; Common forms retain app-scoped capability actions', () => {
     const workflows = new Set([
         ...manifest.workflows.map((entry) => entry.workflow),
         ...(manifest.lifecycleWorkflows || []).map((entry) => entry.workflow),
     ]);
     if (manifest.genericActionWorkflow?.workflow) workflows.add(manifest.genericActionWorkflow.workflow);
+    if (manifest.hazardActionWorkflow?.workflow) workflows.add(manifest.hazardActionWorkflow.workflow);
     const forms = [];
     for (const name of fs.readdirSync(path.join(ROOT, 'plugins')).filter((file) => file.endsWith('.plugin.json'))) {
         const bundle = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins', name), 'utf8'));

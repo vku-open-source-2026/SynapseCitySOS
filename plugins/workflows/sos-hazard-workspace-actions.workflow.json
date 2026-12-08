@@ -1,0 +1,401 @@
+{
+  "name": "sos-hazard-workspace-actions",
+  "settings": {
+    "access": {
+      "mode": "owner-only"
+    }
+  },
+  "nodes": [
+    {
+      "name": "DX manual execution",
+      "type": "manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Validate envelope and select operation",
+      "type": "code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        300
+      ],
+      "parameters": {
+        "code": "const capAlertSchema = {\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/cap-alert.schema.json\",\"title\":\"SynapseCity SOS CAP 1.2 JSON alert profile\",\"description\":\"CAP alert, info, area and reference fields represented as JSON for the NGSI-LD capAlert attribute.\",\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"identifier\",\"sender\",\"status\",\"msgType\",\"scope\"],\"properties\":{\"identifier\":{\"$ref\":\"#/$defs/token\"},\"sender\":{\"$ref\":\"#/$defs/token\"},\"sent\":{\"$ref\":\"#/$defs/dateTime\"},\"status\":{\"enum\":[\"Actual\",\"Exercise\",\"System\",\"Test\",\"Draft\"]},\"msgType\":{\"enum\":[\"Alert\",\"Update\",\"Cancel\",\"Ack\",\"Error\"]},\"source\":{\"$ref\":\"#/$defs/text\"},\"scope\":{\"const\":\"Public\"},\"code\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/text\"}},\"note\":{\"$ref\":\"#/$defs/text\"},\"references\":{\"type\":\"array\",\"minItems\":1,\"uniqueItems\":true,\"items\":{\"$ref\":\"#/$defs/reference\"}},\"incidents\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/text\"}},\"info\":{\"type\":\"array\",\"minItems\":1,\"items\":{\"$ref\":\"#/$defs/info\"}}},\"allOf\":[{\"if\":{\"properties\":{\"status\":{\"not\":{\"const\":\"Draft\"}}}},\"then\":{\"required\":[\"sent\"]}},{\"if\":{\"properties\":{\"msgType\":{\"enum\":[\"Alert\",\"Update\"]}}},\"then\":{\"required\":[\"info\"]}},{\"if\":{\"properties\":{\"msgType\":{\"enum\":[\"Update\",\"Cancel\"]}}},\"then\":{\"required\":[\"references\",\"sent\"]}}],\"$defs\":{\"text\":{\"type\":\"string\",\"minLength\":1,\"pattern\":\"\\\\S\"},\"token\":{\"type\":\"string\",\"minLength\":1,\"pattern\":\"^[^\\\\s,<&]+$\"},\"dateTime\":{\"type\":\"string\",\"format\":\"date-time\"},\"reference\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"sender\",\"identifier\",\"sent\"],\"properties\":{\"sender\":{\"$ref\":\"#/$defs/token\"},\"identifier\":{\"$ref\":\"#/$defs/token\"},\"sent\":{\"$ref\":\"#/$defs/dateTime\"}}},\"namedValue\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"valueName\",\"value\"],\"properties\":{\"valueName\":{\"$ref\":\"#/$defs/text\"},\"value\":{\"$ref\":\"#/$defs/text\"}}},\"info\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"category\",\"event\",\"urgency\",\"severity\",\"certainty\"],\"properties\":{\"language\":{\"type\":\"string\",\"pattern\":\"^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$\"},\"category\":{\"type\":\"array\",\"minItems\":1,\"uniqueItems\":true,\"items\":{\"enum\":[\"Geo\",\"Met\",\"Safety\",\"Security\",\"Rescue\",\"Fire\",\"Health\",\"Env\",\"Transport\",\"Infra\",\"CBRNE\",\"Other\"]}},\"event\":{\"$ref\":\"#/$defs/text\"},\"responseType\":{\"type\":\"array\",\"items\":{\"enum\":[\"Shelter\",\"Evacuate\",\"Prepare\",\"Execute\",\"Avoid\",\"Monitor\",\"Assess\",\"AllClear\",\"None\"]}},\"urgency\":{\"enum\":[\"Immediate\",\"Expected\",\"Future\",\"Past\",\"Unknown\"]},\"severity\":{\"enum\":[\"Extreme\",\"Severe\",\"Moderate\",\"Minor\",\"Unknown\"]},\"certainty\":{\"enum\":[\"Observed\",\"Likely\",\"Possible\",\"Unlikely\",\"Unknown\"]},\"audience\":{\"$ref\":\"#/$defs/text\"},\"eventCode\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/namedValue\"}},\"effective\":{\"$ref\":\"#/$defs/dateTime\"},\"onset\":{\"$ref\":\"#/$defs/dateTime\"},\"expires\":{\"$ref\":\"#/$defs/dateTime\"},\"senderName\":{\"$ref\":\"#/$defs/text\"},\"headline\":{\"$ref\":\"#/$defs/text\"},\"description\":{\"$ref\":\"#/$defs/text\"},\"instruction\":{\"$ref\":\"#/$defs/text\"},\"web\":{\"type\":\"string\",\"format\":\"uri\",\"pattern\":\"^https?://\"},\"contact\":{\"$ref\":\"#/$defs/text\"},\"parameter\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/namedValue\"}},\"resource\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/resource\"}},\"area\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/area\"}}}},\"resource\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"resourceDesc\",\"mimeType\"],\"properties\":{\"resourceDesc\":{\"$ref\":\"#/$defs/text\"},\"mimeType\":{\"$ref\":\"#/$defs/text\"},\"size\":{\"type\":\"integer\",\"minimum\":0},\"uri\":{\"type\":\"string\",\"format\":\"uri\",\"pattern\":\"^https?://\"},\"digest\":{\"$ref\":\"#/$defs/text\"}}},\"area\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"areaDesc\"],\"dependentRequired\":{\"ceiling\":[\"altitude\"]},\"properties\":{\"areaDesc\":{\"$ref\":\"#/$defs/text\"},\"polygon\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/text\"}},\"circle\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/text\"}},\"geocode\":{\"type\":\"array\",\"items\":{\"$ref\":\"#/$defs/namedValue\"}},\"altitude\":{\"type\":\"number\"},\"ceiling\":{\"type\":\"number\"}}}}};\nfunction validSchema(schema, value, root) {\n  const owns = (object, name) => Object.prototype.hasOwnProperty.call(object, name);\n  const equal = (left, right) => {\n    if (left === right) return true;\n    if (!left || !right || typeof left !== 'object' || typeof right !== 'object'\n        || Array.isArray(left) !== Array.isArray(right)) return false;\n    const keys = Object.keys(left);\n    return keys.length === Object.keys(right).length\n      && keys.every((key) => owns(right, key) && equal(left[key], right[key]));\n  };\n  if (schema.$ref) {\n    const ref = schema.$ref.split('/').at(-1);\n    return owns(root.$defs, ref) && validSchema(root.$defs[ref], value, root);\n  }\n  if (owns(schema, 'const') && !equal(schema.const, value)) return false;\n  if (schema.enum && !schema.enum.includes(value)) return false;\n  if (schema.not && validSchema(schema.not, value, root)) return false;\n  if (schema.allOf && !schema.allOf.every((rule) => validSchema(rule, value, root))) return false;\n  if (schema.if && validSchema(schema.if, value, root)\n      && schema.then && !validSchema(schema.then, value, root)) return false;\n\n  const type = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;\n  if (schema.type && schema.type !== type\n      && !(schema.type === 'integer' && Number.isInteger(value))) return false;\n  if (type === 'object') {\n    if (schema.required?.some((key) => !owns(value, key))) return false;\n    for (const [key, required] of Object.entries(schema.dependentRequired ?? {})) {\n      if (owns(value, key) && required.some((name) => !owns(value, name))) return false;\n    }\n    const properties = schema.properties ?? {};\n    for (const key of Object.keys(value)) {\n      if (!owns(properties, key)) {\n        if (schema.additionalProperties === false) return false;\n      } else if (!validSchema(properties[key], value[key], root)) return false;\n    }\n  }\n  if (type === 'array') {\n    if (value.length < (schema.minItems ?? 0)) return false;\n    if (schema.items && !value.every((item) => validSchema(schema.items, item, root))) return false;\n    if (schema.uniqueItems && value.some((item, index) => value.slice(0, index).some((other) => equal(item, other)))) return false;\n  }\n  if (type === 'string') {\n    if ([...value].length < (schema.minLength ?? 0)) return false;\n    if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) return false;\n    if (schema.format === 'date-time') {\n      const stamp = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/i.exec(value);\n      if (!stamp || !Number.isFinite(Date.parse(value))) return false;\n      const [, year, month, day] = stamp;\n      const days = new Date(0);\n      days.setUTCFullYear(Number(year), Number(month), 0);\n      if (+month < 1 || +month > 12 || +day < 1 || +day > days.getUTCDate()) return false;\n    }\n    if (schema.format === 'uri' && !/^https?:\\/\\/[^\\s/?#]+(?:[^\\s]*)$/.test(value)) return false;\n  }\n  if (type === 'number' && (!Number.isFinite(value) || value < (schema.minimum ?? -Infinity))) return false;\n  return true;\n}\nfunction validateCapSemantics(alert) {\n  const time = (value) => value ? Date.parse(value) : null;\n  const sent = time(alert.sent);\n  for (const reference of alert.references ?? []) {\n    if ((reference.sender === alert.sender && reference.identifier === alert.identifier)\n        || (sent !== null && time(reference.sent) > sent)) {\n      return false;\n    }\n  }\n\n  const point = (value) => {\n    const parts = value.split(',');\n    if (parts.length !== 2 || parts.some((part) => !part.trim())) return null;\n    const [lat, lng] = parts.map(Number);\n    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? [lat, lng] : null;\n  };\n\n  for (const info of alert.info ?? []) {\n    const effective = time(info.effective) ?? sent;\n    if (effective !== null && info.expires && time(info.expires) <= effective) return false;\n    for (const area of info.area ?? []) {\n      for (const polygon of area.polygon ?? []) {\n        const coordinates = polygon.trim().split(/\\s+/).map(point);\n        if (coordinates.length < 4 || coordinates.some((coordinate) => !coordinate)) return false;\n        const first = coordinates[0];\n        const last = coordinates.at(-1);\n        if (first[0] !== last[0] || first[1] !== last[1]) return false;\n      }\n      for (const circle of area.circle ?? []) {\n        const parts = circle.trim().split(/\\s+/);\n        const radius = Number(parts[1]);\n        if (parts.length !== 2 || !point(parts[0]) || !Number.isFinite(radius) || radius < 0) return false;\n      }\n      if (area.ceiling !== undefined && area.ceiling < area.altitude) return false;\n    }\n  }\n  return true;\n}\nconst sosCapSchema = (value) => validSchema(capAlertSchema, value, capAlertSchema);\nconst envelope = $input || {};\nconst text = (value) => (typeof value === 'string' ? value.trim() : '');\nconst num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);\nconst bool = (value) => (value === true || value === 'true' ? true : value === false || value === 'false' ? false : undefined);\nconst parseJson = (value, name) => {\n  if (typeof value !== 'string' || !value.trim()) return undefined;\n  try { return JSON.parse(value); } catch { throw new Error(name + '_invalid_json'); }\n};\nconst envelopeKeys = new Set(['pluginId', 'widgetId', 'product', 'resource', 'action', 'submittedBy', 'submittedAt', 'fields']);\nconst unknownEnvelope = Object.keys(envelope).filter((key) => !envelopeKeys.has(key));\nif (unknownEnvelope.length) throw new Error('unknown_envelope_fields:' + unknownEnvelope.join(','));\nconst product = text(envelope.product);\nconst resource = text(envelope.resource);\nconst action = text(envelope.action) || 'create';\nconst submittedBy = text(envelope.submittedBy);\nif (!submittedBy) throw new Error('submitted_by_required');\nif (product !== 'sos') throw new Error('unsupported_product');\nif (!['create', 'update', 'delete', 'execute'].includes(action)) throw new Error('unsupported_action');\nconst fields = envelope.fields && typeof envelope.fields === 'object' && !Array.isArray(envelope.fields) ? envelope.fields : null;\nif (!fields) throw new Error('fields_required');\nconst SCHEMAS = {\"hazards\":{\"dataset\":\"sos-hazard-layers\",\"recordType\":\"Hazard\",\"publish\":true,\"terminal\":[\"expired\",\"resolved\"],\"statuses\":[\"active\",\"monitoring\",\"expired\",\"resolved\"],\"decisionStatus\":{\"activate\":\"active\",\"monitor\":\"monitoring\"},\"allowedFrom\":{\"active\":[\"monitoring\"],\"monitoring\":[\"active\"],\"expired\":[\"active\",\"monitoring\"],\"resolved\":[\"active\",\"monitoring\"]},\"deleteFrom\":[\"monitoring\"],\"fields\":{\"hazard_id\":{\"kind\":\"text\",\"max\":160},\"title\":{\"kind\":\"text\",\"max\":200},\"description\":{\"kind\":\"text\",\"max\":4000},\"event_type\":{\"kind\":\"text\",\"max\":40},\"severity\":{\"kind\":\"text\",\"max\":40},\"status\":{\"kind\":\"text\",\"max\":40},\"source\":{\"kind\":\"text\",\"max\":40},\"is_active\":{\"kind\":\"boolean\"},\"district\":{\"kind\":\"text\",\"max\":120},\"ward\":{\"kind\":\"text\",\"max\":120},\"detected_at\":{\"kind\":\"date\"},\"issued_at\":{\"kind\":\"date\"},\"expires_at\":{\"kind\":\"date\"},\"geometry_json\":{\"kind\":\"json\"},\"metadata_json\":{\"kind\":\"json\"},\"cap_alert_json\":{\"kind\":\"cap\"}},\"required\":[\"hazard_id\",\"title\",\"event_type\",\"severity\"],\"defaults\":{\"status\":\"active\",\"is_active\":true,\"source\":\"manual\",\"severity\":\"medium\"}}};\nconst INITIAL_STATUSES = {\"events\":[\"monitoring\",\"active\"],\"dispatch\":[\"pending\"],\"resources\":[\"available\"],\"sitrep\":[\"draft\"],\"eop\":[\"draft\"],\"afterAction\":[\"draft\"],\"hazards\":[\"active\",\"monitoring\"],\"hazardIngest\":[\"queued\"],\"mutualAid\":[\"open\"]};\nconst schema = SCHEMAS[resource];\nif (!schema) throw new Error('unsupported_resource');\nconst audit = {\n  product, resource, action,\n  pluginId: text(envelope.pluginId), widgetId: text(envelope.widgetId),\n  submittedBy, submittedAt: text(envelope.submittedAt) || $now,\n};\nconst base = 'https://synapsedx.sbs/v1/capabilities/datasets/' + schema.dataset + '/records';\nconst parseField = (name, spec) => {\n  const value = fields[name];\n  if (value === undefined || value === null || value === '') return undefined;\n  if (spec.kind === 'number') {\n    const number = num(value);\n    if (number === undefined) throw new Error(name + '_must_be_number');\n    return number;\n  }\n  if (spec.kind === 'boolean') {\n    const flag = bool(value);\n    if (flag === undefined) throw new Error(name + '_must_be_boolean');\n    return flag;\n  }\n  if (spec.kind === 'json') return parseJson(value, name);\n  if (spec.kind === 'cap') {\n    const parsed = typeof value === 'string' ? parseJson(value, name) : value;\n    if (parsed === null) return null;\n    if (!sosCapSchema(parsed) || !validateCapSemantics(parsed)) throw new Error('invalid_cap_alert');\n    return parsed;\n  }\n  const string = text(value);\n  if (typeof value !== 'string' || string.length > (spec.max || 4000)) throw new Error(name + '_invalid_text');\n  return string;\n};\nconst recordId = text(fields.record_id || fields.id);\nif (action !== 'create' && !/^[A-Za-z0-9_@.:+-]{1,256}$/.test(recordId)) throw new Error('record_id_invalid');\nif (action === 'create') {\n  const unknown = Object.keys(fields).filter((key) => key !== 'record_id' && !(key in schema.fields));\n  if (unknown.length) throw new Error('unknown_fields:' + unknown.join(','));\n  for (const required of schema.required) {\n    const value = parseField(required, schema.fields[required]);\n    if (value === undefined || value === '') throw new Error(required + '_required');\n  }\n  const record = { type: schema.recordType, ...schema.defaults };\n  for (const [name, spec] of Object.entries(schema.fields)) {\n    const parsed = parseField(name, spec);\n    if (parsed === undefined) continue;\n    record[name.endsWith('_json') ? name.slice(0, -5) : name] = parsed;\n  }\n  if (record.status !== undefined && schema.statuses.length && !schema.statuses.includes(String(record.status))) throw new Error('status_invalid');\n  if (!(INITIAL_STATUSES[resource] || []).includes(String(record.status))) throw new Error('initial_status_invalid');\n  if (resource === 'mutualAid' && record.urgency !== undefined && !['low', 'medium', 'high', 'critical'].includes(String(record.urgency))) throw new Error('urgency_invalid');\n  if (resource === 'mutualAid') {\n    // The SOS domain requires these fields for the public/accept projections.\n    if (!record.request_number) record.request_number = 'MA-' + String($now).replace(/[^0-9]/g, '').slice(0, 14);\n    record.filled_quantity = 0;\n    record.history = [{ action: 'created', at: $now, by: submittedBy }];\n  }\n  record.created_at = $now;\n  record.updated_at = $now;\n  return { mode: 'create', url: base, body: { data: record, publish: schema.publish === true }, audit, operation: resource + '.create' };\n}\nif (action === 'delete') {\n  return { mode: 'delete', url: base + '/' + encodeURIComponent(recordId), audit, operation: resource + '.delete' };\n}\nconst unknown = Object.keys(fields).filter((key) => key !== 'record_id' && key !== 'id' && key !== 'decision' && key !== 'notes' && !(key in schema.fields));\nif (unknown.length) throw new Error('unknown_fields:' + unknown.join(','));\nconst immutable = ['emergency_event_id', 'eop_plan_id', 'version', 'request_number'];\nif (action === 'update') {\n  for (const key of immutable) {\n    const value = fields[key];\n    if (value !== undefined && value !== null && value !== '') throw new Error(key + '_immutable');\n  }\n}\nconst patch = {};\nfor (const [name, spec] of Object.entries(schema.fields)) {\n  const parsed = parseField(name, spec);\n  if (parsed === undefined) continue;\n  patch[name.endsWith('_json') ? name.slice(0, -5) : name] = parsed;\n}\nconst decision = text(fields.decision);\nconst notes = text(fields.notes);\nif (notes) patch.notes = notes;\nif (action === 'execute') {\n  const map = schema.decisionStatus || {};\n  if (decision) {\n    if (!map[decision]) throw new Error('decision_invalid');\n    patch.status = map[decision];\n  }\n  if (!decision && !Object.keys(patch).length) throw new Error('action_fields_required');\n  if (patch.status === 'approved') patch.approved_at = $now;\n  if (patch.status === 'published') patch.published_at = $now;\n  if (patch.status === 'rejected') patch.rejected_at = $now;\n}\nif (!Object.keys(patch).length) throw new Error('nothing_to_update');\nif (action === 'update' && patch.status !== undefined) throw new Error('status_requires_execute');\nif (patch.status !== undefined && schema.statuses.length && !schema.statuses.includes(String(patch.status))) throw new Error('status_invalid');\nreturn { mode: 'update', url: base + '/' + encodeURIComponent(recordId), patch, audit, operation: resource + '.' + (decision || action) };\n"
+      }
+    },
+    {
+      "name": "Create?",
+      "type": "if",
+      "typeVersion": 1,
+      "position": [
+        640,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{$json.mode}}",
+              "rightValue": "create",
+              "operator": "equals"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Create record",
+      "type": "httpRequest",
+      "typeVersion": 4,
+      "position": [
+        860,
+        180
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "method": "POST",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "auth": {
+          "credentialRef": "synapsedx-organization",
+          "header": "X-API-Key",
+          "allowedOrigins": [
+            "https://synapsedx.sbs"
+          ]
+        },
+        "body": "={{ $json.body }}",
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "name": "Update?",
+      "type": "if",
+      "typeVersion": 1,
+      "position": [
+        860,
+        420
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{$json.mode}}",
+              "rightValue": "update",
+              "operator": "equals"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read current record",
+      "type": "httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1080,
+        360
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "method": "GET",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "auth": {
+          "credentialRef": "synapsedx-organization",
+          "header": "X-API-Key",
+          "allowedOrigins": [
+            "https://synapsedx.sbs"
+          ]
+        },
+        "includeInput": true,
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "name": "Merge and enforce invariants",
+      "type": "code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        360
+      ],
+      "parameters": {
+        "code": "const response = $input || {};\nconst current = response.body;\nconst action = response.input;\nif (response.statusCode !== 200 || !current || typeof current.data !== 'object' || !current.data) throw new Error('record_not_found');\nconst data = current.data;\nif (!Number.isInteger(current.version)) throw new Error('record_version_unavailable');\nconst guards = {\"hazards\":{\"terminal\":[\"expired\",\"resolved\"],\"locked\":[],\"allowedFrom\":{\"active\":[\"monitoring\"],\"monitoring\":[\"active\"],\"expired\":[\"active\",\"monitoring\"],\"resolved\":[\"active\",\"monitoring\"]},\"deleteFrom\":[\"monitoring\"]}};\nconst guard = guards[action.resource] || { terminal: [], locked: [], allowedFrom: {}, deleteFrom: [] };\nif (guard.terminal.includes(String(data.status))) throw new Error('record_terminal');\nif ((guard.locked || []).includes(String(data.status)) && action.patch.status === undefined) throw new Error('record_immutable');\nconst next = { ...data, ...action.patch, updated_at: $now };\nif (action.patch.status !== undefined && String(action.patch.status) !== String(data.status)) {\n  const allowed = (guard.allowedFrom || {})[String(action.patch.status)] || [];\n  if (!allowed.includes(String(data.status))) throw new Error('record_status_invalid');\n}\nreturn { body: { data: next, ifVersion: current.version }, url: action.url, audit: action.audit, operation: action.operation };"
+      }
+    },
+    {
+      "name": "Patch full record",
+      "type": "httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1520,
+        360
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "method": "PATCH",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "auth": {
+          "credentialRef": "synapsedx-organization",
+          "header": "X-API-Key",
+          "allowedOrigins": [
+            "https://synapsedx.sbs"
+          ]
+        },
+        "body": "={{ $json.body }}",
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "name": "Delete?",
+      "type": "if",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        560
+      ],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{$json.mode}}",
+              "rightValue": "delete",
+              "operator": "equals"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Read record for delete",
+      "type": "httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1300,
+        500
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "method": "GET",
+        "headers": {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        "auth": {
+          "credentialRef": "synapsedx-organization",
+          "header": "X-API-Key",
+          "allowedOrigins": [
+            "https://synapsedx.sbs"
+          ]
+        },
+        "includeInput": true,
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "name": "Check delete allowed",
+      "type": "code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        500
+      ],
+      "parameters": {
+        "code": "const response = $input || {};\nconst action = response.input;\nif (response.statusCode !== 200 || !response.body || typeof response.body.data !== 'object' || !response.body.data) throw new Error('record_not_found');\nconst guards = {\"hazards\":{\"terminal\":[\"expired\",\"resolved\"],\"locked\":[],\"allowedFrom\":{\"active\":[\"monitoring\"],\"monitoring\":[\"active\"],\"expired\":[\"active\",\"monitoring\"],\"resolved\":[\"active\",\"monitoring\"]},\"deleteFrom\":[\"monitoring\"]}};\nconst guard = guards[action.resource] || { deleteFrom: [] };\nif (!guard.deleteFrom.includes(String(response.body.data.status))) throw new Error('record_delete_forbidden');\nreturn { url: action.url, audit: action.audit, operation: action.operation };"
+      }
+    },
+    {
+      "name": "Delete record",
+      "type": "httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1740,
+        500
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "method": "DELETE",
+        "headers": {
+          "Accept": "application/json"
+        },
+        "auth": {
+          "credentialRef": "synapsedx-organization",
+          "header": "X-API-Key",
+          "allowedOrigins": [
+            "https://synapsedx.sbs"
+          ]
+        },
+        "timeoutMs": 15000
+      }
+    },
+    {
+      "name": "Unsupported operation",
+      "type": "code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        620
+      ],
+      "parameters": {
+        "code": "throw new Error('unsupported_operation');\nreturn {};"
+      }
+    }
+  ],
+  "connections": {
+    "DX manual execution": {
+      "main": [
+        [
+          {
+            "node": "Validate envelope and select operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate envelope and select operation": {
+      "main": [
+        [
+          {
+            "node": "Create?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create?": {
+      "main": [
+        [
+          {
+            "node": "Create record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create record": {
+      "main": [
+        []
+      ]
+    },
+    "Update?": {
+      "main": [
+        [
+          {
+            "node": "Read current record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read current record": {
+      "main": [
+        [
+          {
+            "node": "Merge and enforce invariants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge and enforce invariants": {
+      "main": [
+        [
+          {
+            "node": "Patch full record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Patch full record": {
+      "main": [
+        []
+      ]
+    },
+    "Delete?": {
+      "main": [
+        [
+          {
+            "node": "Read record for delete",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Unsupported operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read record for delete": {
+      "main": [
+        [
+          {
+            "node": "Check delete allowed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check delete allowed": {
+      "main": [
+        [
+          {
+            "node": "Delete record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete record": {
+      "main": [
+        []
+      ]
+    },
+    "Unsupported operation": {
+      "main": [
+        []
+      ]
+    }
+  }
+}

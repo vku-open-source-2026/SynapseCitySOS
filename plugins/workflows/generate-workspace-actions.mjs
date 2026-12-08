@@ -13,10 +13,13 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { capAlertValidatorCode } from './cap-alert-validator.mjs';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const DX = 'https://synapsedx.sbs';
 const PRODUCT = 'sos';
+const hazardProfile = process.argv.includes('--cap-hazards');
+const workflowName = hazardProfile ? 'sos-hazard-workspace-actions' : 'sos-workspace-actions';
 
 const S = (max = 4000) => ({ kind: 'text', max });
 const N = () => ({ kind: 'number' });
@@ -226,7 +229,20 @@ const SCHEMAS = {
   },
 };
 
-const CODE = `const envelope = $input || {};
+const schemas = hazardProfile ? {
+  hazards: {
+    ...SCHEMAS.hazards,
+    fields: { ...SCHEMAS.hazards.fields, cap_alert_json: { kind: 'cap' } },
+  },
+} : SCHEMAS;
+const capParser = hazardProfile ? `  if (spec.kind === 'cap') {
+    const parsed = typeof value === 'string' ? parseJson(value, name) : value;
+    if (parsed === null) return null;
+    if (!sosCapSchema(parsed) || !validateCapSemantics(parsed)) throw new Error('invalid_cap_alert');
+    return parsed;
+  }
+` : '';
+const CODE = `${hazardProfile ? capAlertValidatorCode() : ''}const envelope = $input || {};
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 const bool = (value) => (value === true || value === 'true' ? true : value === false || value === 'false' ? false : undefined);
@@ -246,7 +262,7 @@ if (product !== '${PRODUCT}') throw new Error('unsupported_product');
 if (!['create', 'update', 'delete', 'execute'].includes(action)) throw new Error('unsupported_action');
 const fields = envelope.fields && typeof envelope.fields === 'object' && !Array.isArray(envelope.fields) ? envelope.fields : null;
 if (!fields) throw new Error('fields_required');
-const SCHEMAS = ${JSON.stringify(SCHEMAS)};
+const SCHEMAS = ${JSON.stringify(schemas)};
 const INITIAL_STATUSES = ${JSON.stringify({
     events: ['monitoring', 'active'],
     dispatch: ['pending'],
@@ -280,7 +296,7 @@ const parseField = (name, spec) => {
     return flag;
   }
   if (spec.kind === 'json') return parseJson(value, name);
-  const string = text(value);
+${capParser}  const string = text(value);
   if (typeof value !== 'string' || string.length > (spec.max || 4000)) throw new Error(name + '_invalid_text');
   return string;
 };
@@ -352,7 +368,7 @@ return { mode: 'update', url: base + '/' + encodeURIComponent(recordId), patch, 
 
 const ref = (name) => ({ node: name, type: 'main', index: 0 });
 const node = (name, type, typeVersion, position, parameters = {}) => ({ name, type, typeVersion, position, parameters });
-const GUARDS = Object.fromEntries(Object.entries(SCHEMAS).map(([key, value]) => [key, {
+const GUARDS = Object.fromEntries(Object.entries(schemas).map(([key, value]) => [key, {
   terminal: value.terminal,
   locked: value.locked || [],
   allowedFrom: value.allowedFrom || {},
@@ -360,7 +376,7 @@ const GUARDS = Object.fromEntries(Object.entries(SCHEMAS).map(([key, value]) => 
 }]));
 
 const workflow = {
-  name: 'sos-workspace-actions',
+  name: workflowName,
   // DX injects the mandatory owner-only access policy on every managed
   // workflow import; declaring it keeps the committed graph byte-identical to
   // the imported artifact and the bundle pins verifiable offline.
@@ -455,6 +471,6 @@ return { url: action.url, audit: action.audit, operation: action.operation };`,
   },
 };
 
-const output = join(dir, 'sos-workspace-actions.workflow.json');
+const output = join(dir, `${workflowName}.workflow.json`);
 writeFileSync(output, `${JSON.stringify(workflow, null, 2)}\n`);
 console.log(`wrote ${output} (${workflow.nodes.length} nodes)`);

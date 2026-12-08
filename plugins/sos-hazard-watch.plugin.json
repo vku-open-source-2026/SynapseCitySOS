@@ -210,12 +210,17 @@
             "label": "Geometry GeoJSON",
             "editor": "geometry",
             "selectionPath": "geometry"
+          },
+          {
+            "name": "cap_alert_json",
+            "type": "json",
+            "label": "CAP 1.2 JSON"
           }
         ],
         "resource": "hazards",
         "workflowRef": {
-          "name": "sos-workspace-actions",
-          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
+          "name": "sos-hazard-workspace-actions",
+          "checksum": "0819854580cd9be66103e6f3c5fe4a4889dd9c6bc135c0ec0023d6404f936de3"
         },
         "onSubmit": "act-hazard-create-submit"
       },
@@ -258,12 +263,17 @@
             "label": "Geometry GeoJSON",
             "editor": "geometry",
             "selectionPath": "geometry"
+          },
+          {
+            "name": "cap_alert_json",
+            "type": "json",
+            "label": "CAP 1.2 JSON"
           }
         ],
         "resource": "hazards",
         "workflowRef": {
-          "name": "sos-workspace-actions",
-          "checksum": "1a13093ef75cb0a14a0bd8b9f182e41d9367a25a9a4b94eec1af47907e8e1ff3"
+          "name": "sos-hazard-workspace-actions",
+          "checksum": "0819854580cd9be66103e6f3c5fe4a4889dd9c6bc135c0ec0023d6404f936de3"
         },
         "onSubmit": "act-hazard-update-submit"
       },
@@ -743,6 +753,12 @@
               "source": "event",
               "value": "values.geometry_json",
               "required": false
+            },
+            {
+              "field": "cap_alert_json",
+              "source": "event",
+              "value": "values.cap_alert_json",
+              "required": false
             }
           ],
           "javascript": "",
@@ -805,6 +821,12 @@
               "field": "geometry_json",
               "source": "event",
               "value": "values.geometry_json",
+              "required": false
+            },
+            {
+              "field": "cap_alert_json",
+              "source": "event",
+              "value": "values.cap_alert_json",
               "required": false
             }
           ],
@@ -1001,5 +1023,5 @@
     "path": "plugins/sos-hazard-watch.plugin.json",
     "revision": "2026-11-15.business"
   },
-  "checksum": "sha256:0126f347afc24ceb052cae5e3fcdc4c57b8a7a280c3fe92938d2347cc70d9c4b"
+  "checksum": "sha256:c565a80fc53f6dae1103826fce540ec2d4a569452d57498d08789edce9f79bb7"
 }

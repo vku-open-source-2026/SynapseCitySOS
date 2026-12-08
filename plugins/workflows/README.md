@@ -73,6 +73,16 @@ directory (operations, required fields, allowed states, patch, invariants and
 the engine blocker). `manifest.json` carries the machine-readable
 `transitionRules` and `aarInvariants`.
 
+## Hazard CAP profile
+
+The hazard create and update forms use
+`sos-hazard-workspace-actions.workflow.json`. Its optional `cap_alert_json`
+form value is validated against the SOS CAP JSON Schema before the workflow
+writes the `cap_alert` field. In an update, JSON `null` clears the field.
+Regenerate the artifact with
+`node plugins/workflows/generate-workspace-actions.mjs --cap-hazards`, then
+run `node scripts/workflow-pins.mjs --fix`.
+
 ## Status transitions and event close
 
 Dispatch transitions use `manualTrigger` → validation → **GET with

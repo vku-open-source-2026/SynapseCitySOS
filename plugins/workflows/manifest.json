@@ -721,5 +721,16 @@
     },
     "status": "source_ready_pending_credential_binding",
     "generator": "plugins/workflows/generate-workspace-actions.mjs"
+  },
+  "hazardActionWorkflow": {
+    "workflow": "sos-hazard-workspace-actions",
+    "file": "plugins/workflows/sos-hazard-workspace-actions.workflow.json",
+    "dataset": "sos-hazard-layers",
+    "actions": [
+      "create",
+      "update"
+    ],
+    "schema": "apps/sos-service/src/domain/cap-alert.schema.json",
+    "status": "source_ready_pending_credential_binding"
   }
 }
