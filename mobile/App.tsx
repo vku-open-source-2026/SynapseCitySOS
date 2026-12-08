@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, BackHandler, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, BackHandler, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
@@ -18,10 +19,10 @@ import {
   useNearbyHazards,
   usePublicEvents,
   useShelters,
-  useSosProduct,
   useSosWidgetSync,
 } from './src/hooks/useSosData';
 import { useSosNotifications } from './src/hooks/useSosNotifications';
+import { useConnection, usePublicSnapshot } from './src/hooks/usePublicSnapshot';
 import { useHazardStream } from './src/hooks/useHazardStream';
 import { sosApi } from './src/api/sos';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -35,8 +36,10 @@ import { HazardDetailScreen } from './src/screens/HazardDetailScreen';
 import { EventDetailScreen } from './src/screens/EventDetailScreen';
 import { WidgetHelpScreen } from './src/screens/WidgetHelpScreen';
 import { TabBar } from './src/components/TabBar';
+import { PreviewLink } from './src/components/PreviewLink';
+import { PublicDataNotice } from './src/components/PublicDataNotice';
 
-Notifications.setNotificationHandler({
+if (Platform.OS !== 'web') Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
@@ -47,19 +50,22 @@ Notifications.setNotificationHandler({
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: false },
+    queries: { retry: 1, staleTime: 30_000, refetchOnWindowFocus: 'always', refetchOnReconnect: 'always' },
   },
 });
 
-const tabRoutes: AppRouteName[] = ['home', 'map', 'alerts', 'shelters', 'account'];
+const startTab = 'map';
+const tabRoutes: AppRouteName[] = [startTab, 'alerts', 'shelters', 'home', 'account'];
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <StatusBar style="dark" />
-        <AppShell />
-      </AuthProvider>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <StatusBar style="dark" />
+          <AppShell />
+        </AuthProvider>
+      </SafeAreaProvider>
     </QueryClientProvider>
   );
 }
@@ -69,12 +75,11 @@ function AppShell() {
   const queryClientInstance = useQueryClient();
   const [settings, setSettings] = useState<AppSettings>(defaultSettings);
   const [settingsLoading, setSettingsLoading] = useState(true);
-  const [tab, setTab] = useState<AppRouteName>('home');
-  const [stack, setStack] = useState<AppRoute[]>([{ name: 'home' }]);
-  const [lastSync, setLastSync] = useState<number | null>(null);
+  const [tab, setTab] = useState<AppRouteName>(startTab);
+  const [stack, setStack] = useState<AppRoute[]>([{ name: startTab }]);
   const locationState = useLocation();
 
-  const productQuery = useSosProduct();
+  const connection = useConnection();
   const feedQuery = useFeedStatus();
   const hazardsQuery = useHazards();
   const eventsQuery = usePublicEvents();
@@ -85,17 +90,22 @@ function AppShell() {
     staleTime: 10 * 60_000,
     retry: 1,
   });
-  const activeHazards = useActiveHazards(hazardsQuery.data);
+  const hazards = usePublicSnapshot('hazards', hazardsQuery, connection, 150);
+  const events = usePublicSnapshot('events', eventsQuery, connection, 100);
+  const shelters = usePublicSnapshot('shelters', sheltersQuery, connection, 50);
+  const feed = !connection.offline && !feedQuery.isError &&
+    feedQuery.dataUpdatedAt >= connection.verifiedAfter && !hazards.stale ? feedQuery.data : undefined;
+  const activeHazards = useActiveHazards(hazards.data);
   const nearby = useNearbyHazards(activeHazards, locationState.location, 100_000);
-  const stream = useHazardStream();
+  const stream = useHazardStream(Platform.OS !== 'web' && !connection.offline);
 
   useEffect(() => {
     loadSettings().then(setSettings).finally(() => setSettingsLoading(false));
   }, []);
 
-  const online = productQuery.isSuccess;
-  useSosWidgetSync(locationState.location, activeHazards, eventsQuery.data, feedQuery.data);
-  useSosNotifications(hazardsQuery.data, settings);
+  const online = !connection.offline && feed !== undefined;
+  useSosWidgetSync(locationState.location, hazards.stale || events.stale || !feed ? undefined : activeHazards, events.data, feed);
+  useSosNotifications(hazards.stale || !feed ? undefined : hazards.data, settings);
 
   const updateSettings = useCallback((next: AppSettings) => {
     setSettings(next);
@@ -103,41 +113,71 @@ function AppShell() {
   }, []);
 
   const refreshAll = useCallback(() => {
-    productQuery.refetch().catch(() => undefined);
-    feedQuery.refetch().catch(() => undefined);
-    hazardsQuery.refetch().catch(() => undefined);
-    eventsQuery.refetch().catch(() => undefined);
-    sheltersQuery.refetch().catch(() => undefined);
-    locationState.refresh(false).catch(() => undefined);
-    setLastSync(Date.now());
-  }, [productQuery, feedQuery, hazardsQuery, eventsQuery, sheltersQuery, locationState]);
+    void queryClientInstance.refetchQueries({
+      queryKey: ['sos'],
+      type: 'active',
+      predicate: (query) => query.queryKey[1] !== 'responder',
+    }, { cancelRefetch: false });
+  }, [queryClientInstance]);
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refreshAll();
-    });
-    return () => subscription.remove();
-  }, [refreshAll]);
+  const readPreviewRoute = useCallback(() => {
+    const path = window.location.hash.replace(/^#\/?/, '');
+    const tabName = tabRoutes.find((name) => name === path);
+    const route = tabName ? { name: tabName } : parseDeepLink(`synapsecitysos://${path}`);
+    const next = route ?? { name: startTab };
+    if (tabRoutes.includes(next.name)) {
+      setTab(next.name);
+      setStack([next]);
+    } else {
+      setTab(startTab);
+      setStack([{ name: startTab }, next]);
+    }
+  }, []);
+
+  const openPreviewRoute = useCallback((route: AppRoute, replace = false) => {
+    const segment = route.name === 'widget-help' ? 'widget' : route.name === 'emergency' ? 'sos' : route.name;
+    const value = Object.values(route.params ?? {})[0];
+    const hash = `#/${segment}${value ? '/' + encodeURIComponent(value) : ''}`;
+    if (replace) window.history.replaceState(null, '', hash);
+    else if (window.location.hash !== hash) window.history.pushState({ synapsePreview: true }, '', hash);
+    readPreviewRoute();
+  }, [readPreviewRoute]);
 
   const navigate = useCallback((route: AppRoute) => {
+    if (Platform.OS === 'web') return openPreviewRoute(route);
     setStack((current) => [...current, route]);
-  }, []);
+  }, [openPreviewRoute]);
   const goTab = useCallback((route: AppRouteName) => {
+    if (Platform.OS === 'web') return openPreviewRoute({ name: route });
     setTab(route);
     setStack([{ name: route }]);
-  }, []);
+  }, [openPreviewRoute]);
   const goBack = useCallback(() => {
+    if (Platform.OS === 'web') {
+      if (window.history.state?.synapsePreview) window.history.back();
+      else openPreviewRoute({ name: startTab }, true);
+      return;
+    }
     setStack((current) => {
       if (current.length > 1) return current.slice(0, -1);
-      if (tab !== 'home') {
-        setTab('home');
-        return [{ name: 'home' }];
+      if (tab !== startTab) {
+        setTab(startTab);
+        return [{ name: startTab }];
       }
       return current;
     });
-  }, [tab]);
+  }, [tab, openPreviewRoute]);
 
   useEffect(() => {
+    if (Platform.OS === 'web') {
+      readPreviewRoute();
+      window.addEventListener('popstate', readPreviewRoute);
+      window.addEventListener('hashchange', readPreviewRoute);
+      return () => {
+        window.removeEventListener('popstate', readPreviewRoute);
+        window.removeEventListener('hashchange', readPreviewRoute);
+      };
+    }
     const handleUrl = (url: string | null) => {
       const route = parseDeepLink(url);
       if (!route) return;
@@ -147,17 +187,18 @@ function AppShell() {
     Linking.getInitialURL().then(handleUrl).catch(() => undefined);
     const subscription = Linking.addEventListener('url', (event) => handleUrl(event.url));
     return () => subscription.remove();
-  }, [goTab]);
+  }, [goTab, readPreviewRoute]);
 
   useEffect(() => {
+    if (Platform.OS === 'web') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (stack.length > 1) {
         setStack((current) => current.slice(0, -1));
         return true;
       }
-      if (tab !== 'home') {
-        setTab('home');
-        setStack([{ name: 'home' }]);
+      if (tab !== startTab) {
+        setTab(startTab);
+        setStack([{ name: startTab }]);
         return true;
       }
       return false;
@@ -165,13 +206,13 @@ function AppShell() {
     return () => subscription.remove();
   }, [stack.length, tab]);
 
-  const current: AppRoute = stack[stack.length - 1] ?? { name: 'home' };
+  const current: AppRoute = stack[stack.length - 1] ?? { name: startTab };
   const tabVisible = tabRoutes.includes(current.name);
   const selectedHazard = current.params?.id
-    ? activeHazards.find((hazard) => hazard.id === current.params?.id)
+    ? hazards.data?.find((hazard) => hazard.id === current.params?.id)
     : undefined;
   const selectedEvent = current.params?.id
-    ? (eventsQuery.data ?? []).find((event) => event.id === current.params?.id)
+    ? (events.data ?? []).find((event) => event.id === current.params?.id)
     : undefined;
 
   if (authLoading || settingsLoading) {
@@ -190,11 +231,14 @@ function AppShell() {
           <HomeScreen
             location={locationState.location}
             hazards={activeHazards}
-            events={eventsQuery.data ?? []}
+            events={events.data ?? []}
             nearby={nearby}
-            feed={feedQuery.data}
+            feed={feed}
             online={online}
-            streamState={stream.state}
+            streamState={connection.offline ? 'offline' : stream.state}
+            hazardStale={hazards.stale}
+            hasHazards={hazards.data !== undefined}
+            eventStale={events.stale}
             refreshing={hazardsQuery.isFetching || feedQuery.isFetching}
             onRefresh={refreshAll}
             navigate={navigate}
@@ -206,18 +250,25 @@ function AppShell() {
           <MapScreen
             location={locationState.location}
             hazards={activeHazards}
-            events={eventsQuery.data ?? []}
-            shelters={sheltersQuery.data?.shelters ?? []}
+            events={events.data ?? []}
+            shelters={shelters.data ?? []}
             nearby={nearby}
             mapConfig={mapConfigQuery.data}
+            offline={connection.offline}
+            hasHazards={hazards.data !== undefined}
+            shelterStale={shelters.stale}
+            onOpenShelters={() => goTab('shelters')}
+            eventStale={events.stale}
             navigate={navigate}
           />
         );
       case 'alerts':
         return (
           <AlertsScreen
-            hazards={activeHazards}
-            feed={feedQuery.data}
+            hazards={hazards.stale ? hazards.data ?? [] : activeHazards}
+            stale={hazards.stale}
+            hasSnapshot={hazards.data !== undefined}
+            feed={feed}
             loading={hazardsQuery.isLoading}
             error={hazardsQuery.error ? 'Không tải được danh sách cảnh báo.' : null}
             onRetry={refreshAll}
@@ -229,7 +280,10 @@ function AppShell() {
         return (
           <SheltersScreen
             location={locationState.location}
-            shelters={sheltersQuery.data?.shelters ?? []}
+            shelters={shelters.data ?? []}
+            stale={shelters.stale}
+            offline={connection.offline}
+            hasSnapshot={shelters.data !== undefined}
             loading={sheltersQuery.isLoading}
             error={sheltersQuery.error ? 'Không tải được nơi trú ẩn gần bạn.' : null}
             mapConfig={mapConfigQuery.data}
@@ -240,13 +294,15 @@ function AppShell() {
         return (
           <EmergencyScreen
             location={locationState.location}
-            events={eventsQuery.data ?? []}
+            events={events.data ?? []}
             nearby={nearby}
             navigate={navigate}
             onBack={goBack}
           />
         );
       case 'account':
+        if (Platform.OS === 'web') return <PreviewLink title="Tài khoản" label="Mở workspace SynapseDX"
+          url="https://synapsedx.sbs/workspace" onBack={goBack} />;
         return <AccountScreen navigate={navigate} onBack={goBack} />;
       case 'settings':
         return (
@@ -266,6 +322,7 @@ function AppShell() {
         return (
           <HazardDetailScreen
             hazard={selectedHazard}
+            stale={hazards.stale}
             location={locationState.location}
             navigate={navigate}
             onBack={goBack}
@@ -284,9 +341,9 @@ function AppShell() {
           <WidgetHelpScreen
             location={locationState.location}
             hazards={activeHazards}
-            events={eventsQuery.data ?? []}
+            events={events.data ?? []}
             nearby={nearby}
-            feed={feedQuery.data}
+            feed={feed}
             onBack={goBack}
           />
         );
@@ -296,7 +353,19 @@ function AppShell() {
   })();
 
   return (
-    <View style={styles.root}>
+    <SafeAreaView style={styles.root}>
+      {(['map', 'alerts', 'home', 'hazard', 'widget-help'] as AppRouteName[]).includes(current.name) ? (
+        <PublicDataNotice label="Cảnh báo" {...hazards} offline={connection.offline}
+          loading={hazardsQuery.isLoading} onRefresh={refreshAll} />
+      ) : null}
+      {current.name === 'shelters' ? (
+        <PublicDataNotice label="Nơi trú ẩn" {...shelters} offline={connection.offline}
+          loading={sheltersQuery.isLoading} onRefresh={refreshAll} />
+      ) : null}
+      {(['event', 'emergency'] as AppRouteName[]).includes(current.name) ? (
+        <PublicDataNotice label="Sự kiện" {...events} offline={connection.offline}
+          loading={eventsQuery.isLoading} onRefresh={refreshAll} />
+      ) : null}
       <View style={styles.content}>{content}</View>
       {tabVisible ? (
         <>
@@ -310,14 +379,7 @@ function AppShell() {
           </TouchableOpacity>
         </>
       ) : null}
-      {lastSync ? (
-        <View style={styles.syncBadge} pointerEvents="none">
-          <Text style={styles.syncText}>
-            Đồng bộ {new Date(lastSync).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
-          </Text>
-        </View>
-      ) : null}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -344,16 +406,4 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   sosText: { color: '#FFF1F2', fontSize: 13, fontWeight: '900', letterSpacing: 0.5 },
-  syncBadge: {
-    position: 'absolute',
-    top: 8,
-    alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  syncText: { color: colors.textDim, fontSize: 8, fontWeight: '600' },
 });

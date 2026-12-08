@@ -30,6 +30,9 @@ interface HomeScreenProps {
   nearby: NearbyHazard[];
   feed?: FeedStatus;
   online: boolean;
+  hazardStale: boolean;
+  hasHazards: boolean;
+  eventStale: boolean;
   streamState: string;
   refreshing: boolean;
   onRefresh: () => void;
@@ -44,6 +47,9 @@ export function HomeScreen({
   nearby,
   feed,
   online,
+  hazardStale,
+  hasHazards,
+  eventStale,
   streamState,
   refreshing,
   onRefresh,
@@ -79,8 +85,8 @@ export function HomeScreen({
       >
         <View style={styles.heroText}>
           <Text style={styles.heroKicker}>CẢNH BÁO TRONG 100 KM</Text>
-          <Text style={styles.heroCount}>{nearby.length}</Text>
-          <Text style={styles.heroLabel}>nguồn tin thiên tai đang hoạt động</Text>
+          <Text style={styles.heroCount}>{hasHazards ? nearby.length : '—'}</Text>
+          <Text style={styles.heroLabel}>{hazardStale ? 'cảnh báo trong bản lưu' : 'cảnh báo thiên tai'}</Text>
           {nearest ? (
             <Pressable
               style={styles.nearest}
@@ -97,7 +103,7 @@ export function HomeScreen({
             </Pressable>
           ) : (
             <Text style={styles.heroEmpty}>
-              Không có cảnh báo trong bán kính 100 km — không có nghĩa là an toàn.
+              {!hasHazards ? 'Chưa tải được cảnh báo khu vực.' : hazardStale ? 'Bản lưu chưa có cảnh báo trong bán kính 100 km.' : 'Không tìm thấy cảnh báo trong bán kính 100 km. Tiếp tục theo dõi nguồn tin chính thức.'}
             </Text>
           )}
         </View>
@@ -131,7 +137,7 @@ export function HomeScreen({
                 : 'Nguồn tin chưa cập nhật hoặc VNDMS đang gián đoạn — dữ liệu có thể chưa đầy đủ.'}
           </Text>
         </View>
-        <Chip label={streamState === 'live' ? 'SSE' : streamState === 'degraded' ? 'DỰ PHÒNG' : 'POLL'} />
+        <Chip label={streamState === 'live' ? 'SSE' : streamState === 'degraded' ? 'DỰ PHÒNG' : streamState === 'offline' ? 'NGOẠI TUYẾN' : 'ĐANG KẾT NỐI'} />
       </View>
 
       <View style={styles.quickGrid}>
@@ -155,7 +161,7 @@ export function HomeScreen({
       </Pressable>
 
       <SectionHeader
-        title={`Sự kiện khẩn cấp (${events.length})`}
+        title={eventStale ? 'Sự kiện · Bản lưu' : `Sự kiện khẩn cấp (${events.length})`}
         action="Chi tiết"
         onAction={() => navigate({ name: 'emergency' })}
         icon="alert-circle"
@@ -170,7 +176,7 @@ export function HomeScreen({
       {events.length === 0 ? (
         <Card>
           <Text style={styles.muted}>
-            Không có sự kiện khẩn cấp công khai đang hoạt động. Trạng thái này không thay thế cảnh báo
+            {eventStale ? 'Chưa xác minh được sự kiện hiện tại.' : 'Không có sự kiện khẩn cấp công khai trong kết quả.'} Luôn theo dõi cảnh báo
             chính thức từ cơ quan chức năng.
           </Text>
         </Card>

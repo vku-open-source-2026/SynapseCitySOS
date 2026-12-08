@@ -12,6 +12,7 @@ export function PageHeader({
   right,
   eyebrow,
   showBrand = true,
+  titleLines = 2,
 }: {
   title: string;
   subtitle?: string;
@@ -19,6 +20,7 @@ export function PageHeader({
   right?: React.ReactNode;
   eyebrow?: string;
   showBrand?: boolean;
+  titleLines?: number;
 }) {
   return (
     <View style={styles.root}>
@@ -49,7 +51,7 @@ export function PageHeader({
         ) : null}
         <View style={styles.textWrap}>
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-          <Text style={styles.title} numberOfLines={1}>{title}</Text>
+          <Text style={styles.title} numberOfLines={titleLines}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle} numberOfLines={2}>{subtitle}</Text> : null}
         </View>
         {right}
@@ -92,7 +94,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 999,
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 44,
   },
   hotlineText: { color: colors.accent, fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
   header: {

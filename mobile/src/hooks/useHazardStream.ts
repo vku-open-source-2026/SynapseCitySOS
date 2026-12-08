@@ -39,18 +39,11 @@ export function useHazardStream(enabled = true) {
             last_good_at?: string;
           };
           const snapshot = payload.snapshot;
-          if (Array.isArray(snapshot) && snapshot.length > 0) {
-            // The SSE projection can momentarily contain only the stored
-            // dataset while `/v1/hazards` also merges the Tier-2 feed. Merge
-            // instead of replacing so an empty/lagging SSE snapshot never
-            // wipes the REST list and makes the UI look like there are no
-            // warnings.
-            queryClient.setQueryData<Hazard[]>(queryKeys.hazards, (current) => {
-              const merged = new Map<string, Hazard>();
-              for (const hazard of current ?? []) merged.set(hazard.id, hazard);
-              for (const hazard of snapshot) merged.set(hazard.id, hazard);
-              return Array.from(merged.values());
-            });
+          const updatedAt = queryClient.getQueryState(queryKeys.hazards)?.dataUpdatedAt ?? 0;
+          // Refresh the public REST projection instead of marking a merged,
+          // potentially incomplete stream frame as the successful snapshot.
+          if (Array.isArray(snapshot) && !payload.degraded && Date.now() - updatedAt > 15_000) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.hazards }, { cancelRefetch: false });
           }
           if (payload.last_good_at) setLastGoodAt(payload.last_good_at);
           setState(payload.degraded ? 'degraded' : 'live');

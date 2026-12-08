@@ -1,0 +1,8 @@
+{
+  "slug": "synapsecity-sos",
+  "origin": "https://sos.synapsecity.sbs",
+  "applicationId": "sbs.synapsecity.sos",
+  "previewRoute": "alerts",
+  "previewHeading": "Thiên tai & sự cố",
+  "apiCheck": "https://sos.synapsecity.sbs/v1/hazards"
+}

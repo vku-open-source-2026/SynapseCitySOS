@@ -67,7 +67,9 @@ export function useShelters(location: AppLocation) {
         radius_m: 50_000,
         limit: 50,
       }),
-    staleTime: 5 * 60_000,
+    select: (response) => response.shelters,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
     retry: 1,
   });
 }

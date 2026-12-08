@@ -62,7 +62,10 @@ for (const hazard of hazards.body.slice(0, 10)) {
   assert(typeof hazard.id === 'string', 'hazard id missing');
   assert(typeof hazard.title === 'string', 'hazard title missing');
   assert(typeof hazard.severity === 'string', 'hazard severity missing');
-  assert(typeof hazard.geometry?.type === 'string', 'hazard geometry missing');
+  // National/text-only bulletins remain in the list without a map feature.
+  if (hazard.geometry != null) {
+    assert(typeof hazard.geometry.type === 'string' && Array.isArray(hazard.geometry.coordinates), 'invalid hazard geometry');
+  }
 }
 
 const recent = await get('/hazards/recent?hours=72&limit=50');

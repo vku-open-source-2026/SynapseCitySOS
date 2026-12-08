@@ -12,10 +12,10 @@ const tabs: Array<{
   icon: keyof typeof Ionicons.glyphMap;
   activeIcon: keyof typeof Ionicons.glyphMap;
 }> = [
-  { route: 'home', label: 'Tổng quan', icon: 'shield-outline', activeIcon: 'shield' },
   { route: 'map', label: 'Bản đồ', icon: 'map-outline', activeIcon: 'map' },
   { route: 'alerts', label: 'Cảnh báo', icon: 'warning-outline', activeIcon: 'warning' },
   { route: 'shelters', label: 'Trú ẩn', icon: 'home-outline', activeIcon: 'home' },
+  { route: 'home', label: 'Tổng quan', icon: 'shield-outline', activeIcon: 'shield' },
   { route: 'account', label: 'Tài khoản', icon: 'person-outline', activeIcon: 'person' },
 ];
 
@@ -35,6 +35,8 @@ export function TabBar({
             <Pressable
               key={tab.route}
               onPress={() => onNavigate(tab.route)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
               accessibilityLabel={tab.label}
               style={styles.tab}
             >
@@ -71,7 +73,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: 56 },
-  label: { color: colors.textDim, fontSize: 9, fontWeight: '600' },
+  label: { color: colors.textDim, fontSize: 10, fontWeight: '600' },
   labelActive: { color: colors.primary },
   indicator: {
     position: 'absolute',

@@ -36,7 +36,7 @@ export interface Hazard {
   source: string;
   status?: string;
   is_active: boolean;
-  geometry: Geometry;
+  geometry?: Geometry | null;
   district?: string;
   ward?: string;
   provinces?: string[];
@@ -121,6 +121,7 @@ export interface NearbyShelter {
   contact_phone: string | null;
   current_location: Geometry | null;
   distance_m: number;
+  availability_warning?: boolean;
 }
 
 export interface SheltersResponse {

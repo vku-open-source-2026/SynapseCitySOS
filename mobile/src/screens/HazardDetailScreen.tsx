@@ -20,6 +20,7 @@ import { PageHeader } from '../components/PageHeader';
 
 interface HazardDetailScreenProps {
   hazard?: Hazard;
+  stale: boolean;
   location: AppLocation;
   navigate: (route: AppRoute) => void;
   onBack: () => void;
@@ -40,7 +41,7 @@ const guidance: Record<string, string> = {
   other: 'Theo dõi cảnh báo chính thức, chuẩn bị vật dụng thiết yếu và gọi 112 nếu tính mạng bị đe dọa.',
 };
 
-export function HazardDetailScreen({ hazard, location, navigate, onBack }: HazardDetailScreenProps) {
+export function HazardDetailScreen({ hazard, stale, location, navigate, onBack }: HazardDetailScreenProps) {
   if (!hazard) {
     return (
       <Screen>
@@ -68,7 +69,8 @@ export function HazardDetailScreen({ hazard, location, navigate, onBack }: Hazar
       <PageHeader
         eyebrow={`${hazard.source.toUpperCase()} · ${hazardTypeLabel(hazard.event_type)}`}
         title={hazard.title}
-        subtitle={`${timeAgo(hazard.published_at || hazard.created_at)} · ${hazard.is_active === false ? 'Hết hiệu lực' : 'Đang hoạt động'}`}
+        titleLines={0}
+        subtitle={`${timeAgo(hazard.published_at || hazard.created_at)} · ${stale ? 'Dữ liệu cũ' : hazard.is_active === false ? 'Hết hiệu lực' : 'Đang hoạt động'}`}
         onBack={onBack}
       />
 

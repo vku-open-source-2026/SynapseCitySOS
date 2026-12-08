@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // SPDX-FileCopyrightText: 2026 VKU.VIC
 import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { Hazard, MapConfig, NearbyShelter, PublicEmergencyEvent } from '../api/types';
 import type { AppRoute } from '../lib/deepLink';
@@ -26,6 +26,11 @@ interface MapScreenProps {
   shelters: NearbyShelter[];
   nearby: NearbyHazard[];
   mapConfig?: MapConfig | null;
+  offline: boolean;
+  hasHazards: boolean;
+  eventStale: boolean;
+  shelterStale: boolean;
+  onOpenShelters: () => void;
   navigate: (route: AppRoute) => void;
 }
 
@@ -36,8 +41,15 @@ export function MapScreen({
   shelters,
   nearby,
   mapConfig,
+  offline,
+  hasHazards,
+  eventStale,
+  shelterStale,
+  onOpenShelters,
   navigate,
 }: MapScreenProps) {
+  const { height } = useWindowDimensions();
+  const [scope, setScope] = useState<'all' | 'critical' | 'near'>('all');
   const [showHazards, setShowHazards] = useState(true);
   const [showEvents, setShowEvents] = useState(true);
   const [showShelters, setShowShelters] = useState(false);
@@ -91,10 +103,14 @@ export function MapScreen({
   return (
     <Screen>
       <PageHeader
-        eyebrow="BẢN ĐỒ"
-        title="Cảnh báo & ứng phó"
-        subtitle={`${activeHazards.length} cảnh báo · ${events.length} sự kiện · ${shelters.length} nơi trú ẩn`}
+        title="Bản đồ cảnh báo"
+        subtitle="Cảnh báo thiên tai khu vực của bạn"
       />
+      <View style={styles.filters}>
+        <Chip label="Tất cả" active={scope === 'all'} onPress={() => setScope('all')} />
+        <Chip label="Nghiêm trọng" active={scope === 'critical'} onPress={() => setScope('critical')} />
+        <Chip label="Gần tôi" active={scope === 'near'} onPress={() => setScope('near')} />
+      </View>
       <View style={styles.filters}>
         <Chip
           label="Thiên tai"
@@ -103,13 +119,13 @@ export function MapScreen({
           onPress={() => setShowHazards((value) => !value)}
         />
         <Chip
-          label="Sự kiện"
+          label={eventStale && events.length ? 'Sự kiện · Dữ liệu cũ' : 'Sự kiện'}
           icon="alert-circle"
           active={showEvents}
           onPress={() => setShowEvents((value) => !value)}
         />
         <Chip
-          label="Trú ẩn"
+          label={shelterStale && shelters.length ? 'Trú ẩn · Dữ liệu cũ' : 'Trú ẩn'}
           icon="home"
           active={showShelters}
           onPress={() => setShowShelters((value) => !value)}
@@ -126,7 +142,9 @@ export function MapScreen({
       ) : null}
 
       <SosMap
-        hazards={mapHazards}
+        hazards={scope === 'critical'
+          ? mapHazards.filter((hazard) => normalizeSeverity(hazard.severity) === 'critical')
+          : scope === 'near' ? nearby.map(({ hazard }) => hazard) : mapHazards}
         events={mapEvents}
         shelters={shelters}
         location={location}
@@ -135,7 +153,9 @@ export function MapScreen({
         showEvents={showEvents}
         showShelters={showShelters}
         focusDataOnly={outsideCountry}
-        height={460}
+        height={Math.max(270, Math.min(460, Math.round(height * 0.48)))}
+        offline={offline}
+        onSelectShelter={onOpenShelters}
         onSelectHazard={(id) => navigate({ name: 'hazard', params: { id } })}
         onSelectEvent={(id) => navigate({ name: 'event', params: { id } })}
       />
@@ -167,7 +187,7 @@ export function MapScreen({
           </Pressable>
         );
       })}
-      {nearby.length === 0 ? (
+      {hasHazards && nearby.length === 0 ? (
         <Card><Text style={styles.empty}>Không có cảnh báo trong 100 km từ dữ liệu công khai. Không có kết quả không có nghĩa là an toàn.</Text></Card>
       ) : null}
     </Screen>
