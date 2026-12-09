@@ -11,6 +11,9 @@
   <a href="https://github.com/vku-open-source-2026/SynapseCitySOS/actions/workflows/ci.yml"><img src="https://github.com/vku-open-source-2026/SynapseCitySOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/vku-open-source-2026/SynapseCitySOS/actions/workflows/release.yml"><img src="https://github.com/vku-open-source-2026/SynapseCitySOS/actions/workflows/release.yml/badge.svg" alt="Release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="License"></a>
+  <a href="https://opendatacommons.org/licenses/pddl/1-0/"><img src="https://img.shields.io/badge/data-PDDL--1.0-brightgreen" alt="Data License"></a>
+  <a href="https://sos.synapsecity.sbs/docs"><img src="https://img.shields.io/badge/ETSI-NGSI--LD%20v1.9-0EA5E9" alt="ETSI NGSI-LD v1.9"></a>
+  <a href="docs/CAP_NGSI_LD.md"><img src="https://img.shields.io/badge/OASIS-CAP%201.2-F97316" alt="OASIS CAP 1.2"></a>
 </p>
 
 <p align="center">
@@ -59,7 +62,7 @@ Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) (`1280×
   <img src="docs/screenshots/architecture-light.png" width="100%" alt="SynapseCitySOS Tier-3 Emergency Command Architecture">
 </p>
 
-> **Isolated VPC & Product Boundary:** SynapseCitySOS runs in an isolated zero-inbound stack published via Tier-1 **SynapseDNS & Synapse Tunnel** (`synapseone tunnel run`), communicating with **SynapseDX (Tier 2)** for `@synapsedx/capabilities` SDK calls and scheduled KTTV/VNDMS `POST /v1/hazards/ingest` webhooks. SynapseCitySOS owns disaster and emergency operations only; municipal infrastructure belongs to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity) ([PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md)).
+> **Isolated VPC & Product Boundary:** SynapseCitySOS runs in an isolated zero-inbound stack published via Tier-1 **Synapse Tunnel** (`synapseone tunnel run`), communicating with **SynapseDX (Tier 2)** for `@synapsedx/capabilities` SDK calls and scheduled KTTV/VNDMS `POST /v1/hazards/ingest` webhooks. SynapseCitySOS owns disaster and emergency operations only; municipal infrastructure belongs to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity) ([PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md)).
 
 ```mermaid
 erDiagram
@@ -120,18 +123,69 @@ erDiagram
     }
 ```
 
+## Open Data Standards (ETSI NGSI-LD & OASIS CAP 1.2)
+
+Public warning alerts, active emergencies, and evacuation shelters are published as linked-data entities via [**ETSI NGSI-LD v1.9**](https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld) combined with an [**OASIS CAP 1.2**](https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html) JSON alert profile ([Interactive NGSI-LD Explorer](https://sos.synapsecity.sbs/docs) · [Full Profile & Wire Spec](docs/CAP_NGSI_LD.md)):
+
+| Standard | Entity / Artifact | Role & Key Fields | Machine-Readable Links |
+| :--- | :--- | :--- | :--- |
+| **ETSI NGSI-LD v1.9** | `HazardAlert` | Active/draft hydromet & disaster observations with `location` (`GeoProperty`, GeoJSON `[lng, lat]`) and embedded CAP payload | [`entities?type=HazardAlert`](https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/entities?type=HazardAlert) |
+| **OASIS CAP 1.2 (JSON)** | `HazardAlert.capAlert` | Standardized CAP message inside `JsonProperty` (`identifier`, `sender`, `sent`, `status`, `msgType`, `scope`, `info[].{category, event, urgency, severity, certainty, area, expires}`) validated on write | [`cap-alert.schema.json`](https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/cap-alert.schema.json)<br>[`sos-context.jsonld`](https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/sos-context.jsonld) |
+| **ETSI NGSI-LD v1.9** | `EmergencyEvent` · `EmergencyShelter` | Public campaign state and evacuation shelter capacity/location graph (`options=keyValues` supported) | [`entities?type=EmergencyShelter`](https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/entities?type=EmergencyShelter&options=keyValues) |
+
+<details>
+<summary>Inspect live <code>HazardAlert</code> NGSI-LD + OASIS CAP 1.2 JSON-LD payload</summary>
+
+```json
+{
+  "@context": [
+    "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/sos-context.jsonld"
+  ],
+  "id": "urn:ngsi-ld:HazardAlert:...",
+  "type": "HazardAlert",
+  "severity": { "type": "Property", "value": "high" },
+  "capAlert": {
+    "type": "JsonProperty",
+    "json": {
+      "identifier": "sos-f0eb3f...",
+      "sender": "sos.synapsecity.sbs",
+      "sent": "2026-12-09T09:00:00+00:00",
+      "status": "Draft",
+      "msgType": "Alert",
+      "scope": "Public",
+      "info": [{
+        "language": "vi-VN",
+        "category": ["Met"],
+        "event": "TIN DỰ BÁO GIÓ MẠNH, SÓNG LỚN VÀ MƯA DÔNG TRÊN BIỂN",
+        "urgency": "Unknown",
+        "severity": "Unknown",
+        "certainty": "Unknown"
+      }]
+    }
+  }
+}
+```
+
+</details>
+
 ## Quickstart
 
 ### 1. Query Live Hazard & Emergency Feeds (Zero Setup)
 
-Public hazard layers, shelter lookups, and live SSE streams require no API key:
+Public NGSI-LD + CAP 1.2 feeds, evacuation shelter entities, and the real-time SSE stream require no API key (self-published data under **PDDL-1.0**):
 
 ```bash
-# Check active emergency operational summary
-curl -s "https://sos.synapsecity.sbs/v1/emergency/public/status"
+# Query HazardAlert entities (with embedded OASIS CAP 1.2 JSON profile in capAlert)
+curl -sH "Accept: application/ld+json" \
+  "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/entities?type=HazardAlert&limit=1"
 
-# Fetch active hazards from the last 24 hours
-curl -s "https://sos.synapsecity.sbs/v1/hazards/recent?hours=24"
+# Query EmergencyShelter entities in compact keyValues format
+curl -sH "Accept: application/ld+json" \
+  "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/entities?type=EmergencyShelter&limit=3&options=keyValues"
+
+# Fetch CAP 1.2 JSON Schema & SOS JSON-LD @context
+curl -s "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/cap-alert.schema.json"
+curl -s "https://sos.synapsecity.sbs/v1/public/ngsi-ld/v1/sos-context.jsonld"
 
 # Subscribe to the real-time SSE hazard stream
 curl -N "https://sos.synapsecity.sbs/v1/emergency/stream/hazards"
@@ -198,12 +252,15 @@ npm run dev --workspace=@synapsecity/sos-console
 
 ### Key API Endpoints
 
-| Method & Path | Auth | Description |
-| :--- | :--- | :--- |
-| `GET /v1/emergency/public/status` | Public | Active emergency events and alert counters. |
-| `GET /v1/hazards/recent?hours=24` | Public | Recent non-expired flood, storm, and landslide observations. |
-| `GET /v1/emergency/resources/shelters/near` | Public | Nearby emergency shelters (`lat`, `lng`, `radius_m`) with capacity status. |
-| `GET /v1/emergency/stream/hazards` | Public | Unbuffered Server-Sent Events stream of active hazard snapshots. |
+| Method & Path | Auth & Standard | Description |
+| :--- | :---: | :--- |
+| `GET /v1/public/ngsi-ld/v1/entities?type=HazardAlert` | Public · NGSI-LD + CAP | Query `HazardAlert` entities with embedded OASIS CAP 1.2 JSON in `capAlert`. |
+| `GET /v1/public/ngsi-ld/v1/entities?type=EmergencyShelter` | Public · NGSI-LD | Query evacuation shelters and capacities (`options=keyValues` supported). |
+| `GET /v1/public/ngsi-ld/v1/cap-alert.schema.json` | Public · JSON Schema | Official JSON Schema validating `capAlert` payloads against CAP 1.2. |
+| `GET /v1/public/ngsi-ld/v1/sos-context.jsonld` | Public · JSON-LD | NGSI-LD v1.9 + SOS `@context` definition (`capAlert`). |
+| `GET /v1/hazards/recent?hours=24` | Public · Geo JSON | Recent non-expired flood, storm, and landslide observations for the live map. |
+| `GET /v1/emergency/resources/shelters/near` | Public · Geo JSON | Nearby emergency shelters (`lat`, `lng`, `radius_m`) with capacity status. |
+| `GET /v1/emergency/stream/hazards` | Public · SSE | Unbuffered Server-Sent Events stream of active hazard snapshots. |
 | `POST /v1/auth/exchange` | Tier-2 Bearer | Exchange a verified SynapseDX user token for a short-lived SOS session. |
 | `* /v1/emergency/{eop,dispatch,sitrep,after-action}` | SOS Bearer | Command-center workflows operated via the SynapseDX Workspace. |
 
