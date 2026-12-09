@@ -61,6 +61,65 @@ Full-quality video: [synapsecitysos.mp4](docs/demos/synapsecitysos.mp4) (`1280×
 
 > **Isolated VPC & Product Boundary:** SynapseCitySOS runs in an isolated zero-inbound stack published via Tier-1 **SynapseDNS & Synapse Tunnel** (`synapseone tunnel run`), communicating with **SynapseDX (Tier 2)** for `@synapsedx/capabilities` SDK calls and scheduled KTTV/VNDMS `POST /v1/hazards/ingest` webhooks. SynapseCitySOS owns disaster and emergency operations only; municipal infrastructure belongs to its sibling product, [SynapseCity](https://github.com/vku-open-source-2026/SynapseCity) ([PRODUCT_BOUNDARY.md](PRODUCT_BOUNDARY.md)).
 
+```mermaid
+erDiagram
+    sos-emergency-events ||..o{ sos-eop-plans : "emergency_event_id"
+    sos-emergency-events |o..o{ sos-dispatch-orders : "emergency_event_id"
+    sos-emergency-events ||..o{ sos-sitreps : "emergency_event_id"
+    sos-after-action-reports }o..|| sos-emergency-events : "emergency_event_id"
+    sos-hazard-layers }o..o| sos-emergency-events : "linked_event_id"
+    sos-dispatch-orders }o..o| sos-resource-units : "assigned_resource_unit_id"
+    sos-dispatch-orders }o..o| DX_Approval : "approval_id via DX API"
+    sos-emergency-events {
+        string id
+        string event_type
+        string status
+        string started_at
+    }
+    sos-eop-plans {
+        string id
+        string emergency_event_id
+        number version
+        string status
+    }
+    sos-dispatch-orders {
+        string id
+        string emergency_event_id
+        string assigned_resource_unit_id
+        string approval_id
+        array assignments
+    }
+    sos-resource-units {
+        string id
+        string resource_type
+        string status
+    }
+    sos-sitreps {
+        string id
+        string emergency_event_id
+        number version
+        array deltas
+    }
+    sos-after-action-reports {
+        string id
+        string emergency_event_id
+        string report_code
+        object kpi
+    }
+    sos-hazard-layers {
+        string id
+        string event_type
+        string linked_event_id
+        string observed_at
+    }
+    DX_Approval {
+        string id
+        string entityId "order ID for single assignment"
+        string action "dispatch.assign"
+        string status
+    }
+```
+
 ## Quickstart
 
 ### 1. Query Live Hazard & Emergency Feeds (Zero Setup)
