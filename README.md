@@ -123,6 +123,19 @@ erDiagram
     }
 ```
 
+### Data Standards and Schema Constraints
+
+| Standard | What it defines | Role in this repository |
+| --- | --- | --- |
+| [CAP](https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html) | OASIS Common Alerting Protocol, a message format for exchanging emergency alerts. | The SOS service accepts optional CAP 1.2 JSON in the project’s `cap_alert` field on hazard writes and VNDMS ingestion. Public `HazardAlert` entities expose supplied or derived alerts as `capAlert`. [CAP profile](docs/CAP_NGSI_LD.md) · [Projection](apps/sos-service/src/routes.rs#L4601) |
+| [NGSI-LD](https://www.etsi.org/deliver/etsi_gs/CIM/001_099/009/01.09.01_60/gs_CIM009v010901p.pdf) | ETSI context information model and API for entities, properties, and relationships. | The SOS service maps SynapseDX data to `EmergencyEvent`, `HazardAlert`, and `EmergencyShelter` entities through its read-only `/v1/public/ngsi-ld/v1` API. [Entity handler](apps/sos-service/src/routes.rs#L4736) |
+| [SOSA](https://www.w3.org/TR/vocab-ssn/) | W3C Sensor, Observation, Sample, and Actuator vocabulary. | Reference only. The SOS JSON-LD context adds the project’s `capAlert` term to the ETSI core context. [Context handler](apps/sos-service/src/routes.rs#L477) |
+| [GeoJSON](https://www.rfc-editor.org/rfc/rfc7946.html) | RFC 7946 format for geographic geometries and features. Positions put longitude before latitude. | The SOS service builds GeoJSON `Point` geometry from VNDMS records and accepts `Polygon` and `MultiPolygon` geometry for hazard area queries. [Ingest mapping](apps/sos-service/src/domain/vndms.rs#L498) · [Geometry validator](apps/sos-service/src/domain/geo.rs#L187) |
+
+A **standard** defines shared interoperability rules. A **schema** defines a record’s fields, types, and required values. A **constraint** is a rule enforced by the system.
+
+CAP 1.2 requires an alert scope and allows `Public`, `Restricted`, or `Private`. The SOS hazard API enforces its narrower JSON profile by accepting only `Public` for supplied alerts. [Profile schema](apps/sos-service/src/domain/cap-alert.schema.json#L8) · [API validator](apps/sos-service/src/routes.rs#L3389)
+
 ## Open Data Standards (ETSI NGSI-LD & OASIS CAP 1.2)
 
 Public warning alerts, active emergencies, and evacuation shelters are published as linked-data entities via [**ETSI NGSI-LD v1.9**](https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.9.jsonld) combined with an [**OASIS CAP 1.2**](https://docs.oasis-open.org/emergency/cap/v1.2/CAP-v1.2-os.html) JSON alert profile ([Interactive NGSI-LD Explorer](https://sos.synapsecity.sbs/docs) · [Full Profile & Wire Spec](docs/CAP_NGSI_LD.md)):
